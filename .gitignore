@@ -415,8 +415,7 @@ DNF_Client/Bin/DNF_Engine.dll
 DNF_Server/Bin/
 
 
-# Not redistributable: extracted game assets and FMOD runtime (keep local copies)
+# Not redistributable: extracted game assets (keep local copies)
 Resource/Character/
 imperialknight_*.txt
-DNF_Client/Bin/fmod*.dll
 
