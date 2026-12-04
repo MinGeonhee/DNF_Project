@@ -1,0 +1,38 @@
+#pragma once
+
+#include "CBase.h"
+
+namespace Engine
+{
+	class CGameManager;
+}
+
+NS_BEGIN(Client)
+
+class CMainApp final : public CBase
+{
+private:
+	explicit CMainApp();
+	virtual ~CMainApp();
+
+public:
+	HRESULT						Initialize();
+	void						Update(float DT);
+	HRESULT						Render();
+
+private:
+	CGameManager*				m_pGameManager;
+
+	ComPtr<Device>				m_pDevice;
+	ComPtr<DeviceContext>		m_pContext;
+
+	Engine_Desc					m_EngineDesc{};
+
+	class CTestWorld*			m_pTestWorld{ nullptr };
+
+public:
+	virtual void				Free() override;
+	static CMainApp*			Create();
+};
+
+NS_END

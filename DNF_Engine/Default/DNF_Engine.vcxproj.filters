@@ -1,0 +1,1136 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="00. System">
+      <UniqueIdentifier>{5157c6b0-d0b2-41d1-8348-a685f3a839d4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility">
+      <UniqueIdentifier>{84f93a3f-a89c-47fc-bc11-c88fa178cf18}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="02. Defines">
+      <UniqueIdentifier>{58a7a8e8-f490-46fb-b00f-1b391416cf18}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager">
+      <UniqueIdentifier>{4176fdc9-1f1e-4cc8-a352-58612de7caf2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\01. TimeManager">
+      <UniqueIdentifier>{54d4f6f7-7282-47ec-9960-5568cd386938}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\00. GameManager">
+      <UniqueIdentifier>{ec379390-9b22-48f8-aebb-42bd96e0bf49}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\01. TimeManager\00. Timer">
+      <UniqueIdentifier>{159f7614-2d62-4bd3-8580-2e9aea808e68}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine">
+      <UniqueIdentifier>{69942159-079f-479f-b675-ab5bab965ed6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\00. GraphicDevice">
+      <UniqueIdentifier>{272fa739-8dc9-4f16-8a6a-818afc72e343}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\00. Base">
+      <UniqueIdentifier>{62b8509a-473f-42d9-9245-4f5f908d90b7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib">
+      <UniqueIdentifier>{122ffa2a-dafb-4015-a76e-4d161cb62024}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui">
+      <UniqueIdentifier>{901af69f-46fb-43d6-9ca8-5912d707247f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiManager">
+      <UniqueIdentifier>{1564ae77-9b91-4557-8626-fc66ca20af47}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\DefaultImGui">
+      <UniqueIdentifier>{b0d99954-4ddb-4eea-bc6f-06b87b71bcec}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\DefaultImGui\Header">
+      <UniqueIdentifier>{b1c3ca45-48ca-457f-971c-412b27d36466}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\DefaultImGui\Code">
+      <UniqueIdentifier>{79502593-53fe-494a-9919-79538883b3be}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\01. TimeManager\01. TimeManager">
+      <UniqueIdentifier>{efcc8953-f2f9-4061-80ff-99efefcc88c2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\03. SceneManager">
+      <UniqueIdentifier>{fab608a2-73a2-414c-9ddf-45d50c44f875}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\01. Scene">
+      <UniqueIdentifier>{7bee4a61-de68-4a7c-86e1-a12f6874d95b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\01. Funtion">
+      <UniqueIdentifier>{622baae2-46fd-4aab-9516-85fabb8f8064}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\01. Funtion\01. EnumUtils">
+      <UniqueIdentifier>{7d161b13-fc59-431b-a6f2-d2802e9262c2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiFuntion">
+      <UniqueIdentifier>{a1a78b43-b2e3-4b39-90d2-b2e5f16aed8f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\02. GameObject">
+      <UniqueIdentifier>{7f85fb86-6fe5-4a39-bb59-2f3ab1e315fe}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\04. GameObjectManager">
+      <UniqueIdentifier>{f20f77c5-bae4-4b54-86c0-7f1b07bcbe7a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\05. PrototypeManager">
+      <UniqueIdentifier>{39b5a12d-989c-48b1-b3cc-c484c9c917ad}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\03. Layer">
+      <UniqueIdentifier>{f797b24f-eca0-4384-a9b7-9e49bd0feb47}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\06. InputManager">
+      <UniqueIdentifier>{c96c800e-6c0a-4893-aaff-748d97790b6f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component">
+      <UniqueIdentifier>{9caea319-4463-4b15-afb3-4ca257f889d5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\00. Component">
+      <UniqueIdentifier>{d8a82d14-55d5-4ada-bfe6-e41390d0a00f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\01. Transform">
+      <UniqueIdentifier>{d300d020-9ad0-4ab7-9eeb-976d46ce2837}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\07. RenderManager">
+      <UniqueIdentifier>{2e7e5cc7-2823-4257-98f8-4f818729b3e7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\01. InputAssembler">
+      <UniqueIdentifier>{bac7ec23-bc4f-4485-9a53-e6fd95a8833a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\01. InputAssembler\02. Geometry">
+      <UniqueIdentifier>{09664bda-e419-4196-aa77-1a1f23897d94}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\01. InputAssembler\01. VertexBuffer">
+      <UniqueIdentifier>{c7677048-5c8d-4192-af1a-6635428ddbb9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\01. InputAssembler\03. GeometryHelper">
+      <UniqueIdentifier>{9d0f05c3-d4e3-4b97-b79f-7d89073e3498}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\01. InputAssembler\04. VertexData">
+      <UniqueIdentifier>{1c3c26db-4eee-4de5-a7f4-f06bde1dc0db}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\02. VertexShader">
+      <UniqueIdentifier>{345904d0-09d8-4419-951d-fa30990af78a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\04. PixelShader">
+      <UniqueIdentifier>{06aada00-0ea4-4144-bab2-e6266d105776}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\05. OutputManager">
+      <UniqueIdentifier>{71c62c1d-7cbf-4b29-81a6-f3607daa436c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\05. OutputManager\00. BlendState">
+      <UniqueIdentifier>{022ed28f-6aa1-4b29-b56b-bf509c142090}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\06. ConstantBuffer">
+      <UniqueIdentifier>{5e18a967-dcc8-4faa-b8be-9617e0487700}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\06. ConstantBuffer\00. ConstantBuffer">
+      <UniqueIdentifier>{3a4111f3-569a-4fbc-bac4-72c18c1612a0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\06. ConstantBuffer\01. ConstantBufferData">
+      <UniqueIdentifier>{801d82da-333e-4bd8-a0db-e1d0012241a8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\01. InputAssembler\05. InputLayout">
+      <UniqueIdentifier>{f6c347b5-5b91-4927-85e2-b9212d9bbc58}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer">
+      <UniqueIdentifier>{60d5235a-0512-430a-8b83-f3bfdfb92bb9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer\00. VIBuffer">
+      <UniqueIdentifier>{0021bb87-830b-4361-b92c-98aec6a8d0d4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer\01. VIBuffer_Rect">
+      <UniqueIdentifier>{ef7d52f6-e70d-4015-af63-f2d82414eeb9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\05. Shader">
+      <UniqueIdentifier>{21d25883-334a-4204-87a7-bea858804648}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\05. Shader\00. Shader">
+      <UniqueIdentifier>{cf911121-3301-4042-a28e-ea06eb7b47f6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\02. GameObject\00. GameObject">
+      <UniqueIdentifier>{73827a8e-e956-49d4-96eb-8e6788f22f5f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\02. GameObject\02. CameraObject">
+      <UniqueIdentifier>{30c0336d-acec-4323-a543-b83615e38cdb}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\08. CameraManager">
+      <UniqueIdentifier>{b0aaf602-8220-4fea-b3d1-7b7d97b9cce1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\06. CCameraCom">
+      <UniqueIdentifier>{fadf282c-5fc2-49cb-a470-bc6c08b5fe65}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\08. RenderState">
+      <UniqueIdentifier>{f55e52f4-9d31-4b3f-8fef-28f969bc6157}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiWIndow">
+      <UniqueIdentifier>{10e1c4aa-2f4d-4aa7-870f-c2a7bb891088}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiWIndow\ImGuiBase">
+      <UniqueIdentifier>{27e8fe6b-d6c0-45ec-a629-95d07962b934}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiWIndow\GameObjectInfoWindow">
+      <UniqueIdentifier>{b6c240a0-44ef-470a-9336-6cfc62a411cc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiWIndow\CameraObjectInfoWindow">
+      <UniqueIdentifier>{66ef5f7b-209e-41cc-9b34-4cc369d012b7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiClass">
+      <UniqueIdentifier>{4a7ed462-3e2d-4bf0-8301-183cb8d1c4d5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiClass\Slider">
+      <UniqueIdentifier>{c85e3125-d229-467a-ae4a-34f2c7c30198}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiClass\ImGuiFuntionBase">
+      <UniqueIdentifier>{78672b35-4061-46e8-9186-63a97282adfd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiClass\Button">
+      <UniqueIdentifier>{7d690140-4169-49e9-ae91-adf863e72649}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiClass\RadioHead">
+      <UniqueIdentifier>{f1dfd8f1-cca8-4a8c-b9dd-55ca9a13a03a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\02. GameObject\02. CameraObject\CameraObjectBase">
+      <UniqueIdentifier>{2d9262f5-6ff1-4f47-9af3-01c897b81303}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\02. GameObject\02. CameraObject\Main">
+      <UniqueIdentifier>{d07527d9-f96e-4b31-9866-7bb97ac85a35}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\02. GameObject\02. CameraObject\UI">
+      <UniqueIdentifier>{787af3ca-a0bc-4460-bdb0-2cfc551a22a4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\11. ScreenShotManager">
+      <UniqueIdentifier>{9cfa3f03-e29c-431f-a052-ecae5a79dd27}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\09. ScreenShot">
+      <UniqueIdentifier>{0110453a-8f31-49f5-ac57-8c5601fd2e0b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\08. RenderState\00. RenderState">
+      <UniqueIdentifier>{a27c9759-0462-47b9-ab31-0a5996480986}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\08. RenderState\01. RasterizerState">
+      <UniqueIdentifier>{ba4edc5e-b068-426d-85d5-529397c25ae2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\08. RenderState\02. SamplerState">
+      <UniqueIdentifier>{5f2c8937-9ccf-4708-83e4-34ddb97b4ad4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\08. RenderState\03. BlendState">
+      <UniqueIdentifier>{88c4b44c-c48c-45f6-b437-33b0c77e533c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\08. RenderState\04. Depthstencilstate">
+      <UniqueIdentifier>{41f6050c-6823-4977-be79-138e18861aa2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiWIndow\ComponentInfoWindow">
+      <UniqueIdentifier>{c1479480-394c-4854-86a0-e84d735cef6b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer\02. VIBuffer_Terrain">
+      <UniqueIdentifier>{580f27ce-8aa1-47e8-ab7c-6fff731548fa}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\02. PipeLine\06. PipeLine">
+      <UniqueIdentifier>{d3528646-4071-456a-818e-22376ae85c35}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\10. Light">
+      <UniqueIdentifier>{41c17779-9c35-4333-a788-998fdc07e5d6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\12. LightManager">
+      <UniqueIdentifier>{3e11faf2-07ed-40dd-9de4-bedec52354e6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiWIndow\LightInfoWindow">
+      <UniqueIdentifier>{17177cc9-934d-43fe-8ed9-de0269909813}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\07. Colider">
+      <UniqueIdentifier>{1a831d69-fc87-417d-891b-2ff0267f0daf}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\07. Colider\00. Collider">
+      <UniqueIdentifier>{64293a67-30e5-4389-90c7-420dd095a37a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\01. Funtion\03. FileFunction">
+      <UniqueIdentifier>{ff6864f5-4465-448f-93b5-7ce766cb1792}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\01. Funtion\04. JsonFunction">
+      <UniqueIdentifier>{970e9648-7188-44df-874b-01b38a4b4b34}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer\03. VIBuffer_Mesh">
+      <UniqueIdentifier>{aee4b56f-9162-4b3e-ad59-a8bc438d6400}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer\04. ViBuffer_Collider">
+      <UniqueIdentifier>{91b7e516-a799-458a-bea3-6acd6d1047a4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\10. ResourceManager">
+      <UniqueIdentifier>{c8499f0d-29bd-44c6-a608-ca44f6a716f4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource">
+      <UniqueIdentifier>{384c25ee-3dc4-46b9-8267-86ae991add3c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\00. Resource">
+      <UniqueIdentifier>{66fe8e42-84af-4f11-b9ee-660920065b2f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\01. Texture">
+      <UniqueIdentifier>{6b2026aa-55d0-40e3-8122-5b56d497452a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\02. Model">
+      <UniqueIdentifier>{5d53d594-86c6-4ac4-8372-b9cb3b61285e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\02. Model\00. Model">
+      <UniqueIdentifier>{7fc50f86-0e28-48d4-bdc1-336101ea37e8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\02. Model\00. Model\00. Model">
+      <UniqueIdentifier>{d3dddd5f-2714-4ca5-8be3-952bfe66c7fc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\02. Model\02. Animaition">
+      <UniqueIdentifier>{6b76b9e6-b365-43e3-a17c-aca5d829142b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\02. Model\02. Animaition\00. Anim">
+      <UniqueIdentifier>{5a508981-ddd6-4b55-8da3-ea98e4179765}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\02. Model\02. Animaition\01. Channel">
+      <UniqueIdentifier>{0fe2ebfa-80dd-4d57-8d73-c21e03ceee4c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\02. Model\01. Bone">
+      <UniqueIdentifier>{ed59bf8c-2979-4794-97a9-bac7ad665a1e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\02. Model\01. Bone\00. Bone">
+      <UniqueIdentifier>{a414c599-40e8-485b-89b2-cc74e14430bc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\02. Model\01. Bone\01. Mesh">
+      <UniqueIdentifier>{7cd5608b-e550-4a34-bfb7-bf3c962ce5a9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\02. Model\01. Bone\01. Mesh\00. Mesh">
+      <UniqueIdentifier>{9557a2fb-2a0d-4877-8da1-681f9d0aa149}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\11. Resource\03. Material">
+      <UniqueIdentifier>{2cc30de7-ea8f-47a6-b5d5-cf90230e2aaf}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\12. FileSystem">
+      <UniqueIdentifier>{dab6acd0-79e3-4453-8a15-527597d866af}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\12. FileSystem\00. Floder">
+      <UniqueIdentifier>{40d3c370-b3c9-4d75-b205-a73c3e9e2074}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\12. FileSystem\00. FileSystem">
+      <UniqueIdentifier>{4f1d12a0-c6e9-4c77-b93f-42ad3c57b0d1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\02. GameObject\03. ContainerObject">
+      <UniqueIdentifier>{308fd838-0ec7-4abb-9523-04d891f2fd2a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\02. GameObject\04. PartObjects">
+      <UniqueIdentifier>{26148124-292c-4581-bc2b-a4c43f88611f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\08. Navigation">
+      <UniqueIdentifier>{f20410e4-8e17-4c35-a4f7-ab1691d1ae27}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer\05. VIBuffer_Cell">
+      <UniqueIdentifier>{c979f92d-3f98-4b40-8e84-e0f914a2d4c5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\01. Funtion\03. FileFunction\00. FileFunction">
+      <UniqueIdentifier>{29dc25db-ac11-4692-ae42-6f823da37991}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\01. Funtion\03. FileFunction\01. FIlePath">
+      <UniqueIdentifier>{76c33b4d-99f4-4024-b7dd-f7de39b216d5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\13. CellManager">
+      <UniqueIdentifier>{72c42678-be74-44af-825b-0329d3277621}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\14. PlayerManager">
+      <UniqueIdentifier>{1912b105-acec-40ac-a761-0705976934d4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\07. Colider\01. Bounding">
+      <UniqueIdentifier>{06eab6d5-b83c-459b-b4ad-44ecc5acc9ea}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\07. Colider\01. Bounding\00. Bounding">
+      <UniqueIdentifier>{7879c4e1-11ed-4bf5-9fd4-06e8e5801bd3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\07. Colider\01. Bounding\02. AABB">
+      <UniqueIdentifier>{1747af43-9b90-4e74-a71d-92c5b5af1d0c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\07. Colider\01. Bounding\03. OBB">
+      <UniqueIdentifier>{cf773ec4-64b7-4c3a-98be-e0b1f3bb67a8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\07. Colider\01. Bounding\01. Sphere">
+      <UniqueIdentifier>{4f089bcc-ade4-440e-9bd7-9859f1cf8eec}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\07. Colider\02. Collider Debug Draw">
+      <UniqueIdentifier>{bc8b0c48-1ac3-4ddf-9435-6f383e7379f6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\15. CollisionManager">
+      <UniqueIdentifier>{fba1f020-57e2-4d3f-8e20-26bc8992520f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\16. EventBus">
+      <UniqueIdentifier>{0df9664e-9b9d-4b61-b681-db28131011da}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\17. UIManager">
+      <UniqueIdentifier>{6ec5e4b7-22df-4c48-ab26-3d48cf8e0b78}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\07. RenderManager\20. StateManager">
+      <UniqueIdentifier>{a8adfee5-070d-41a6-bef8-38216d0cc766}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\01. Transform\00. Tranform">
+      <UniqueIdentifier>{3adbdedb-572c-4915-b223-f07e5d0b04a0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\09. UIComponent">
+      <UniqueIdentifier>{f3584af1-83af-4f6d-9e6f-1e3ccc235a20}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\09. UIComponent\00. UI Component">
+      <UniqueIdentifier>{68a734d7-676f-477f-8906-ae0316cc1ade}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\09. UIComponent\01. UI Image">
+      <UniqueIdentifier>{f85e84ac-e1d2-463c-937d-a5ea257f720e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\09. UIComponent\02. UITransform">
+      <UniqueIdentifier>{18c0a760-d00d-4409-b1e8-f24a3967f9f8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\09. UIComponent\03. UI Animation">
+      <UniqueIdentifier>{02e8351e-e93f-410a-ae8f-91fc3b771a30}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer\06. VIBuffer_Instnace">
+      <UniqueIdentifier>{3492214b-6ac7-40b2-a450-3ace99b64ae7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\18. FontManager">
+      <UniqueIdentifier>{711a1033-593c-4d76-adb0-74a90f7f6e34}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\13. Cell">
+      <UniqueIdentifier>{cb7eb429-c5c2-4d0b-9f18-285ee0e34aea}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\14. UI">
+      <UniqueIdentifier>{6c2dc824-401c-4ea5-953b-b997c17c2cf2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\14. UI\00. Canvas">
+      <UniqueIdentifier>{33282d7f-7f50-49e6-aa50-4ded21039651}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\14. UI\01. UILayer">
+      <UniqueIdentifier>{021e2ca1-e6e8-4094-ae55-f5c3d58eb33d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\14. UI\01. UIObject">
+      <UniqueIdentifier>{7ebf53dd-f7bd-47d2-91e5-592fdc9e4d3a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\14. UI\01. UIObject\01. UIObject">
+      <UniqueIdentifier>{fcdb21e8-aaca-4384-9fb8-824543e2ee77}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\15. Font">
+      <UniqueIdentifier>{b9d721d0-510a-4ab2-8b1e-389890e11b4f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer\06. VIBuffer_Instnace\VIBuffer_Particle">
+      <UniqueIdentifier>{82599170-8c10-4a12-bfc9-453be2251cb0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer\06. VIBuffer_Instnace\VIBuffer_Particle\00. VIBuffer_Particle">
+      <UniqueIdentifier>{99d6ac13-03a7-4711-baa5-497e6a651df4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer\06. VIBuffer_Instnace\VIBuffer_Particle\01. VIBuffer_Particle_Rect">
+      <UniqueIdentifier>{e155b8dd-f685-43e3-b1e2-eb44e17c21d4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\02. VIBuffer\06. VIBuffer_Instnace\VIBuffer_Particle\02. VIBuffer_Particle_Point">
+      <UniqueIdentifier>{de0eedb5-c2c1-40b6-9305-599c7aa1ec10}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\16. RenderTarget">
+      <UniqueIdentifier>{91a9c896-b101-48b5-9af4-fef4413da2bc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\19. RenderTargetManager">
+      <UniqueIdentifier>{ef888761-2a0e-425a-a845-b7328671cff2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\01. Funtion\02. Calculator">
+      <UniqueIdentifier>{aa14d2fa-d791-43fa-822b-b3f6ebd36104}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\14. UI\01. UIObject\02. UI_Quad">
+      <UniqueIdentifier>{344bf326-9e3f-4df3-ae1c-bf15452e8e53}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\14. UI\01. UIObject\04. ScreenFadeUI">
+      <UniqueIdentifier>{da0d3578-4b28-46ca-b99d-4034db7d6112}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\14. UI\01. UIObject\03. UI_Text">
+      <UniqueIdentifier>{ee5eb885-76b8-4517-9192-fa7b616094ba}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\12. FileSystem\00. FileSystem\01. File">
+      <UniqueIdentifier>{5a7f6d19-a840-43b7-84e1-1934c23b4129}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\04. ShaderFile">
+      <UniqueIdentifier>{14bd9b27-499b-4d5b-a818-ad8497af8f08}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\20. SoundManager">
+      <UniqueIdentifier>{15fc27d2-5c7d-42d9-a8bb-b5f3255d8303}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="03. Lib\01. ImGui\ImGuiWIndow\Viewer">
+      <UniqueIdentifier>{9a07e0c2-ca5f-44b5-9ad0-ffcb0a19258a}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\Public\Engine_Define.h">
+      <Filter>02. Defines</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Engine_Enum.h">
+      <Filter>02. Defines</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Engine_Function.h">
+      <Filter>02. Defines</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Engine_Macro.h">
+      <Filter>02. Defines</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Engine_Typedef.h">
+      <Filter>02. Defines</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CBase.h">
+      <Filter>01. Utility\00. Base</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CTimer.h">
+      <Filter>00. System\00. Manager\01. TimeManager\00. Timer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CTimeManger.h">
+      <Filter>00. System\00. Manager\01. TimeManager\01. TimeManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CGraphicDevice.h">
+      <Filter>00. System\00. Manager\02. PipeLine\00. GraphicDevice</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CGameManager.h">
+      <Filter>00. System\00. Manager\00. GameManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CImGuiWindow.h">
+      <Filter>03. Lib\01. ImGui\ImGuiWIndow\ImGuiBase</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imconfig.h">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Header</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imgui.h">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Header</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imgui_impl_dx11.h">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Header</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imgui_impl_win32.h">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Header</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imgui_internal.h">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Header</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imgui_stdlib.h">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Header</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imstb_textedit.h">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Header</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imstb_truetype.h">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Header</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CSceneManager.h">
+      <Filter>00. System\00. Manager\03. SceneManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CScene.h">
+      <Filter>01. Utility\01. Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CImGuiManager.h">
+      <Filter>03. Lib\01. ImGui\ImGuiManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CImGuiFuntion.h">
+      <Filter>03. Lib\01. ImGui\ImGuiFuntion</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CGameObjectManager.h">
+      <Filter>00. System\00. Manager\04. GameObjectManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPrototypeManager.h">
+      <Filter>00. System\00. Manager\05. PrototypeManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CLayer.h">
+      <Filter>01. Utility\03. Layer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CInputManager.h">
+      <Filter>00. System\00. Manager\06. InputManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CComponent.h">
+      <Filter>01. Utility\04. Component\00. Component</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CGameObject.h">
+      <Filter>01. Utility\02. GameObject\00. GameObject</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CRenderManager.h">
+      <Filter>00. System\00. Manager\07. RenderManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CUIObject.h">
+      <Filter>01. Utility\14. UI\01. UIObject\01. UIObject</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CShader.h">
+      <Filter>01. Utility\04. Component\05. Shader\00. Shader</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CConstantBuffer.h">
+      <Filter>01. Utility\06. ConstantBuffer\00. ConstantBuffer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\ConstantBufferData.h">
+      <Filter>01. Utility\06. ConstantBuffer\01. ConstantBufferData</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CSpriteAnimator.h">
+      <Filter>01. Utility\11. Resource\01. Texture</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CTexture.h">
+      <Filter>01. Utility\11. Resource\01. Texture</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CInputLayout.h">
+      <Filter>00. System\00. Manager\02. PipeLine\01. InputAssembler\05. InputLayout</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CVIBuffer.h">
+      <Filter>01. Utility\04. Component\02. VIBuffer\00. VIBuffer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CVIBuffer_Rect.h">
+      <Filter>01. Utility\04. Component\02. VIBuffer\01. VIBuffer_Rect</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCameraComponent.h">
+      <Filter>01. Utility\04. Component\06. CCameraCom</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCameraManager.h">
+      <Filter>00. System\00. Manager\08. CameraManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CRenderStateManager.h">
+      <Filter>00. System\00. Manager\07. RenderManager\20. StateManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CGameObjectInfoWindow.h">
+      <Filter>03. Lib\01. ImGui\ImGuiWIndow\GameObjectInfoWindow</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCameraObjectInfoWindow.h">
+      <Filter>03. Lib\01. ImGui\ImGuiWIndow\CameraObjectInfoWindow</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\EnumUtils.h">
+      <Filter>00. System\01. Funtion\01. EnumUtils</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Slider_Float.h">
+      <Filter>03. Lib\01. ImGui\ImGuiClass\Slider</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CImGuiFunctionBase.h">
+      <Filter>03. Lib\01. ImGui\ImGuiClass\ImGuiFuntionBase</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Button.h">
+      <Filter>03. Lib\01. ImGui\ImGuiClass\Button</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\EnumRadioButton.h">
+      <Filter>03. Lib\01. ImGui\ImGuiClass\RadioHead</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCameraObjectBase.h">
+      <Filter>01. Utility\02. GameObject\02. CameraObject\CameraObjectBase</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CDefaultCameraObject.h">
+      <Filter>01. Utility\02. GameObject\02. CameraObject\Main</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CUICameraObject.h">
+      <Filter>01. Utility\02. GameObject\02. CameraObject\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CScreenShotManager.h">
+      <Filter>00. System\00. Manager\11. ScreenShotManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CScreenShot.h">
+      <Filter>01. Utility\09. ScreenShot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CRenderState.h">
+      <Filter>01. Utility\08. RenderState\00. RenderState</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CSamplerState.h">
+      <Filter>01. Utility\08. RenderState\02. SamplerState</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CRasterizerState.h">
+      <Filter>01. Utility\08. RenderState\01. RasterizerState</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CBlendState.h">
+      <Filter>01. Utility\08. RenderState\03. BlendState</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CDepthStencilState.h">
+      <Filter>01. Utility\08. RenderState\04. Depthstencilstate</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CUI_Quad.h">
+      <Filter>01. Utility\14. UI\01. UIObject\02. UI_Quad</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\MyImGuiHeader.h">
+      <Filter>02. Defines</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CVIBuffer_Terrain.h">
+      <Filter>01. Utility\04. Component\02. VIBuffer\02. VIBuffer_Terrain</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPipeLine.h">
+      <Filter>00. System\00. Manager\02. PipeLine\06. PipeLine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCalulator.h">
+      <Filter>00. System\01. Funtion\02. Calculator</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CLight.h">
+      <Filter>01. Utility\10. Light</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CLightManager.h">
+      <Filter>00. System\00. Manager\12. LightManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CLightInfoWindow.h">
+      <Filter>03. Lib\01. ImGui\ImGuiWIndow\LightInfoWindow</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCollider.h">
+      <Filter>01. Utility\04. Component\07. Colider\00. Collider</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CJsonFunction.h">
+      <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CVIBuffer_Mesh.h">
+      <Filter>01. Utility\04. Component\02. VIBuffer\03. VIBuffer_Mesh</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CFile.h">
+      <Filter>01. Utility\12. FileSystem\00. FileSystem\01. File</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CFloder.h">
+      <Filter>01. Utility\12. FileSystem\00. Floder</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Engine_Struct.h">
+      <Filter>02. Defines</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CModel.h">
+      <Filter>01. Utility\11. Resource\02. Model\00. Model\00. Model</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimation.h">
+      <Filter>01. Utility\11. Resource\02. Model\02. Animaition\00. Anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CChannel.h">
+      <Filter>01. Utility\11. Resource\02. Model\02. Animaition\01. Channel</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CVIBuffer_ColliderBox.h">
+      <Filter>01. Utility\04. Component\02. VIBuffer\04. ViBuffer_Collider</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CMaterial.h">
+      <Filter>01. Utility\11. Resource\03. Material</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CBone.h">
+      <Filter>01. Utility\11. Resource\02. Model\01. Bone\00. Bone</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CMesh.h">
+      <Filter>01. Utility\11. Resource\02. Model\01. Bone\01. Mesh\00. Mesh</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CResource.h">
+      <Filter>01. Utility\11. Resource\00. Resource</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CResourceManager.h">
+      <Filter>00. System\00. Manager\10. ResourceManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CContainerObject.h">
+      <Filter>01. Utility\02. GameObject\03. ContainerObject</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPartObject.h">
+      <Filter>01. Utility\02. GameObject\04. PartObjects</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CNavigation.h">
+      <Filter>01. Utility\04. Component\08. Navigation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCell.h">
+      <Filter>01. Utility\13. Cell</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CVIBuffer_Cell.h">
+      <Filter>01. Utility\04. Component\02. VIBuffer\05. VIBuffer_Cell</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CFileFunction.h">
+      <Filter>00. System\01. Funtion\03. FileFunction\00. FileFunction</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CFilePath.h">
+      <Filter>00. System\01. Funtion\03. FileFunction\01. FIlePath</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCellManager.h">
+      <Filter>00. System\00. Manager\13. CellManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPlayerManager.h">
+      <Filter>00. System\00. Manager\14. PlayerManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CBounding.h">
+      <Filter>01. Utility\04. Component\07. Colider\01. Bounding\00. Bounding</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CBounding_AABB.h">
+      <Filter>01. Utility\04. Component\07. Colider\01. Bounding\02. AABB</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CBounding_OBB.h">
+      <Filter>01. Utility\04. Component\07. Colider\01. Bounding\03. OBB</Filter>
+    </ClInclude>
+    <ClInclude Include="resource1.h" />
+    <ClInclude Include="..\Public\CBounding_Sphere.h">
+      <Filter>01. Utility\04. Component\07. Colider\01. Bounding\01. Sphere</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\DebugDraw.h">
+      <Filter>01. Utility\04. Component\07. Colider\02. Collider Debug Draw</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCollisionManager.h">
+      <Filter>00. System\00. Manager\15. CollisionManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CEventBus.h">
+      <Filter>00. System\00. Manager\16. EventBus</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CUIManager.h">
+      <Filter>00. System\00. Manager\17. UIManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CUILayer.h">
+      <Filter>01. Utility\14. UI\01. UILayer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CTransform.h">
+      <Filter>01. Utility\04. Component\01. Transform\00. Tranform</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CUITransform.h">
+      <Filter>01. Utility\04. Component\09. UIComponent\02. UITransform</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CUIComponent.h">
+      <Filter>01. Utility\04. Component\09. UIComponent\00. UI Component</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CUI_Image.h">
+      <Filter>01. Utility\04. Component\09. UIComponent\01. UI Image</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CUI_Animation.h">
+      <Filter>01. Utility\04. Component\09. UIComponent\03. UI Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CScreenFadeUI.h">
+      <Filter>01. Utility\14. UI\01. UIObject\04. ScreenFadeUI</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CFont.h">
+      <Filter>01. Utility\15. Font</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CFontManager.h">
+      <Filter>00. System\00. Manager\18. FontManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CVIBuffer_Particle.h">
+      <Filter>01. Utility\04. Component\02. VIBuffer\06. VIBuffer_Instnace\VIBuffer_Particle\00. VIBuffer_Particle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CVIBuffer_Particle_Rect.h">
+      <Filter>01. Utility\04. Component\02. VIBuffer\06. VIBuffer_Instnace\VIBuffer_Particle\01. VIBuffer_Particle_Rect</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CVIBuffer_Particle_Point.h">
+      <Filter>01. Utility\04. Component\02. VIBuffer\06. VIBuffer_Instnace\VIBuffer_Particle\02. VIBuffer_Particle_Point</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CRenderTarget.h">
+      <Filter>01. Utility\16. RenderTarget</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CRenderTargetManager.h">
+      <Filter>00. System\00. Manager\19. RenderTargetManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CUI_Text.h">
+      <Filter>01. Utility\14. UI\01. UIObject\03. UI_Text</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CSoundManager.h">
+      <Filter>00. System\00. Manager\20. SoundManager</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCanvas.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\Private\CBase.cpp">
+      <Filter>01. Utility\00. Base</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CTimer.cpp">
+      <Filter>00. System\00. Manager\01. TimeManager\00. Timer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CTimeManger.cpp">
+      <Filter>00. System\00. Manager\01. TimeManager\01. TimeManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CGraphicDevice.cpp">
+      <Filter>00. System\00. Manager\02. PipeLine\00. GraphicDevice</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CGameManager.cpp">
+      <Filter>00. System\00. Manager\00. GameManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CImGuiWindow.cpp">
+      <Filter>03. Lib\01. ImGui\ImGuiWIndow\ImGuiBase</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui.cpp">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Code</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_draw.cpp">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Code</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_impl_dx11.cpp">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Code</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_impl_win32.cpp">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Code</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_stdlib.cpp">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Code</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_tables.cpp">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Code</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_widgets.cpp">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Code</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_demo.cpp">
+      <Filter>03. Lib\01. ImGui\DefaultImGui\Code</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CSceneManager.cpp">
+      <Filter>00. System\00. Manager\03. SceneManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CScene.cpp">
+      <Filter>01. Utility\01. Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CImGuiManager.cpp">
+      <Filter>03. Lib\01. ImGui\ImGuiManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CImGuiFuntion.cpp">
+      <Filter>03. Lib\01. ImGui\ImGuiFuntion</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CGameObjectManager.cpp">
+      <Filter>00. System\00. Manager\04. GameObjectManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CPrototypeManager.cpp">
+      <Filter>00. System\00. Manager\05. PrototypeManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CLayer.cpp">
+      <Filter>01. Utility\03. Layer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CInputManager.cpp">
+      <Filter>00. System\00. Manager\06. InputManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CComponent.cpp">
+      <Filter>01. Utility\04. Component\00. Component</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CGameObject.cpp">
+      <Filter>01. Utility\02. GameObject\00. GameObject</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CRenderManager.cpp">
+      <Filter>00. System\00. Manager\07. RenderManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CUIObject.cpp">
+      <Filter>01. Utility\14. UI\01. UIObject\01. UIObject</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CShader.cpp">
+      <Filter>01. Utility\04. Component\05. Shader\00. Shader</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CConstantBuffer.cpp">
+      <Filter>01. Utility\06. ConstantBuffer\00. ConstantBuffer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\ConstantBufferData.cpp">
+      <Filter>01. Utility\06. ConstantBuffer\01. ConstantBufferData</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CTexture.cpp">
+      <Filter>01. Utility\11. Resource\01. Texture</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CInputLayout.cpp">
+      <Filter>00. System\00. Manager\02. PipeLine\01. InputAssembler\05. InputLayout</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CVIBuffer.cpp">
+      <Filter>01. Utility\04. Component\02. VIBuffer\00. VIBuffer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CVIBuffer_Rect.cpp">
+      <Filter>01. Utility\04. Component\02. VIBuffer\01. VIBuffer_Rect</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCameraComponent.cpp">
+      <Filter>01. Utility\04. Component\06. CCameraCom</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCameraManager.cpp">
+      <Filter>00. System\00. Manager\08. CameraManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CRenderStateManager.cpp">
+      <Filter>00. System\00. Manager\07. RenderManager\20. StateManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CGameObjectInfoWindow.cpp">
+      <Filter>03. Lib\01. ImGui\ImGuiWIndow\GameObjectInfoWindow</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCameraObjectInfoWindow.cpp">
+      <Filter>03. Lib\01. ImGui\ImGuiWIndow\CameraObjectInfoWindow</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\EnumUtils.cpp">
+      <Filter>00. System\01. Funtion\01. EnumUtils</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\Slider_Float.cpp">
+      <Filter>03. Lib\01. ImGui\ImGuiClass\Slider</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CImGuiFunctionBase.cpp">
+      <Filter>03. Lib\01. ImGui\ImGuiClass\ImGuiFuntionBase</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\Button.cpp">
+      <Filter>03. Lib\01. ImGui\ImGuiClass\Button</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\EnumRadioButton.cpp">
+      <Filter>03. Lib\01. ImGui\ImGuiClass\RadioHead</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCameraObjectBase.cpp">
+      <Filter>01. Utility\02. GameObject\02. CameraObject\CameraObjectBase</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CDefaultCameraObject.cpp">
+      <Filter>01. Utility\02. GameObject\02. CameraObject\Main</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CUICameraObject.cpp">
+      <Filter>01. Utility\02. GameObject\02. CameraObject\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CScreenShotManager.cpp">
+      <Filter>00. System\00. Manager\11. ScreenShotManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CScreenShot.cpp">
+      <Filter>01. Utility\09. ScreenShot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CRenderState.cpp">
+      <Filter>01. Utility\08. RenderState\00. RenderState</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CSamplerState.cpp">
+      <Filter>01. Utility\08. RenderState\02. SamplerState</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CRasterizerState.cpp">
+      <Filter>01. Utility\08. RenderState\01. RasterizerState</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CBlendState.cpp">
+      <Filter>01. Utility\08. RenderState\03. BlendState</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CDepthStencilState.cpp">
+      <Filter>01. Utility\08. RenderState\04. Depthstencilstate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CUI_Quad.cpp">
+      <Filter>01. Utility\14. UI\01. UIObject\02. UI_Quad</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CVIBuffer_Terrain.cpp">
+      <Filter>01. Utility\04. Component\02. VIBuffer\02. VIBuffer_Terrain</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CPipeLine.cpp">
+      <Filter>00. System\00. Manager\02. PipeLine\06. PipeLine</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCalulator.cpp">
+      <Filter>00. System\01. Funtion\02. Calculator</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CLight.cpp">
+      <Filter>01. Utility\10. Light</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CLightManager.cpp">
+      <Filter>00. System\00. Manager\12. LightManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CLightInfoWindow.cpp">
+      <Filter>03. Lib\01. ImGui\ImGuiWIndow\LightInfoWindow</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCollider.cpp">
+      <Filter>01. Utility\04. Component\07. Colider\00. Collider</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CJsonFunction.cpp">
+      <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CVIBuffer_Mesh.cpp">
+      <Filter>01. Utility\04. Component\02. VIBuffer\03. VIBuffer_Mesh</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CFile.cpp">
+      <Filter>01. Utility\12. FileSystem\00. FileSystem\01. File</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CFloder.cpp">
+      <Filter>01. Utility\12. FileSystem\00. Floder</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CModel.cpp">
+      <Filter>01. Utility\11. Resource\02. Model\00. Model\00. Model</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimation.cpp">
+      <Filter>01. Utility\11. Resource\02. Model\02. Animaition\00. Anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CChannel.cpp">
+      <Filter>01. Utility\11. Resource\02. Model\02. Animaition\01. Channel</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CVIBuffer_ColliderBox.cpp">
+      <Filter>01. Utility\04. Component\02. VIBuffer\04. ViBuffer_Collider</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CMaterial.cpp">
+      <Filter>01. Utility\11. Resource\03. Material</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CBone.cpp">
+      <Filter>01. Utility\11. Resource\02. Model\01. Bone\00. Bone</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CMesh.cpp">
+      <Filter>01. Utility\11. Resource\02. Model\01. Bone\01. Mesh\00. Mesh</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CResource.cpp">
+      <Filter>01. Utility\11. Resource\00. Resource</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CResourceManager.cpp">
+      <Filter>00. System\00. Manager\10. ResourceManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CContainerObject.cpp">
+      <Filter>01. Utility\02. GameObject\03. ContainerObject</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CPartObject.cpp">
+      <Filter>01. Utility\02. GameObject\04. PartObjects</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CNavigation.cpp">
+      <Filter>01. Utility\04. Component\08. Navigation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCell.cpp">
+      <Filter>01. Utility\13. Cell</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CVIBuffer_Cell.cpp">
+      <Filter>01. Utility\04. Component\02. VIBuffer\05. VIBuffer_Cell</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CFileFunction.cpp">
+      <Filter>00. System\01. Funtion\03. FileFunction\00. FileFunction</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CFilePath.cpp">
+      <Filter>00. System\01. Funtion\03. FileFunction\01. FIlePath</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCellManager.cpp">
+      <Filter>00. System\00. Manager\13. CellManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CPlayerManager.cpp">
+      <Filter>00. System\00. Manager\14. PlayerManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CBounding.cpp">
+      <Filter>01. Utility\04. Component\07. Colider\01. Bounding\00. Bounding</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CBounding_AABB.cpp">
+      <Filter>01. Utility\04. Component\07. Colider\01. Bounding\02. AABB</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CBounding_OBB.cpp">
+      <Filter>01. Utility\04. Component\07. Colider\01. Bounding\03. OBB</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CBounding_Sphere.cpp">
+      <Filter>01. Utility\04. Component\07. Colider\01. Bounding\01. Sphere</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\DebugDraw.cpp">
+      <Filter>01. Utility\04. Component\07. Colider\02. Collider Debug Draw</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCollisionManager.cpp">
+      <Filter>00. System\00. Manager\15. CollisionManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CEventBus.cpp">
+      <Filter>00. System\00. Manager\16. EventBus</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CUIManager.cpp">
+      <Filter>00. System\00. Manager\17. UIManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CUILayer.cpp">
+      <Filter>01. Utility\14. UI\01. UILayer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CTransform.cpp">
+      <Filter>01. Utility\04. Component\01. Transform\00. Tranform</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CUITransform.cpp">
+      <Filter>01. Utility\04. Component\09. UIComponent\02. UITransform</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CUIComponent.cpp">
+      <Filter>01. Utility\04. Component\09. UIComponent\00. UI Component</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CUI_Image.cpp">
+      <Filter>01. Utility\04. Component\09. UIComponent\01. UI Image</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CUI_Animation.cpp">
+      <Filter>01. Utility\04. Component\09. UIComponent\03. UI Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CScreenFadeUI.cpp">
+      <Filter>01. Utility\14. UI\01. UIObject\04. ScreenFadeUI</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CFont.cpp">
+      <Filter>01. Utility\15. Font</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CFontManager.cpp">
+      <Filter>00. System\00. Manager\18. FontManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CVIBuffer_Particle.cpp">
+      <Filter>01. Utility\04. Component\02. VIBuffer\06. VIBuffer_Instnace\VIBuffer_Particle\00. VIBuffer_Particle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CVIBuffer_Particle_Rect.cpp">
+      <Filter>01. Utility\04. Component\02. VIBuffer\06. VIBuffer_Instnace\VIBuffer_Particle\01. VIBuffer_Particle_Rect</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CVIBuffer_Particle_Point.cpp">
+      <Filter>01. Utility\04. Component\02. VIBuffer\06. VIBuffer_Instnace\VIBuffer_Particle\02. VIBuffer_Particle_Point</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CRenderTarget.cpp">
+      <Filter>01. Utility\16. RenderTarget</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CRenderTargetManager.cpp">
+      <Filter>00. System\00. Manager\19. RenderTargetManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CUI_Text.cpp">
+      <Filter>01. Utility\14. UI\01. UIObject\03. UI_Text</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CSoundManager.cpp">
+      <Filter>00. System\00. Manager\20. SoundManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCanvas.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="..\Bin\Shader\Shader_Collider.hlsl">
+      <Filter>03. Lib\01. ImGui\04. ShaderFile</Filter>
+    </FxCompile>
+    <FxCompile Include="..\Bin\Shader\Shader_Deferred.hlsl">
+      <Filter>03. Lib\01. ImGui\04. ShaderFile</Filter>
+    </FxCompile>
+  </ItemGroup>
+</Project>

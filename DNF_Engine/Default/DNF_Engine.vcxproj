@@ -1,0 +1,407 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{0f2942cc-d70c-4cfa-80cf-b8d2f57f17ef}</ProjectGuid>
+    <RootNamespace>Engine</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <OutDir>../Bin\</OutDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <OutDir>../Bin\</OutDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>WIN32;_DEBUG;ENGINE_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>WIN32;NDEBUG;ENGINE_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;ENGINE_EXPORTS;_WINDOWS;_USRDLL;IMGUI_API=__declspec(dllexport);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>../Public\;../../ServerLib/Public/;../../Protocol/;../../Library/DirectTex/Include/;../../Library/ImGui/Header/;../../Library/DirectXTK/Include;../Public/Fmod/</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalLibraryDirectories>../../Library/Effect11/;../../Library/DirectXTK/Lib;../../Library/DirectTex/Lib;../../Library/Fmod/</AdditionalLibraryDirectories>
+      <AdditionalDependencies>D3DCompiler.lib;Effects11d.lib;DirectXTKd.lib;dxgi.lib;DirectXTex_debug.lib;fmodL_vc.lib</AdditionalDependencies>
+      <AdditionalOptions>/IGNORE:4204 /IGNORE:4099 %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;ENGINE_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>../Public\;../../ServerLib/Public/;../../Protocol/;../../Library/DirectTex/Include/;../../Library/ImGui/Header/;../../Library/DirectXTK/Include;../Public/Fmod/</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalLibraryDirectories>../../Library/Effect11/;$(SolutionDir)/Library/Effect11/;../../Library/DirectXTK/Lib;../../Library/DirectTex/Lib;../../Library/Fmod/;../../Library/Fmod/</AdditionalLibraryDirectories>
+      <AdditionalDependencies>D3DCompiler.lib;Effects11.lib;DirectXTK.lib;dxgi.lib;DirectXTex.lib;fmod_vc.lib</AdditionalDependencies>
+      <AdditionalOptions>/IGNORE:4204 /IGNORE:4099 %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imconfig.h" />
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imgui.h" />
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imgui_impl_dx11.h" />
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imgui_impl_win32.h" />
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imgui_internal.h" />
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imgui_stdlib.h" />
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imstb_textedit.h" />
+    <ClInclude Include="..\..\LIbrary\ImGui\Header\imstb_truetype.h" />
+    <ClInclude Include="..\Public\Button.h" />
+    <ClInclude Include="..\Public\CBounding.h" />
+    <ClInclude Include="..\Public\CBounding_AABB.h" />
+    <ClInclude Include="..\Public\CBounding_OBB.h" />
+    <ClInclude Include="..\Public\CBounding_Sphere.h" />
+    <ClInclude Include="..\Public\CCanvas.h" />
+    <ClInclude Include="..\Public\CCollisionManager.h" />
+    <ClInclude Include="..\Public\CEventBus.h" />
+    <ClInclude Include="..\Public\CFont.h" />
+    <ClInclude Include="..\Public\CFontManager.h" />
+    <ClInclude Include="..\Public\CPlayerManager.h" />
+    <ClInclude Include="..\Public\CAnimation.h" />
+    <ClInclude Include="..\Public\CBone.h" />
+    <ClInclude Include="..\Public\CCalulator.h" />
+    <ClInclude Include="..\Public\CCell.h" />
+    <ClInclude Include="..\Public\CCellManager.h" />
+    <ClInclude Include="..\Public\CChannel.h" />
+    <ClInclude Include="..\Public\CCollider.h" />
+    <ClInclude Include="..\Public\CContainerObject.h" />
+    <ClInclude Include="..\Public\CDepthStencilState.h" />
+    <ClInclude Include="..\Public\CBase.h" />
+    <ClInclude Include="..\Public\CBlendState.h" />
+    <ClInclude Include="..\Public\CCameraComponent.h" />
+    <ClInclude Include="..\Public\CCameraManager.h" />
+    <ClInclude Include="..\Public\CDefaultCameraObject.h" />
+    <ClInclude Include="..\Public\CCameraObjectBase.h" />
+    <ClInclude Include="..\Public\CCameraObjectInfoWindow.h" />
+    <ClInclude Include="..\Public\CComponent.h" />
+    <ClInclude Include="..\Public\CConstantBuffer.h" />
+    <ClInclude Include="..\Public\CFile.h" />
+    <ClInclude Include="..\Public\CFileFunction.h" />
+    <ClInclude Include="..\Public\CFilePath.h" />
+    <ClInclude Include="..\Public\CGameObjectInfoWindow.h" />
+    <ClInclude Include="..\Public\CImGuiFunctionBase.h" />
+    <ClInclude Include="..\Public\CMaterial.h" />
+    <ClInclude Include="..\Public\CMesh.h" />
+    <ClInclude Include="..\Public\CModel.h" />
+    <ClInclude Include="..\Public\CJsonFunction.h" />
+    <ClInclude Include="..\Public\CLight.h" />
+    <ClInclude Include="..\Public\CLightInfoWindow.h" />
+    <ClInclude Include="..\Public\CLightManager.h" />
+    <ClInclude Include="..\Public\CNavigation.h" />
+    <ClInclude Include="..\Public\CPartObject.h" />
+    <ClInclude Include="..\Public\CPipeLine.h" />
+    <ClInclude Include="..\Public\CSoundManager.h" />
+    <ClInclude Include="..\Public\CUI_Quad.h" />
+    <ClInclude Include="..\Public\CRenderTarget.h" />
+    <ClInclude Include="..\Public\CRenderTargetManager.h" />
+    <ClInclude Include="..\Public\CScreenFadeUI.h" />
+    <ClInclude Include="..\Public\CUIComponent.h" />
+    <ClInclude Include="..\Public\CUITransform.h" />
+    <ClInclude Include="..\Public\CResource.h" />
+    <ClInclude Include="..\Public\CFloder.h" />
+    <ClInclude Include="..\Public\CResourceManager.h" />
+    <ClInclude Include="..\Public\CScreenShot.h" />
+    <ClInclude Include="..\Public\CScreenShotManager.h" />
+    <ClInclude Include="..\Public\CUICameraObject.h" />
+    <ClInclude Include="..\Public\CUILayer.h" />
+    <ClInclude Include="..\Public\CUIManager.h" />
+    <ClInclude Include="..\Public\CUI_Animation.h" />
+    <ClInclude Include="..\Public\CUI_Image.h" />
+    <ClInclude Include="..\Public\CUI_Text.h" />
+    <ClInclude Include="..\Public\CVIBuffer_Cell.h" />
+    <ClInclude Include="..\Public\CVIBuffer_Mesh.h" />
+    <ClInclude Include="..\Public\CVIBuffer_ColliderBox.h" />
+    <ClInclude Include="..\Public\CVIBuffer_Particle.h" />
+    <ClInclude Include="..\Public\CVIBuffer_Particle_Point.h" />
+    <ClInclude Include="..\Public\CVIBuffer_Particle_Rect.h" />
+    <ClInclude Include="..\Public\CVIBuffer_Terrain.h" />
+    <ClInclude Include="..\Public\DebugDraw.h" />
+    <ClInclude Include="..\Public\Engine_Struct.h" />
+    <ClInclude Include="..\Public\EnumRadioButton.h" />
+    <ClInclude Include="..\Public\MyImGuiHeader.h" />
+    <ClInclude Include="..\Public\Slider_Float.h" />
+    <ClInclude Include="..\Public\CInputLayout.h" />
+    <ClInclude Include="..\Public\ConstantBufferData.h" />
+    <ClInclude Include="..\Public\CGameManager.h" />
+    <ClInclude Include="..\Public\CGameObject.h" />
+    <ClInclude Include="..\Public\CGameObjectManager.h" />
+    <ClInclude Include="..\Public\CGraphicDevice.h" />
+    <ClInclude Include="..\Public\CImGuiFuntion.h" />
+    <ClInclude Include="..\Public\CImGuiWindow.h" />
+    <ClInclude Include="..\Public\CImGuiManager.h" />
+    <ClInclude Include="..\Public\CInputManager.h" />
+    <ClInclude Include="..\Public\CLayer.h" />
+    <ClInclude Include="..\Public\CPrototypeManager.h" />
+    <ClInclude Include="..\Public\CRasterizerState.h" />
+    <ClInclude Include="..\Public\CRenderManager.h" />
+    <ClInclude Include="..\Public\CRenderState.h" />
+    <ClInclude Include="..\Public\CSamplerState.h" />
+    <ClInclude Include="..\Public\CScene.h" />
+    <ClInclude Include="..\Public\CShader.h" />
+    <ClInclude Include="..\Public\CRenderStateManager.h" />
+    <ClInclude Include="..\Public\CNetworkManager.h" />
+    <ClInclude Include="..\Public\CSpriteAnimator.h" />
+    <ClInclude Include="..\Public\CTexture.h" />
+    <ClInclude Include="..\Public\CTimeManger.h" />
+    <ClInclude Include="..\Public\CTimer.h" />
+    <ClInclude Include="..\Public\CTransform.h" />
+    <ClInclude Include="..\Public\CUIObject.h" />
+    <ClInclude Include="..\Public\CVIBuffer.h" />
+    <ClInclude Include="..\Public\CVIBuffer_Rect.h" />
+    <ClInclude Include="..\Public\Engine_Define.h" />
+    <ClInclude Include="..\Public\Engine_Enum.h" />
+    <ClInclude Include="..\Public\Engine_Function.h" />
+    <ClInclude Include="..\Public\Engine_Macro.h" />
+    <ClInclude Include="..\Public\Engine_Typedef.h" />
+    <ClInclude Include="..\Public\CSceneManager.h" />
+    <ClInclude Include="..\Public\EnumUtils.h" />
+    <ClInclude Include="resource1.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui.cpp" />
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_demo.cpp" />
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_draw.cpp" />
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_impl_dx11.cpp" />
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_impl_win32.cpp" />
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_stdlib.cpp" />
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_tables.cpp" />
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_widgets.cpp" />
+    <ClCompile Include="..\Private\Button.cpp" />
+    <ClCompile Include="..\Private\CBounding.cpp" />
+    <ClCompile Include="..\Private\CBounding_AABB.cpp" />
+    <ClCompile Include="..\Private\CBounding_OBB.cpp" />
+    <ClCompile Include="..\Private\CBounding_Sphere.cpp" />
+    <ClCompile Include="..\Private\CCanvas.cpp" />
+    <ClCompile Include="..\Private\CCollisionManager.cpp" />
+    <ClCompile Include="..\Private\CEventBus.cpp" />
+    <ClCompile Include="..\Private\CFont.cpp" />
+    <ClCompile Include="..\Private\CFontManager.cpp" />
+    <ClCompile Include="..\Private\CPlayerManager.cpp" />
+    <ClCompile Include="..\Private\CAnimation.cpp" />
+    <ClCompile Include="..\Private\CBone.cpp" />
+    <ClCompile Include="..\Private\CCalulator.cpp" />
+    <ClCompile Include="..\Private\CCell.cpp" />
+    <ClCompile Include="..\Private\CCellManager.cpp" />
+    <ClCompile Include="..\Private\CChannel.cpp" />
+    <ClCompile Include="..\Private\CCollider.cpp" />
+    <ClCompile Include="..\Private\CContainerObject.cpp" />
+    <ClCompile Include="..\Private\CDepthStencilState.cpp" />
+    <ClCompile Include="..\Private\CBase.cpp" />
+    <ClCompile Include="..\Private\CBlendState.cpp" />
+    <ClCompile Include="..\Private\CCameraComponent.cpp" />
+    <ClCompile Include="..\Private\CCameraManager.cpp" />
+    <ClCompile Include="..\Private\CDefaultCameraObject.cpp" />
+    <ClCompile Include="..\Private\CCameraObjectBase.cpp" />
+    <ClCompile Include="..\Private\CCameraObjectInfoWindow.cpp" />
+    <ClCompile Include="..\Private\CComponent.cpp" />
+    <ClCompile Include="..\Private\CConstantBuffer.cpp" />
+    <ClCompile Include="..\Private\CFile.cpp" />
+    <ClCompile Include="..\Private\CFileFunction.cpp" />
+    <ClCompile Include="..\Private\CFilePath.cpp" />
+    <ClCompile Include="..\Private\CGameObjectInfoWindow.cpp" />
+    <ClCompile Include="..\Private\CImGuiFunctionBase.cpp" />
+    <ClCompile Include="..\Private\CJsonFunction.cpp" />
+    <ClCompile Include="..\Private\CLight.cpp" />
+    <ClCompile Include="..\Private\CLightInfoWindow.cpp" />
+    <ClCompile Include="..\Private\CLightManager.cpp" />
+    <ClCompile Include="..\Private\CMaterial.cpp" />
+    <ClCompile Include="..\Private\CMesh.cpp" />
+    <ClCompile Include="..\Private\CModel.cpp" />
+    <ClCompile Include="..\Private\CNavigation.cpp" />
+    <ClCompile Include="..\Private\CPartObject.cpp" />
+    <ClCompile Include="..\Private\CPipeLine.cpp" />
+    <ClCompile Include="..\Private\CSoundManager.cpp" />
+    <ClCompile Include="..\Private\CUI_Quad.cpp" />
+    <ClCompile Include="..\Private\CRenderTarget.cpp" />
+    <ClCompile Include="..\Private\CRenderTargetManager.cpp" />
+    <ClCompile Include="..\Private\CScreenFadeUI.cpp" />
+    <ClCompile Include="..\Private\CUIComponent.cpp" />
+    <ClCompile Include="..\Private\CUITransform.cpp" />
+    <ClCompile Include="..\Private\CResource.cpp" />
+    <ClCompile Include="..\Private\CFloder.cpp" />
+    <ClCompile Include="..\Private\CResourceManager.cpp" />
+    <ClCompile Include="..\Private\CScreenShot.cpp" />
+    <ClCompile Include="..\Private\CScreenShotManager.cpp" />
+    <ClCompile Include="..\Private\CUICameraObject.cpp" />
+    <ClCompile Include="..\Private\CUILayer.cpp" />
+    <ClCompile Include="..\Private\CUIManager.cpp" />
+    <ClCompile Include="..\Private\CUI_Animation.cpp" />
+    <ClCompile Include="..\Private\CUI_Image.cpp" />
+    <ClCompile Include="..\Private\CUI_Text.cpp" />
+    <ClCompile Include="..\Private\CVIBuffer_Cell.cpp" />
+    <ClCompile Include="..\Private\CVIBuffer_Mesh.cpp" />
+    <ClCompile Include="..\Private\CVIBuffer_ColliderBox.cpp" />
+    <ClCompile Include="..\Private\CVIBuffer_Particle.cpp" />
+    <ClCompile Include="..\Private\CVIBuffer_Particle_Point.cpp" />
+    <ClCompile Include="..\Private\CVIBuffer_Particle_Rect.cpp" />
+    <ClCompile Include="..\Private\CVIBuffer_Terrain.cpp" />
+    <ClCompile Include="..\Private\DebugDraw.cpp" />
+    <ClCompile Include="..\Private\EnumRadioButton.cpp" />
+    <ClCompile Include="..\Private\Slider_Float.cpp" />
+    <ClCompile Include="..\Private\CInputLayout.cpp" />
+    <ClCompile Include="..\Private\ConstantBufferData.cpp" />
+    <ClCompile Include="..\Private\CGameManager.cpp" />
+    <ClCompile Include="..\Private\CGameObject.cpp" />
+    <ClCompile Include="..\Private\CGameObjectManager.cpp" />
+    <ClCompile Include="..\Private\CGraphicDevice.cpp" />
+    <ClCompile Include="..\Private\CImGuiFuntion.cpp" />
+    <ClCompile Include="..\Private\CImGuiWindow.cpp" />
+    <ClCompile Include="..\Private\CImGuiManager.cpp" />
+    <ClCompile Include="..\Private\CInputManager.cpp" />
+    <ClCompile Include="..\Private\CLayer.cpp" />
+    <ClCompile Include="..\Private\CPrototypeManager.cpp" />
+    <ClCompile Include="..\Private\CRasterizerState.cpp" />
+    <ClCompile Include="..\Private\CRenderManager.cpp" />
+    <ClCompile Include="..\Private\CRenderState.cpp" />
+    <ClCompile Include="..\Private\CSamplerState.cpp" />
+    <ClCompile Include="..\Private\CScene.cpp" />
+    <ClCompile Include="..\Private\CShader.cpp" />
+    <ClCompile Include="..\Private\CRenderStateManager.cpp" />
+    <ClCompile Include="..\Private\CNetworkManager.cpp" />
+    <ClCompile Include="..\Private\CTexture.cpp" />
+    <ClCompile Include="..\Private\CTimeManger.cpp" />
+    <ClCompile Include="..\Private\CTimer.cpp" />
+    <ClCompile Include="..\Private\CSceneManager.cpp" />
+    <ClCompile Include="..\Private\CTransform.cpp" />
+    <ClCompile Include="..\Private\CUIObject.cpp" />
+    <ClCompile Include="..\Private\CVIBuffer.cpp" />
+    <ClCompile Include="..\Private\CVIBuffer_Rect.cpp" />
+    <ClCompile Include="..\Private\EnumUtils.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="..\Bin\Shader\Shader_Collider.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VS_MAIN</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Effect</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VS_MAIN</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Effect</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="..\Bin\Shader\Shader_Deferred.hlsl">
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VS_MAIN</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Effect</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VS_MAIN</EntryPointName>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Effect</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+  </ItemGroup>
+  <ItemDefinitionGroup>
+    <PostBuildEvent>
+      <Command>call "$(SolutionDir)UpdateLib.bat"</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\ServerLib\Default\ServerLib.vcxproj">
+      <Project>{1fd4aa7b-43a7-42fe-ac75-6cc15b508a3b}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

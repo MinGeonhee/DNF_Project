@@ -1,0 +1,46 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36511.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DNF_Client", "DNF_Client\Default\DNF_Client.vcxproj", "{7C1E5A42-9B3D-4F6E-8A21-5D0C3E9B7F14}"
+	ProjectSection(ProjectDependencies) = postProject
+		{0F2942CC-D70C-4CFA-80CF-B8D2F57F17EF} = {0F2942CC-D70C-4CFA-80CF-B8D2F57F17EF}
+	EndProjectSection
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DNF_Engine", "DNF_Engine\Default\DNF_Engine.vcxproj", "{0F2942CC-D70C-4CFA-80CF-B8D2F57F17EF}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DNF_Server", "DNF_Server\Default\DNF_Server.vcxproj", "{A3D5C8E1-6F24-4B79-9E13-2C7B8D4F5A60}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ServerLib", "ServerLib\Default\ServerLib.vcxproj", "{1FD4AA7B-43A7-42FE-AC75-6CC15B508A3B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{7C1E5A42-9B3D-4F6E-8A21-5D0C3E9B7F14}.Debug|x64.ActiveCfg = Debug|x64
+		{7C1E5A42-9B3D-4F6E-8A21-5D0C3E9B7F14}.Debug|x64.Build.0 = Debug|x64
+		{7C1E5A42-9B3D-4F6E-8A21-5D0C3E9B7F14}.Release|x64.ActiveCfg = Release|x64
+		{7C1E5A42-9B3D-4F6E-8A21-5D0C3E9B7F14}.Release|x64.Build.0 = Release|x64
+		{0F2942CC-D70C-4CFA-80CF-B8D2F57F17EF}.Debug|x64.ActiveCfg = Debug|x64
+		{0F2942CC-D70C-4CFA-80CF-B8D2F57F17EF}.Debug|x64.Build.0 = Debug|x64
+		{0F2942CC-D70C-4CFA-80CF-B8D2F57F17EF}.Release|x64.ActiveCfg = Release|x64
+		{0F2942CC-D70C-4CFA-80CF-B8D2F57F17EF}.Release|x64.Build.0 = Release|x64
+		{A3D5C8E1-6F24-4B79-9E13-2C7B8D4F5A60}.Debug|x64.ActiveCfg = Debug|x64
+		{A3D5C8E1-6F24-4B79-9E13-2C7B8D4F5A60}.Debug|x64.Build.0 = Debug|x64
+		{A3D5C8E1-6F24-4B79-9E13-2C7B8D4F5A60}.Release|x64.ActiveCfg = Release|x64
+		{A3D5C8E1-6F24-4B79-9E13-2C7B8D4F5A60}.Release|x64.Build.0 = Release|x64
+		{1FD4AA7B-43A7-42FE-AC75-6CC15B508A3B}.Debug|x64.ActiveCfg = Debug|x64
+		{1FD4AA7B-43A7-42FE-AC75-6CC15B508A3B}.Debug|x64.Build.0 = Debug|x64
+		{1FD4AA7B-43A7-42FE-AC75-6CC15B508A3B}.Release|x64.ActiveCfg = Release|x64
+		{1FD4AA7B-43A7-42FE-AC75-6CC15B508A3B}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensionGlobals) = postSolution
+		SolutionGuid = {3F9A6C1D-2B7E-4D85-9C40-1E8B5A7D6F23}
+	EndGlobalSection
+EndGlobal
