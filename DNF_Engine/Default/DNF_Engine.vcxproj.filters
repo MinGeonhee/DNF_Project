@@ -457,6 +457,12 @@
     <Filter Include="00. System\00. Manager\21. NetworkManager">
       <UniqueIdentifier>{ebdcccf3-8790-4403-bdda-e517f18b88f4}</UniqueIdentifier>
     </Filter>
+    <Filter Include="00. System\00. Manager\16. EventBus\00. MulticastDelegate">
+      <UniqueIdentifier>{a096b6a3-252e-4db8-982a-5a7f397f471f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="00. System\00. Manager\16. EventBus\01. Subscription">
+      <UniqueIdentifier>{5e655f69-996d-4985-9c9e-baa879bf87b9}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\Public\Engine_Define.h">
@@ -814,6 +820,12 @@
     <ClInclude Include="..\Public\CNetworkManager.h">
       <Filter>00. System\00. Manager\21. NetworkManager</Filter>
     </ClInclude>
+    <ClInclude Include="..\public\CMulticastDelegate.h">
+      <Filter>00. System\00. Manager\16. EventBus\00. MulticastDelegate</Filter>
+    </ClInclude>
+    <ClInclude Include="..\public\CSubscription.h">
+      <Filter>00. System\00. Manager\16. EventBus\01. Subscription</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\Private\CBase.cpp">
@@ -1145,6 +1157,13 @@
     </ClCompile>
     <ClCompile Include="..\Private\CNetworkManager.cpp">
       <Filter>00. System\00. Manager\21. NetworkManager</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\Engine_Pch.cpp" />
+    <ClCompile Include="..\private\CMulticastDelegate.cpp">
+      <Filter>00. System\00. Manager\16. EventBus\00. MulticastDelegate</Filter>
+    </ClCompile>
+    <ClCompile Include="..\private\CSubscription.cpp">
+      <Filter>00. System\00. Manager\16. EventBus\01. Subscription</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

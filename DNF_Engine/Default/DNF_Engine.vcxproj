@@ -169,6 +169,7 @@
     <ClInclude Include="..\Public\CEventBus.h" />
     <ClInclude Include="..\Public\CFont.h" />
     <ClInclude Include="..\Public\CFontManager.h" />
+    <ClInclude Include="..\public\CMulticastDelegate.h" />
     <ClInclude Include="..\Public\CPlayerManager.h" />
     <ClInclude Include="..\Public\CAnimation.h" />
     <ClInclude Include="..\Public\CBone.h" />
@@ -205,6 +206,7 @@
     <ClInclude Include="..\Public\CPipeLine.h" />
     <ClInclude Include="..\Public\CSoundManager.h" />
     <ClInclude Include="..\Public\CSpriteAnimationComponent.h" />
+    <ClInclude Include="..\public\CSubscription.h" />
     <ClInclude Include="..\Public\CUI_Quad.h" />
     <ClInclude Include="..\Public\CRenderTarget.h" />
     <ClInclude Include="..\Public\CRenderTargetManager.h" />
@@ -274,36 +276,46 @@
   <ItemGroup>
     <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <ForcedIncludeFiles>
+      </ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_demo.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <ForcedIncludeFiles>
+      </ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_draw.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <ForcedIncludeFiles>
+      </ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_impl_dx11.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <ForcedIncludeFiles>
+      </ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_impl_win32.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <ForcedIncludeFiles>
+      </ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_stdlib.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <ForcedIncludeFiles>
+      </ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_tables.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <ForcedIncludeFiles>
+      </ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_widgets.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <ForcedIncludeFiles>
+      </ForcedIncludeFiles>
     </ClCompile>
+    <ClCompile Include="..\private\CMulticastDelegate.cpp" />
+    <ClCompile Include="..\private\CSubscription.cpp" />
     <ClCompile Include="..\Private\Engine_Pch.cpp">
       <PrecompiledHeader Condition="'$(Platform)'=='x64'">Create</PrecompiledHeader>
     </ClCompile>
@@ -401,7 +413,8 @@
     <ClCompile Include="..\Private\CRenderStateManager.cpp" />
     <ClCompile Include="..\Private\CNetworkManager.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <ForcedIncludeFiles>
+      </ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="..\Private\CTexture.cpp" />
     <ClCompile Include="..\Private\CTimeManger.cpp" />
