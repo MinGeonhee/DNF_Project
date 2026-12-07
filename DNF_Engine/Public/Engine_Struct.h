@@ -24,19 +24,12 @@ namespace Engine
 
 	struct DelegateHandle
 	{
-		uint64_t iID = { 0 };
-		// 0 미사용, 1 기본
-		// 원래는 Slot 재사용하면서 Generation++ 해야하지만 지금은 ID 관리
-		uint32_t iGeneration = { 0 };
+		uint64_t	iID = { 0 };
+		void*		pOwner = { nullptr };
+		void		(*pfnUnsubscribe)(void*, uint64_t) = { nullptr };
 
-		bool operator == (const DelegateHandle& rhs) const noexcept
-		{
-			return (iID == rhs.iID) && (iGeneration == rhs.iGeneration);
-		}
-
-		bool operator != (const DelegateHandle& rhs) const noexcept
-		{
-			return !(*this == rhs);
+		bool		IsValid() const{
+			return pOwner != nullptr;
 		}
 	};
 #pragma region  Manager Desc
