@@ -13,6 +13,8 @@
 
 namespace Net
 {
+	// VarValue = bool, int32_t,uint32_t,int64_t,float 총 5개중 1개
+	// 정해진 타입 별로만 저장이 가능함
 	using VarValue = std::variant<bool, int32_t, uint32_t, int64_t, float>;
 
 	struct VarEntry

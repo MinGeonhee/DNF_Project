@@ -3,7 +3,7 @@
 #include "CGameManager.h"
 #include "CShader.h"
 #include "CTexture.h"
-#include "CVIBuffer_Rect.h"
+#include "CSpriteAnimationComponent.h"
 
 USING(Client)
 USING(Engine)
@@ -27,35 +27,56 @@ HRESULT CTestWorld::Initialize(ComPtr<Device> pDevice, ComPtr<DeviceContext> pCo
 	m_pGameManager = CGameManager::GetInstance();
 	m_pContext = pContext;
 
-	m_pShader = CShader::Create(L"../../DNF_Client/Bin/Shader/Shader_Sprite.hlsl",
-		VTXPOSTEX().GetInputElementDesc().data(), VTXPOSTEX().GetInputElementDescSize(), pDevice, pContext);
-	NULLPTR_RETURN_EFAIL(m_pShader);
+	/* Sprite Animation Component 생성 */
+	CSpriteAnimationComponent* pProtoAnim = CSpriteAnimationComponent::Create(pDevice, pContext);
+	NULLPTR_RETURN_EFAIL(pProtoAnim);
+	if (FAILED(m_pGameManager->PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, L"Proto_Component_SpriteAnim", pProtoAnim)))
+		return E_FAIL;
 
-	m_pTexture = CTexture::Create(L"../../Resource/Character/Imperialknight/Skin/frame_%03d.png", FRAME_COUNT, pDevice, pContext);
-	NULLPTR_RETURN_EFAIL(m_pTexture);
+	/* Shader 생성 (리소스 매니저가 원본을 소유) */
+	CShader* pShader = CShader::Create(L"../../DNF_Client/Bin/Shader/Shader_Sprite.hlsl", VTXPOSTEX().GetInputElementDesc().data(), VTXPOSTEX().GetInputElementDescSize(), pDevice, pContext);
+	NULLPTR_RETURN_EFAIL(pShader);
+	if (FAILED(m_pGameManager->ResourceManager_Add_Resource(L"Shader_Sprite", pShader)))
+		return E_FAIL;
 
-	m_pVIBuffer = CVIBuffer_Rect::Create(pDevice, pContext);
-	NULLPTR_RETURN_EFAIL(m_pVIBuffer);
+	/* Canvas 행렬을 넣을 때 쓰려고 같은 셰이더를 하나 더 잡아 둠 */
+	m_pShader = pShader;
+	Safe_AddRef(m_pShader);
+
+	/* Texture 생성 (리소스 매니저가 원본을 소유) */
+	CTexture* pTexture = CTexture::Create(L"../../Resource/Character/Imperialknight/Skin/frame_%03d.png", FRAME_COUNT, pDevice, pContext);
+	NULLPTR_RETURN_EFAIL(pTexture);
+	if (FAILED(m_pGameManager->ResourceManager_Add_Resource(L"Texture_Imperialknight_Skin", pTexture)))
+		return E_FAIL;
+
 
 	/* start somewhere random so two clients do not spawn on top of each other */
-	srand(GetTickCount());
+	srand(GetTickCount64());
 	m_fPosX  = m_pGameManager->Net_Register<float>("Player.X", static_cast<float>(rand() % 600 - 300));
 	m_fPosZ  = m_pGameManager->Net_Register<float>("Player.Z", static_cast<float>(rand() % 300 - 150));
 	m_isLeft = m_pGameManager->Net_Register<bool>("Player.Left", false);
 	m_isMove = m_pGameManager->Net_Register<bool>("Player.Move", false);
 
-	m_Anim = Make_Animator();
+	m_pSpriteAnimCom = Make_Animator();
+	NULLPTR_RETURN_EFAIL(m_pSpriteAnimCom);
 
 	return S_OK;
 }
 
-CSpriteAnimator CTestWorld::Make_Animator() const
+CSpriteAnimationComponent* CTestWorld::Make_Animator()
 {
-	CSpriteAnimator Anim;
-	Anim.Add_Clip("Idle", 0, 3, 6.f);
-	Anim.Add_Clip("Walk", 10, 17, 12.f);
-	Anim.Play_Clip("Idle");
-	return Anim;
+	vector<CSpriteAnimator::CLIP> vecClip{
+		CSpriteAnimator::CLIP{L"Idle", { 0, 1, 2, 3 }, 6.f},
+		CSpriteAnimator::CLIP{L"Walk", { 10, 11, 12, 13, 14, 15, 16, 17 }, 12.f},
+	};
+
+	CSpriteAnimationComponent::SPRITE_ANIM_COM_DESC tDesc{ L"Texture_Imperialknight_Skin", L"Shader_Sprite", "Default", vecClip };
+
+	CSpriteAnimationComponent* pAnim =
+		static_cast<CSpriteAnimationComponent*>(m_pGameManager->PrototypeManager_Clone_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, L"Proto_Component_SpriteAnim", &tDesc));
+	if (pAnim) pAnim->Play_Clip(L"Idle");
+
+	return pAnim;
 }
 
 void CTestWorld::Update(float DT)
@@ -75,66 +96,73 @@ void CTestWorld::Update(float DT)
 	if (fDirX != 0.f) m_isLeft = fDirX < 0.f;
 	m_isMove = fDirX != 0.f || fDirZ != 0.f;
 
-	m_Anim.Play_Clip(m_isMove ? "Walk" : "Idle");
-	m_Anim.Update(DT);
+	m_pSpriteAnimCom->Play_Clip(m_isMove ? L"Walk" : L"Idle");
+	m_pSpriteAnimCom->Update(DT);
 
-	/* others : drop the ones that left, create the ones that joined, animate from their synced state */
 	const vector<uint64_t>& vecPeers = m_pGameManager->Net_Get_Peers();
 
+	/* 나간 접속자의 컴포넌트 정리 */
 	for (auto iter = m_umapPeerAnims.begin(); iter != m_umapPeerAnims.end(); )
-		iter = std::find(vecPeers.begin(), vecPeers.end(), iter->first) == vecPeers.end() ? m_umapPeerAnims.erase(iter) : std::next(iter);
+	{
+		if (std::find(vecPeers.begin(), vecPeers.end(), iter->first) == vecPeers.end())
+		{
+			Safe_Release(iter->second);
+			iter = m_umapPeerAnims.erase(iter);
+		}
+		else
+			++iter;
+	}
 
 	for (uint64_t iKey : vecPeers)
 	{
 		auto iter = m_umapPeerAnims.find(iKey);
 		if (iter == m_umapPeerAnims.end())
-			iter = m_umapPeerAnims.emplace(iKey, Make_Animator()).first;
+		{
+			CSpriteAnimationComponent* pAnim = Make_Animator();
+			if (!pAnim) continue;
+			iter = m_umapPeerAnims.emplace(iKey, pAnim).first;
+		}
 
-		iter->second.Play_Clip(m_pGameManager->Net_Get<bool>(iKey, "Player.Move") ? "Walk" : "Idle");
-		iter->second.Update(DT);
+		iter->second->Play_Clip(m_pGameManager->Net_Get<bool>(iKey, "Player.Move") ? L"Walk" : L"Idle");
+		iter->second->Update(DT);
 	}
 }
 
 HRESULT CTestWorld::Render()
 {
-	/* back buffer + depth buffer, full viewport (whatever the engine passes left bound) */
 	ComPtr<RTV>					pRTV = m_pGameManager->GraphicDevice_Get_RTV();
 	ComPtr<DepthStencilView>	pDSV = m_pGameManager->GraphicDevice_Get_DSV();
 	auto* pRawRTV = pRTV.Get();
 	m_pContext->OMSetRenderTargets(1, &pRawRTV, pDSV.Get());
 	m_pGameManager->GraphicDevice_Set_GPU_OriginViewPort();
 
-	/* ortho : origin at the screen center, 1 unit = 1 pixel, y up.                          */
-	/* depth = floor z : small z (front, lower on screen) is nearer, so it ends up on top    */
 	Float4x4 matCanvas{};
 	XMStoreFloat4x4(&matCanvas, XMMatrixOrthographicLH(static_cast<float>(WINCX), static_cast<float>(WINCY), -DEPTH_RANGE, DEPTH_RANGE));
 	if (FAILED(m_pShader->Set_GPU_Canvas(matCanvas)))
 		return E_FAIL;
 
 	/* no sorting : the depth buffer handles who is in front */
-	if (FAILED(Draw_Character(m_fPosX, m_fPosZ, m_isLeft, m_Anim.Get_Frame())))
+	if (FAILED(Draw_Character(m_pSpriteAnimCom, m_fPosX, m_fPosZ, m_isLeft)))
 		return E_FAIL;
 
-	for (auto& [iKey, Anim] : m_umapPeerAnims)
-		if (FAILED(Draw_Character(m_pGameManager->Net_Get<float>(iKey, "Player.X"), m_pGameManager->Net_Get<float>(iKey, "Player.Z"),
-			m_pGameManager->Net_Get<bool>(iKey, "Player.Left"), Anim.Get_Frame())))
+	for (auto& [iKey, pAnim] : m_umapPeerAnims)
+		if (FAILED(Draw_Character(pAnim, m_pGameManager->Net_Get<float>(iKey, "Player.X"), m_pGameManager->Net_Get<float>(iKey, "Player.Z"),
+			m_pGameManager->Net_Get<bool>(iKey, "Player.Left"))))
 			return E_FAIL;
 
 	return S_OK;
 }
 
-HRESULT CTestWorld::Draw_Character(float fX, float fZ, bool isLeft, uint32 iFrame)
+HRESULT CTestWorld::Draw_Character(CSpriteAnimationComponent* pAnim, float fX, float fZ, bool isLeft)
 {
+	NULLPTR_RETURN_EFAIL(pAnim);
+
 	/* negative x scale = mirrored. The sheet is assumed to face right */
 	Float4x4 matWorld{};
 	XMStoreFloat4x4(&matWorld, XMMatrixScaling(isLeft ? -SPRITE_SIZE : SPRITE_SIZE, SPRITE_SIZE, 1.f) * XMMatrixTranslation(fX, fZ * FLOOR_RATIO, fZ));
 
-	if (FAILED(m_pShader->Set_GPU_Transform(matWorld)))				return E_FAIL;
-	if (FAILED(m_pTexture->Set_GPU_Texture(m_pShader, iFrame)))		return E_FAIL;
-	if (FAILED(m_pShader->Apply_Pass("Default")))					return E_FAIL;
-	if (FAILED(m_pVIBuffer->Bind_Resource()))						return E_FAIL;
-
-	return m_pVIBuffer->Draw();
+	/* 주인(GameObject)이 없어서 컴포넌트의 Render() 대신, 행렬을 직접 넘기는 Render_Sprite를 씀 */
+	return pAnim->Render_Sprite(matWorld, pAnim->Get_Frame());
 }
 
 CTestWorld* CTestWorld::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
@@ -155,7 +183,10 @@ void CTestWorld::Free()
 {
 	__super::Free();
 
-	Safe_Release(m_pVIBuffer);
-	Safe_Release(m_pTexture);
+	for (auto& [iKey, pAnim] : m_umapPeerAnims)
+		Safe_Release(pAnim);
+	m_umapPeerAnims.clear();
+
+	Safe_Release(m_pSpriteAnimCom);
 	Safe_Release(m_pShader);
 }

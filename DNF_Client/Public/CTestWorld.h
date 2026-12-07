@@ -1,14 +1,12 @@
 #pragma once
 
 #include "CBase.h"
-#include "CSpriteAnimator.h"
 
 namespace Engine
 {
 	class CGameManager;
 	class CShader;
-	class CTexture;
-	class CVIBuffer_Rect;
+	class CSpriteAnimationComponent;
 }
 
 NS_BEGIN(Client)
@@ -29,26 +27,26 @@ public:
 	HRESULT		Render();
 
 private:
-	CSpriteAnimator	Make_Animator() const;
-	HRESULT			Draw_Character(float fX, float fZ, bool isLeft, uint32 iFrame);
+	/* one component per character (mine + every peer). nullptr = failed */
+	CSpriteAnimationComponent*	Make_Animator();
+	HRESULT		Draw_Character(CSpriteAnimationComponent* pAnim, float fX, float fZ, bool isLeft);
 
 private:
 	CGameManager*			m_pGameManager{ nullptr };
 	ComPtr<DeviceContext>	m_pContext;
 
+	/* only for Set_GPU_Canvas. The same shader object the components share */
 	CShader*				m_pShader{ nullptr };
-	CTexture*				m_pTexture{ nullptr };
-	CVIBuffer_Rect*			m_pVIBuffer{ nullptr };
 
 	/* mine : written here, sent to the server by the engine */
 	Net::NetVar<float>		m_fPosX;
 	Net::NetVar<float>		m_fPosZ;
 	Net::NetVar<bool>		m_isLeft;
 	Net::NetVar<bool>		m_isMove;
-	CSpriteAnimator			m_Anim;
+	CSpriteAnimationComponent*	m_pSpriteAnimCom{ nullptr };
 
 	/* others : values are read from the engine by owner key, only the animation state lives here */
-	unordered_map<uint64_t, CSpriteAnimator>	m_umapPeerAnims;
+	unordered_map<uint64_t, CSpriteAnimationComponent*>	m_umapPeerAnims;
 
 public:
 	static CTestWorld*	Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);

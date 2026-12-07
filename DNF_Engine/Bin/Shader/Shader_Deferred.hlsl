@@ -1,7 +1,5 @@
 #include "../../../Shader/Default.hlsl"
 
-
-
 row_major float4x4 g_GlobalInvProjMatrix;
 
 Texture2D g_DiffuseTexture;

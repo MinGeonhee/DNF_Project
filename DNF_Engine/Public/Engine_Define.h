@@ -21,7 +21,6 @@
 using json = nlohmann::json;
 #pragma pop_macro("new")
 
-
 #include <Fx11/d3dx11effect.h>
 #include <DDSTextureLoader.h>
 #include <WICTextureLoader.h>

@@ -102,31 +102,25 @@ HRESULT CGameManager::Initialize_Engine(const Engine_Desc& tEngineDesc, ComPtr<D
 	m_pRenderManger = CRenderManager::Create(*ppDevice, *ppDeviceContext);
 	NULLPTR_RETURN_EFAIL(m_pRenderManger);
 
-
 	/* CameraManager */
 	m_pCameraManager = CCameraManager::Create(*ppDevice,*ppDeviceContext);
 	NULLPTR_RETURN_EFAIL(m_pCameraManager);
-
 
 	/* Light Manager */
 	m_pLightManager = CLightManager::Create(*ppDevice, *ppDeviceContext);
 	NULLPTR_RETURN_EFAIL(m_pLightManager);
 
-
 	/* ScreenShotManager */
 	m_pScreenShotManager = CScreenShotManager::Create(*ppDevice, *ppDeviceContext);
 	NULLPTR_RETURN_EFAIL(m_pScreenShotManager);
-
 
 	/* RenderStateManager */
 	m_pRenderStateManager = CRenderStateManager::Create(*ppDevice, *ppDeviceContext);
 	NULLPTR_RETURN_EFAIL(m_pRenderStateManager);
 
-
 	/* Input Manager */
 	m_pInputManager = CInputManager::Create(tEngineDesc.tGraphicDevice_Desc.hInst,tEngineDesc.tGraphicDevice_Desc.hWnd, *ppDevice, *ppDeviceContext,tEngineDesc.tGraphicDevice_Desc.iWinSizeX,tEngineDesc.tGraphicDevice_Desc.iWinSizeY);
 	NULLPTR_RETURN_EFAIL(m_pInputManager);
-
 
 	/* Font Manager */
 	m_pFontManager = CFontManager::Create(*ppDevice, *ppDeviceContext);
