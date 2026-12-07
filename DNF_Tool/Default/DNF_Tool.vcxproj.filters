@@ -37,6 +37,9 @@
     <ClInclude Include="..\Public\CAnimEvent.h">
       <Filter>10. Anim</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CAnimEventType.h">
+      <Filter>10. Anim</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CAnimPlayer.h">
       <Filter>10. Anim</Filter>
     </ClInclude>
@@ -67,6 +70,9 @@
       <Filter>10. Anim</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimClip.cpp">
+      <Filter>10. Anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimEventType.cpp">
       <Filter>10. Anim</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimPlayer.cpp">

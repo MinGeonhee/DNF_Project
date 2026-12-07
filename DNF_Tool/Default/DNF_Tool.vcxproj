@@ -151,6 +151,7 @@
   <ItemGroup>
     <ClInclude Include="..\Public\CAnimClip.h" />
     <ClInclude Include="..\Public\CAnimEvent.h" />
+    <ClInclude Include="..\Public\CAnimEventType.h" />
     <ClInclude Include="..\Public\CAnimFrameList.h" />
     <ClInclude Include="..\Public\CAnimPlayer.h" />
     <ClInclude Include="..\Public\CEmptyTool.h" />
@@ -163,6 +164,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\Private\CAnimClip.cpp" />
+    <ClCompile Include="..\Private\CAnimEventType.cpp" />
     <ClCompile Include="..\Private\CAnimFrameList.cpp" />
     <ClCompile Include="..\Private\CAnimPlayer.cpp" />
     <ClCompile Include="..\Private\DNF_Tool.cpp" />
