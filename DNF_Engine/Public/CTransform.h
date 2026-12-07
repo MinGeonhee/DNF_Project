@@ -45,7 +45,6 @@ public:
 	Matrix				Get_WorldMatrixInverse()	CONST;
 	const Float4x4*		Get_matWorldPtr()			const { return &m_tWorldMatrix; }
 
-
 public:
 #pragma region State Get Set
 	/* 저장용 FLoat4 를 계산용으로 전환하여 반환해주는 함수 */

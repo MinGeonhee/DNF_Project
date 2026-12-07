@@ -17,7 +17,6 @@
 //#include <normal>
 #include <nlohmann/json.hpp>
 
-
 #include <Fx11/d3dx11effect.h>
 #include <DDSTextureLoader.h>
 #include <WICTextureLoader.h>

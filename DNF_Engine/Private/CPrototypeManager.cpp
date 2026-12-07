@@ -44,6 +44,11 @@ HRESULT CPrototypeManager::Ready_DefaultPrototype(ComPtr<Device> pDevice, ComPtr
 	NULLPTR_RETURN_EFAIL(pProtoComponent);
 	Add_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, L"Proto_Component_Transform", pProtoComponent);
 
+	/* VIBuffer_Rect */
+	pProtoComponent = CVIBuffer_Rect::Create(m_pDevice, m_pDeviceContext);
+	NULLPTR_RETURN_EFAIL(pProtoComponent);
+	Add_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, L"Proto_Component_VIBuffer_Rect", pProtoComponent);
+
 	pProtoComponent = CCollider::Create(m_pDevice, m_pDeviceContext);
 	NULLPTR_RETURN_EFAIL(pProtoComponent);
 	Add_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, L"Proto_Component_Collider", pProtoComponent);

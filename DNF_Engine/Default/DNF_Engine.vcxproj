@@ -106,6 +106,10 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>Engine_Define.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>Engine_Define.h</ForcedIncludeFiles>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;ENGINE_EXPORTS;_WINDOWS;_USRDLL;IMGUI_API=__declspec(dllexport);%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -124,6 +128,10 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>Engine_Define.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>Engine_Define.h</ForcedIncludeFiles>
       <WarningLevel>Level3</WarningLevel>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
@@ -196,6 +204,7 @@
     <ClInclude Include="..\Public\CPartObject.h" />
     <ClInclude Include="..\Public\CPipeLine.h" />
     <ClInclude Include="..\Public\CSoundManager.h" />
+    <ClInclude Include="..\Public\CSpriteAnimationComponent.h" />
     <ClInclude Include="..\Public\CUI_Quad.h" />
     <ClInclude Include="..\Public\CRenderTarget.h" />
     <ClInclude Include="..\Public\CRenderTargetManager.h" />
@@ -263,14 +272,41 @@
     <ClInclude Include="resource1.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui.cpp" />
-    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_demo.cpp" />
-    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_draw.cpp" />
-    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_impl_dx11.cpp" />
-    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_impl_win32.cpp" />
-    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_stdlib.cpp" />
-    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_tables.cpp" />
-    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_widgets.cpp" />
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_demo.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_draw.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_impl_dx11.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_impl_win32.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_stdlib.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_tables.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\..\LIbrary\ImGui\Cpp\imgui_widgets.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\Private\Engine_Pch.cpp">
+      <PrecompiledHeader Condition="'$(Platform)'=='x64'">Create</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\Private\Button.cpp" />
     <ClCompile Include="..\Private\CBounding.cpp" />
     <ClCompile Include="..\Private\CBounding_AABB.cpp" />
@@ -316,6 +352,7 @@
     <ClCompile Include="..\Private\CPartObject.cpp" />
     <ClCompile Include="..\Private\CPipeLine.cpp" />
     <ClCompile Include="..\Private\CSoundManager.cpp" />
+    <ClCompile Include="..\Private\CSpriteAnimationComponent.cpp" />
     <ClCompile Include="..\Private\CUI_Quad.cpp" />
     <ClCompile Include="..\Private\CRenderTarget.cpp" />
     <ClCompile Include="..\Private\CRenderTargetManager.cpp" />
@@ -362,7 +399,10 @@
     <ClCompile Include="..\Private\CScene.cpp" />
     <ClCompile Include="..\Private\CShader.cpp" />
     <ClCompile Include="..\Private\CRenderStateManager.cpp" />
-    <ClCompile Include="..\Private\CNetworkManager.cpp" />
+    <ClCompile Include="..\Private\CNetworkManager.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
     <ClCompile Include="..\Private\CTexture.cpp" />
     <ClCompile Include="..\Private\CTimeManger.cpp" />
     <ClCompile Include="..\Private\CTimer.cpp" />

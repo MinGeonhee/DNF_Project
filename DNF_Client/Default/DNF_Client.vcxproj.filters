@@ -1,0 +1,48 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="DNF_Client.cpp" />
+    <ClCompile Include="..\Private\pch.cpp">
+      <Filter>02. Defines</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CMainApp.cpp">
+      <Filter>99. MainApp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CTestWorld.cpp">
+      <Filter>Test</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCharacter.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\Public\ClientEnum.h">
+      <Filter>02. Defines</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\pch.h">
+      <Filter>02. Defines</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CMainApp.h">
+      <Filter>99. MainApp</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CTestWorld.h">
+      <Filter>Test</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCharacter.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="00. System">
+      <UniqueIdentifier>{2b91ce0b-8308-46c9-b1a5-7b7d8dcf776b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility">
+      <UniqueIdentifier>{0579111d-4b6f-4f95-8d44-4cad4c3844a9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="02. Defines">
+      <UniqueIdentifier>{33b195f6-8b83-408c-b9f3-61bcc983e4b5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="99. MainApp">
+      <UniqueIdentifier>{75cc914d-bba8-453f-82f4-fb1158461085}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Test">
+      <UniqueIdentifier>{cd75eb04-f4ae-4ea2-83f1-f2df73b65df9}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>
