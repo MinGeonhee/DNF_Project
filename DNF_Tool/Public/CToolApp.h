@@ -29,6 +29,8 @@ private:
 
 	Engine_Desc					m_tEngineDesc{};
 
+	class CToolShell*			m_pToolShell{ nullptr };
+
 public:
 	virtual void				Free() override;
 	static CToolApp*			Create();

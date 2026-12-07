@@ -1,6 +1,8 @@
 ﻿#include "pch.h"
 #include "CToolApp.h"
 #include "CGameManager.h"
+#include "CToolShell.h"
+#include "CEmptyTool.h"
 
 USING(Tool)
 USING(Engine)
@@ -37,6 +39,19 @@ HRESULT CToolApp::Initialize()
 
 	// 툴은 로컬 전용이므로 Net_Connect를 호출하지 않는다
 
+	CToolContext tContext{};
+	tContext.pDevice = m_pDevice;
+	tContext.pContext = m_pContext;
+	tContext.pGameManager = m_pGameManager;
+
+	m_pToolShell = CToolShell::Create(g_hWnd, tContext);
+	NULLPTR_RETURN_EFAIL(m_pToolShell);
+
+	// 툴 등록: 탭 순서 = 등록 순서. 새 툴은 여기에 한 줄 추가한다 (실제 툴이 생기면 CEmptyTool 줄을 교체)
+	if (FAILED(m_pToolShell->Register_Tool<CEmptyTool>("Animation")))	return E_FAIL;
+	if (FAILED(m_pToolShell->Register_Tool<CEmptyTool>("Effect")))		return E_FAIL;
+	if (FAILED(m_pToolShell->Register_Tool<CEmptyTool>("Map")))			return E_FAIL;
+
 	return S_OK;
 }
 
@@ -44,6 +59,7 @@ void CToolApp::Update(float fTimeDelta)
 {
 	m_pGameManager->Pre_Update_Engine(fTimeDelta);
 	m_pGameManager->Update_Engine(fTimeDelta);
+	m_pToolShell->Update_World(fTimeDelta);
 	m_pGameManager->Late_Update_Engine(fTimeDelta);
 	m_pGameManager->Add_RenderGroup();
 }
@@ -53,6 +69,11 @@ HRESULT CToolApp::Render()
 	m_pGameManager->GraphicDevice_RenderBegin(COLOR_BLACK);
 
 	m_pGameManager->Draw();
+
+	m_pToolShell->Render_World();
+
+	// 2-3에서 여기(UI 그리기 전)에 백버퍼를 Scene 창용 텍스처로 복사한다
+	m_pToolShell->Render_UI();
 
 	// EndFrame 안에서 Present 한다
 	m_pGameManager->EndFrame();
@@ -77,6 +98,9 @@ CToolApp* CToolApp::Create()
 void CToolApp::Free()
 {
 	__super::Free();
+
+	// 셸(ImGui DX11 백엔드, 툴 자원)은 디바이스가 살아 있을 때 먼저 해제한다
+	Safe_Release(m_pToolShell);
 
 	if (nullptr != m_pGameManager)
 		m_pGameManager->Release_Manager();

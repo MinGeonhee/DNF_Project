@@ -15,6 +15,14 @@
 #include "Net_Header.h"
 #include "Engine_Define.h"
 
+// DockBuilder 등 ImGui 내부 API (엔진 DLL이 IMGUI_API로 export).
+// Debug에서 엔진이 '#define new DBG_NEW'를 걸어 두어 imgui_internal.h의 placement new가 깨지므로,
+// 이 헤더를 include하는 동안만 new 매크로를 풀었다가 되돌린다. 다른 곳에서 직접 include하지 않는다
+#pragma push_macro("new")
+#undef new
+#include "imgui_internal.h"
+#pragma pop_macro("new")
+
 extern HWND			g_hWnd;
 extern HINSTANCE	g_hInst;
 

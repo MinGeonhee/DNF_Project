@@ -1,0 +1,279 @@
+﻿#include "pch.h"
+#include "CToolShell.h"
+#include "CGameManager.h"
+
+USING(Tool)
+USING(Engine)
+
+CToolShell::CToolShell()
+{
+}
+
+HRESULT CToolShell::Initialize(HWND hWnd, const CToolContext& tContext)
+{
+	m_tContext = tContext;
+
+	IMGUI_CHECKVERSION();
+	ImGui::CreateContext();
+
+	ImGuiIO& io = ImGui::GetIO();
+	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+	// ViewportsEnable(창을 메인 창 밖으로 빼기)은 켜지 않는다.
+	// 고정 창 + 백버퍼 복사 구조라 메인 창 하나를 전제로 하고, 켜면 모니터별 DPI·추가 스왑체인까지 다뤄야 한다
+
+	// 창 배치 파일. Default(VS 디버깅)와 Bin(exe 직접 실행) 어디서 실행해도 ../Bin이 DNF_Tool/Bin을 가리킨다
+	io.IniFilename = "../Bin/imgui_tool.ini";
+
+	ImGui::StyleColorsDark();
+
+	// DPI 배율: 크기·여백은 한 번 곱해 두고, 폰트는 FontScaleDpi로 키운다
+	const float fDpiScale = ImGui_ImplWin32_GetDpiScaleForHwnd(hWnd);
+	ImGuiStyle& style = ImGui::GetStyle();
+	style.ScaleAllSizes(fDpiScale);
+	style.FontScaleDpi = fDpiScale;
+
+	// 한글 파일 이름 등을 표시하기 위해 맑은 고딕을 쓴다. 없으면 ImGui 기본 폰트
+	// (1.92부터 글리프를 필요할 때 굽기 때문에 한글 범위를 따로 지정하지 않아도 된다)
+	if (GetFileAttributesW(L"C:/Windows/Fonts/malgun.ttf") != INVALID_FILE_ATTRIBUTES)
+		io.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/malgun.ttf", 16.f);
+
+	if (!ImGui_ImplWin32_Init(hWnd))
+		return E_FAIL;
+	if (!ImGui_ImplDX11_Init(m_tContext.pDevice.Get(), m_tContext.pContext.Get()))
+		return E_FAIL;
+
+	m_bImGuiReady = true;
+
+	return S_OK;
+}
+
+void CToolShell::Update_World(float fTimeDelta)
+{
+	Apply_RequestedTool();
+
+	if (m_iActiveTool >= 0)
+		m_vecTools[m_iActiveTool].pTool->Update_World(fTimeDelta);
+}
+
+void CToolShell::Render_World()
+{
+	if (m_iActiveTool >= 0)
+		m_vecTools[m_iActiveTool].pTool->Render_World();
+}
+
+void CToolShell::Render_UI()
+{
+	ImGui_ImplDX11_NewFrame();
+	ImGui_ImplWin32_NewFrame();
+	ImGui::NewFrame();
+
+	// 순서 중요: 메뉴바와 상태바가 먼저 화면 위·아래를 차지해야 호스트 창이 남은 영역(WorkPos/WorkSize)을 쓴다
+	Draw_MainMenuBar();
+	Draw_StatusBar();
+	Draw_ToolHost();
+
+	if (m_iActiveTool >= 0)
+		m_vecTools[m_iActiveTool].pTool->Draw_Windows();
+
+	ImGui::Render();
+
+	// 엔진 Draw가 끝난 뒤 어떤 타깃이 묶여 있는지에 기대지 않고, 백버퍼를 직접 다시 묶는다
+	ComPtr<RTV> pBackBufferRTV = m_tContext.pGameManager->GraphicDevice_Get_RTV();
+	ID3D11RenderTargetView* pRTVs[] = { pBackBufferRTV.Get() };
+	m_tContext.pContext->OMSetRenderTargets(1, pRTVs, nullptr);
+
+	ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+}
+
+void CToolShell::Apply_RequestedTool()
+{
+	// 탭 전환은 ImGui 프레임 밖(프레임 시작)에서 적용한다.
+	// 프레임 도중에 바꾸면 이전 툴 창과 새 툴 창이 한 프레임에 섞여 그려진다
+	if (m_iRequestedTool == m_iActiveTool)
+		return;
+	if (m_iRequestedTool < 0 || m_iRequestedTool >= static_cast<int32>(m_vecTools.size()))
+	{
+		m_iRequestedTool = m_iActiveTool;
+		return;
+	}
+
+	TOOL_SLOT& tNext = m_vecTools[m_iRequestedTool];
+	if (!tNext.bInitialized)
+	{
+		if (FAILED(tNext.pTool->Initialize(m_tContext)))
+		{
+			// 실패하면 이전 툴에 머문다. 다음에 탭을 누르면 다시 시도한다
+			m_strStatus = string("Failed to initialize tool: ") + tNext.pTool->Get_Name();
+			m_iRequestedTool = m_iActiveTool;
+			m_bSyncTabToActive = true;
+			return;
+		}
+		tNext.bInitialized = true;
+	}
+
+	if (m_iActiveTool >= 0)
+		m_vecTools[m_iActiveTool].pTool->On_Exit();
+
+	m_iActiveTool = m_iRequestedTool;
+	tNext.pTool->On_Enter();
+	m_strStatus.clear();
+}
+
+void CToolShell::Draw_MainMenuBar()
+{
+	if (!ImGui::BeginMainMenuBar())
+		return;
+
+	if (ImGui::BeginMenu("File"))
+	{
+		const bool bCanSave = m_iActiveTool >= 0 && m_vecTools[m_iActiveTool].pTool->Has_Unsaved();
+		if (ImGui::MenuItem("Save", nullptr, false, bCanSave))
+		{
+			if (FAILED(m_vecTools[m_iActiveTool].pTool->Save()))
+				m_strStatus = "Save failed.";
+		}
+
+		ImGui::Separator();
+
+		// WndProc의 종료 흐름(WM_CLOSE → WM_DESTROY)을 그대로 탄다
+		if (ImGui::MenuItem("Exit"))
+			::PostMessage(m_tContext.pGameManager->GraphicDevice_Get_HWND(), WM_CLOSE, 0, 0);
+
+		ImGui::EndMenu();
+	}
+
+	if (m_iActiveTool >= 0)
+		m_vecTools[m_iActiveTool].pTool->Draw_Menu();
+
+	ImGui::EndMainMenuBar();
+}
+
+void CToolShell::Draw_StatusBar()
+{
+	const ImGuiWindowFlags eFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar;
+	const float fHeight = ImGui::GetFrameHeight();
+
+	if (ImGui::BeginViewportSideBar("##StatusBar", ImGui::GetMainViewport(), ImGuiDir_Down, fHeight, eFlags))
+	{
+		if (ImGui::BeginMenuBar())
+		{
+			ImGui::Text("%.0f FPS", ImGui::GetIO().Framerate);
+			if (m_iActiveTool >= 0)
+			{
+				ImGui::Separator();
+				ImGui::TextUnformatted(m_vecTools[m_iActiveTool].pTool->Get_Name());
+			}
+			if (!m_strStatus.empty())
+			{
+				ImGui::Separator();
+				ImGui::TextUnformatted(m_strStatus.c_str());
+			}
+			ImGui::EndMenuBar();
+		}
+	}
+	ImGui::End();
+}
+
+void CToolShell::Draw_ToolHost()
+{
+	// 메뉴바·상태바를 뺀 영역을 덮는 고정 창. 탭 막대와 툴별 도킹스페이스를 담는다
+	const ImGuiViewport* pViewport = ImGui::GetMainViewport();
+	ImGui::SetNextWindowPos(pViewport->WorkPos);
+	ImGui::SetNextWindowSize(pViewport->WorkSize);
+
+	const ImGuiWindowFlags eFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove
+		| ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus
+		| ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings;
+
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+	ImGui::Begin("##ToolHost", nullptr, eFlags);
+	ImGui::PopStyleVar(2);
+
+	// 탭: 클릭은 요청만 남기고, 실제 전환은 다음 프레임 시작(Apply_RequestedTool)에서 한다
+	if (ImGui::BeginTabBar("##ToolTabs"))
+	{
+		// 전환이 실패해 이전 툴에 머문 경우, ImGui 탭 선택을 실제 활성 툴로 되돌린다.
+		// 되돌리는 프레임에는 요청을 받지 않는다 (실패한 탭이 아직 선택돼 있어 재요청이 반복되므로)
+		const bool bSyncTab = m_bSyncTabToActive;
+		m_bSyncTabToActive = false;
+
+		for (int32 i = 0; i < static_cast<int32>(m_vecTools.size()); ++i)
+		{
+			const ImGuiTabItemFlags eTabFlags = (bSyncTab && i == m_iActiveTool)
+				? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+
+			if (ImGui::BeginTabItem(m_vecTools[i].pTool->Get_Name(), nullptr, eTabFlags))
+			{
+				if (!bSyncTab && i != m_iActiveTool)
+					m_iRequestedTool = i;
+				ImGui::EndTabItem();
+			}
+		}
+		ImGui::EndTabBar();
+	}
+
+	// 툴마다 도킹스페이스 ID를 따로 둬 탭을 바꿔도 각 툴의 창 배치가 유지되게 한다.
+	// 비활성 툴은 KeepAliveOnly로 제출한다. 제출하지 않으면 그 툴 창들의 도킹이 풀린다.
+	// 단, 한 번도 들어가지 않은 툴은 제출하지 않는다. KeepAliveOnly도 노드를 만들어 버려서
+	// 처음 들어갈 때 "노드가 없으면 기본 배치" 조건이 깨지기 때문이다
+	for (int32 i = 0; i < static_cast<int32>(m_vecTools.size()); ++i)
+	{
+		CToolBase* pTool = m_vecTools[i].pTool;
+		const string strDockName = string("Dock_") + pTool->Get_Name();
+		const ImGuiID iDockID = ImGui::GetID(strDockName.c_str());
+
+		if (i != m_iActiveTool)
+		{
+			if (m_vecTools[i].bInitialized)
+				ImGui::DockSpace(iDockID, ImVec2(0.f, 0.f), ImGuiDockNodeFlags_KeepAliveOnly);
+			continue;
+		}
+
+		// ini에 배치가 없으면(처음 실행) 툴이 기본 배치를 만든다
+		if (nullptr == ImGui::DockBuilderGetNode(iDockID))
+		{
+			ImGui::DockBuilderAddNode(iDockID, ImGuiDockNodeFlags_DockSpace);
+			ImGui::DockBuilderSetNodeSize(iDockID, ImGui::GetContentRegionAvail());
+			pTool->Build_DefaultLayout(iDockID);
+			ImGui::DockBuilderFinish(iDockID);
+		}
+
+		ImGui::DockSpace(iDockID, ImVec2(0.f, 0.f));
+	}
+
+	ImGui::End();
+}
+
+CToolShell* CToolShell::Create(HWND hWnd, const CToolContext& tContext)
+{
+	CToolShell* pInstance = new CToolShell;
+
+	if (FAILED(pInstance->Initialize(hWnd, tContext)))
+	{
+		MSG_BOX("Failed to Create : CToolShell");
+		Safe_Release(pInstance);
+		return nullptr;
+	}
+
+	return pInstance;
+}
+
+void CToolShell::Free()
+{
+	__super::Free();
+
+	// 툴이 ImGui 텍스처 등을 들고 있을 수 있으므로 ImGui보다 먼저 해제한다
+	for (TOOL_SLOT& tSlot : m_vecTools)
+		Safe_Release(tSlot.pTool);
+	m_vecTools.clear();
+
+	if (m_bImGuiReady)
+	{
+		ImGui_ImplDX11_Shutdown();
+		ImGui_ImplWin32_Shutdown();
+	}
+	if (nullptr != ImGui::GetCurrentContext())
+		ImGui::DestroyContext();
+}

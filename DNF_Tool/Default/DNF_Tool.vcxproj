@@ -114,7 +114,7 @@
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;$(ProjectDir)../Public/Framework/;$(ProjectDir)../Public/AnimCore/;$(ProjectDir)../Public/Object/;$(ProjectDir)../Public/Tools/;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
@@ -135,7 +135,7 @@
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;$(ProjectDir)../Public/Framework/;$(ProjectDir)../Public/AnimCore/;$(ProjectDir)../Public/Object/;$(ProjectDir)../Public/Tools/;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
@@ -147,12 +147,17 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="..\Public\Framework\CToolApp.h" />
+    <ClInclude Include="..\Public\CEmptyTool.h" />
+    <ClInclude Include="..\Public\CToolApp.h" />
+    <ClInclude Include="..\Public\CToolBase.h" />
+    <ClInclude Include="..\Public\CToolContext.h" />
+    <ClInclude Include="..\Public\CToolShell.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\Private\DNF_Tool.cpp" />
-    <ClCompile Include="..\Private\Framework\CToolApp.cpp" />
+    <ClCompile Include="..\Private\CToolApp.cpp" />
+    <ClCompile Include="..\Private\CToolShell.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
