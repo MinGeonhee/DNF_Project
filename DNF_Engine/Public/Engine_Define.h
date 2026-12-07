@@ -57,6 +57,7 @@ using namespace DirectX;
 #include <set>
 
 #include <type_traits>
+#include <typeindex>
 
 #include <filesystem>
 #include <iostream>
