@@ -106,7 +106,8 @@ void CToolViewport::Draw_Window(const char* pWindowName)
 	if (m_bHovered && Get_MouseInGame(&vGamePos))
 	{
 		char szText[64]{};
-		snprintf(szText, sizeof(szText), "%.0f, %.0f", vGamePos.x, vGamePos.y);
+		// 픽셀 번호는 내림이다. %.0f는 반올림이라 899.6이 900으로 보인다
+		snprintf(szText, sizeof(szText), "%d, %d", static_cast<int32>(floorf(vGamePos.x)), static_cast<int32>(floorf(vGamePos.y)));
 		const ImVec2 vTextPos(m_vImageMin.x + 6.f, m_vImageMin.y + 4.f);
 		pDrawList->AddText(ImVec2(vTextPos.x + 1.f, vTextPos.y + 1.f), IM_COL32(0, 0, 0, 255), szText);
 		pDrawList->AddText(vTextPos, IM_COL32(255, 255, 255, 255), szText);

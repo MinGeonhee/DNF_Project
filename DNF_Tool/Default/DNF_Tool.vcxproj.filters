@@ -11,6 +11,9 @@
     <Filter Include="01. Framework">
       <UniqueIdentifier>{5d2a7c41-8e3b-4f6a-9c1d-2b7e4a9f0c13}</UniqueIdentifier>
     </Filter>
+    <Filter Include="10. Anim">
+      <UniqueIdentifier>{a3f1c2d4-6b7e-4c89-9d0a-1e2f3b4c5d6e}</UniqueIdentifier>
+    </Filter>
     <Filter Include="99. ETC">
       <UniqueIdentifier>{c1e5b4a6-c294-48c8-bd2a-b71c3c8a1a00}</UniqueIdentifier>
     </Filter>
@@ -24,6 +27,12 @@
   <ItemGroup>
     <ClInclude Include="pch.h">
       <Filter>98. pch</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimFrameList.h">
+      <Filter>10. Anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimClip.h">
+      <Filter>10. Anim</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CEmptyTool.h">
       <Filter>01. Framework</Filter>
@@ -47,6 +56,12 @@
   <ItemGroup>
     <ClCompile Include="pch.cpp">
       <Filter>98. pch</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimFrameList.cpp">
+      <Filter>10. Anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimClip.cpp">
+      <Filter>10. Anim</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\DNF_Tool.cpp">
       <Filter>00. Default</Filter>

@@ -38,7 +38,7 @@ public:
 
 			XMFLOAT2 vMouse{};
 			if (m_pViewport->Get_MouseInGame(&vMouse))
-				ImGui::Text("마우스(게임 픽셀): %.0f, %.0f", vMouse.x, vMouse.y);
+				ImGui::Text("마우스(게임 픽셀): %d, %d", static_cast<int32>(floorf(vMouse.x)), static_cast<int32>(floorf(vMouse.y)));
 			else
 				ImGui::TextUnformatted("마우스(게임 픽셀): Scene 밖");
 			ImGui::Text("Scene hovered: %s", m_pViewport->Is_Hovered() ? "true" : "false");

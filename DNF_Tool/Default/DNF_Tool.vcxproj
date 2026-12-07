@@ -149,6 +149,8 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="..\Public\CAnimClip.h" />
+    <ClInclude Include="..\Public\CAnimFrameList.h" />
     <ClInclude Include="..\Public\CEmptyTool.h" />
     <ClInclude Include="..\Public\CToolApp.h" />
     <ClInclude Include="..\Public\CToolBase.h" />
@@ -158,6 +160,8 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\Private\CAnimClip.cpp" />
+    <ClCompile Include="..\Private\CAnimFrameList.cpp" />
     <ClCompile Include="..\Private\DNF_Tool.cpp" />
     <ClCompile Include="..\Private\CToolApp.cpp" />
     <ClCompile Include="..\Private\CToolShell.cpp" />

@@ -28,7 +28,8 @@ public:
 	// 툴이 자기 Draw_Windows 안에서 호출한다. 창 이름은 툴마다 달라야 한다 (예: "Scene##Animation")
 	void						Draw_Window(const char* pWindowName);
 
-	// 마우스가 이미지 위에 있으면 게임 픽셀 좌표를 채우고 true. 바깥(레터박스 포함)이면 false
+	// 마우스가 이미지 위에 있으면 게임 픽셀 좌표를 채우고 true. 바깥(레터박스 포함)이면 false.
+	// 값은 연속 좌표 [0, 너비) × [0, 높이)다. 픽셀 번호가 필요하면 floor 한다 (반올림하면 끝에서 너비/높이가 나온다)
 	bool						Get_MouseInGame(XMFLOAT2* pOutPos) const;
 	// 이미지 위에 마우스가 있고 다른 창에 가려지지 않았는지. 뷰포트 조작 입력을 받을지 판단할 때 쓴다
 	bool						Is_Hovered() const { return m_bHovered; }
