@@ -20,7 +20,7 @@ public:
 		// 창 이름에 툴 이름을 넣어 툴끼리 창이 섞이지 않게 한다
 		const string strWindow = m_strName + " (empty)";
 		if (ImGui::Begin(strWindow.c_str()))
-			ImGui::TextUnformatted("Not implemented yet.");
+			ImGui::TextUnformatted("아직 만들지 않은 툴입니다.");
 		ImGui::End();
 	}
 

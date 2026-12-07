@@ -4,7 +4,7 @@
 
 NS_BEGIN(Tool)
 
-// 툴이 몇 개든 바뀌지 않는 공용 화면: ImGui 초기화, 메뉴바, 툴 탭, 툴별 도킹스페이스, 상태바.
+// 툴이 몇 개든 바뀌지 않는 공용 화면: ImGui 초기화, 메뉴바(오른쪽에 상태 표시), 툴 탭, 툴별 도킹스페이스.
 // 툴을 추가할 때 이 클래스는 고치지 않는다. Register_Tool 한 줄만 추가한다.
 class CToolShell final : public CBase
 {
@@ -42,7 +42,7 @@ public:
 private:
 	void					Apply_RequestedTool();
 	void					Draw_MainMenuBar();
-	void					Draw_StatusBar();
+	void					Draw_MenuBarStatus();	// 메뉴바 오른쪽: 상태 메시지 | 현재 툴 | FPS
 	void					Draw_ToolHost();
 
 private:
@@ -53,7 +53,7 @@ private:
 	int32					m_iRequestedTool{ 0 };	// 탭 클릭으로 요청된 툴 (다음 프레임 시작에 적용)
 
 	bool					m_bSyncTabToActive{ false };	// 전환 실패 시 탭 선택을 활성 툴로 되돌릴지
-	string					m_strStatus;			// 상태바 메시지 (초기화 실패 등)
+	string					m_strStatus;			// 메뉴바 오른쪽 상태 메시지 (초기화 실패 등)
 	bool					m_bImGuiReady{ false };
 
 public:

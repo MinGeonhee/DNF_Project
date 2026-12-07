@@ -68,9 +68,8 @@ void CToolShell::Render_UI()
 	ImGui_ImplWin32_NewFrame();
 	ImGui::NewFrame();
 
-	// 순서 중요: 메뉴바와 상태바가 먼저 화면 위·아래를 차지해야 호스트 창이 남은 영역(WorkPos/WorkSize)을 쓴다
+	// 순서 중요: 메뉴바가 먼저 화면 위를 차지해야 호스트 창이 남은 영역(WorkPos/WorkSize)을 쓴다
 	Draw_MainMenuBar();
-	Draw_StatusBar();
 	Draw_ToolHost();
 
 	if (m_iActiveTool >= 0)
@@ -104,7 +103,7 @@ void CToolShell::Apply_RequestedTool()
 		if (FAILED(tNext.pTool->Initialize(m_tContext)))
 		{
 			// 실패하면 이전 툴에 머문다. 다음에 탭을 누르면 다시 시도한다
-			m_strStatus = string("Failed to initialize tool: ") + tNext.pTool->Get_Name();
+			m_strStatus = string("툴 초기화 실패: ") + tNext.pTool->Get_Name();
 			m_iRequestedTool = m_iActiveTool;
 			m_bSyncTabToActive = true;
 			return;
@@ -125,19 +124,19 @@ void CToolShell::Draw_MainMenuBar()
 	if (!ImGui::BeginMainMenuBar())
 		return;
 
-	if (ImGui::BeginMenu("File"))
+	if (ImGui::BeginMenu("파일"))
 	{
 		const bool bCanSave = m_iActiveTool >= 0 && m_vecTools[m_iActiveTool].pTool->Has_Unsaved();
-		if (ImGui::MenuItem("Save", nullptr, false, bCanSave))
+		if (ImGui::MenuItem("저장", nullptr, false, bCanSave))
 		{
 			if (FAILED(m_vecTools[m_iActiveTool].pTool->Save()))
-				m_strStatus = "Save failed.";
+				m_strStatus = "저장 실패";
 		}
 
 		ImGui::Separator();
 
 		// WndProc의 종료 흐름(WM_CLOSE → WM_DESTROY)을 그대로 탄다
-		if (ImGui::MenuItem("Exit"))
+		if (ImGui::MenuItem("종료"))
 			::PostMessage(m_tContext.pGameManager->GraphicDevice_Get_HWND(), WM_CLOSE, 0, 0);
 
 		ImGui::EndMenu();
@@ -146,33 +145,49 @@ void CToolShell::Draw_MainMenuBar()
 	if (m_iActiveTool >= 0)
 		m_vecTools[m_iActiveTool].pTool->Draw_Menu();
 
+	Draw_MenuBarStatus();
+
 	ImGui::EndMainMenuBar();
 }
 
-void CToolShell::Draw_StatusBar()
+void CToolShell::Draw_MenuBarStatus()
 {
-	const ImGuiWindowFlags eFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar;
-	const float fHeight = ImGui::GetFrameHeight();
+	// 메뉴바 오른쪽 끝에 [상태 메시지 | 현재 툴 | FPS]를 구분선으로 나눠 붙인다
+	char szFps[32]{};
+	snprintf(szFps, sizeof(szFps), "%.0f FPS", ImGui::GetIO().Framerate);
 
-	if (ImGui::BeginViewportSideBar("##StatusBar", ImGui::GetMainViewport(), ImGuiDir_Down, fHeight, eFlags))
+	vector<const char*> vecItems;
+	if (!m_strStatus.empty())
+		vecItems.push_back(m_strStatus.c_str());
+	if (m_iActiveTool >= 0)
+		vecItems.push_back(m_vecTools[m_iActiveTool].pTool->Get_Name());
+	vecItems.push_back(szFps);
+
+	// 오른쪽 정렬을 위해 전체 폭을 먼저 잰다. 메뉴바의 구분선은 좌우로 ItemSpacing만큼 자리를 차지한다
+	const ImGuiStyle& tStyle = ImGui::GetStyle();
+	const float fSeparatorWidth = tStyle.ItemSpacing.x * 2.f + 1.f;
+	float fTotalWidth = fSeparatorWidth * static_cast<float>(vecItems.size() - 1);
+	for (const char* pItem : vecItems)
+		fTotalWidth += ImGui::CalcTextSize(pItem).x;
+
+	// FPS 숫자 폭이 바뀌어도 앞의 메뉴와 겹치지 않도록, 남은 자리가 모자라면 그냥 이어서 그린다
+	const float fStartX = ImGui::GetWindowWidth() - fTotalWidth - tStyle.WindowPadding.x;
+	if (fStartX > ImGui::GetCursorPosX())
+		ImGui::SetCursorPosX(fStartX);
+
+	for (size_t i = 0; i < vecItems.size(); ++i)
 	{
-		if (ImGui::BeginMenuBar())
-		{
-			ImGui::Text("%.0f FPS", ImGui::GetIO().Framerate);
-			if (m_iActiveTool >= 0)
-			{
-				ImGui::Separator();
-				ImGui::TextUnformatted(m_vecTools[m_iActiveTool].pTool->Get_Name());
-			}
-			if (!m_strStatus.empty())
-			{
-				ImGui::Separator();
-				ImGui::TextUnformatted(m_strStatus.c_str());
-			}
-			ImGui::EndMenuBar();
-		}
+		if (i > 0)
+			ImGui::Separator();
+
+		// 상태 메시지(오류 등)만 눈에 띄게 색을 바꾼다
+		const bool bIsStatus = !m_strStatus.empty() && 0 == i;
+		if (bIsStatus)
+			ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.f, 0.45f, 0.4f, 1.f));
+		ImGui::TextUnformatted(vecItems[i]);
+		if (bIsStatus)
+			ImGui::PopStyleColor();
 	}
-	ImGui::End();
 }
 
 void CToolShell::Draw_ToolHost()

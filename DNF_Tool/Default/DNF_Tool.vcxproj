@@ -116,6 +116,7 @@
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>/execution-charset:utf-8 %(AdditionalOptions)</AdditionalOptions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
@@ -137,6 +138,7 @@
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>/execution-charset:utf-8 %(AdditionalOptions)</AdditionalOptions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
