@@ -8,6 +8,9 @@
     <Filter Include="00. Default">
       <UniqueIdentifier>{381bbc25-dcc9-4775-a8bd-e9826cd9a422}</UniqueIdentifier>
     </Filter>
+    <Filter Include="01. Framework">
+      <UniqueIdentifier>{5d2a7c41-8e3b-4f6a-9c1d-2b7e4a9f0c13}</UniqueIdentifier>
+    </Filter>
     <Filter Include="99. ETC">
       <UniqueIdentifier>{c1e5b4a6-c294-48c8-bd2a-b71c3c8a1a00}</UniqueIdentifier>
     </Filter>
@@ -19,17 +22,11 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="framework.h">
-      <Filter>99. ETC\99. Andromeda</Filter>
-    </ClInclude>
-    <ClInclude Include="targetver.h">
-      <Filter>99. ETC\99. Andromeda</Filter>
-    </ClInclude>
     <ClInclude Include="pch.h">
       <Filter>98. pch</Filter>
     </ClInclude>
-    <ClInclude Include="..\Public\DNF_Tool.h">
-      <Filter>00. Default</Filter>
+    <ClInclude Include="..\Public\Framework\CToolApp.h">
+      <Filter>01. Framework</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -39,10 +36,8 @@
     <ClCompile Include="..\Private\DNF_Tool.cpp">
       <Filter>00. Default</Filter>
     </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <Image Include="small.ico">
-      <Filter>99. ETC\99. Andromeda</Filter>
-    </Image>
+    <ClCompile Include="..\Private\Framework\CToolApp.cpp">
+      <Filter>01. Framework</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
