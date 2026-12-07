@@ -22,6 +22,7 @@ public:
 			m_handle = rhs.m_handle;
 			rhs.m_handle = {};
 		}
+		return *this;
 	}
 	CSubscription(const CSubscription&) = delete;
 	CSubscription& operator = (const CSubscription&) = delete;
