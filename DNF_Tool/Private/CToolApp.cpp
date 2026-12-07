@@ -66,13 +66,14 @@ void CToolApp::Update(float fTimeDelta)
 
 HRESULT CToolApp::Render()
 {
-	m_pGameManager->GraphicDevice_RenderBegin(COLOR_BLACK);
+	// Scene 창의 레터박스(검정)와 구분되도록 배경은 어두운 회색으로 지운다
+	m_pGameManager->GraphicDevice_RenderBegin(Color(0.18f, 0.19f, 0.22f, 1.f));
 
 	m_pGameManager->Draw();
 
 	m_pToolShell->Render_World();
 
-	// 2-3에서 여기(UI 그리기 전)에 백버퍼를 Scene 창용 텍스처로 복사한다
+	// 안에서 백버퍼를 Scene 창용으로 복사한 뒤 ImGui를 그린다
 	m_pToolShell->Render_UI();
 
 	// EndFrame 안에서 Present 한다

@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "CToolShell.h"
 #include "CGameManager.h"
+#include "CToolViewport.h"
 
 USING(Tool)
 USING(Engine)
@@ -45,6 +46,11 @@ HRESULT CToolShell::Initialize(HWND hWnd, const CToolContext& tContext)
 
 	m_bImGuiReady = true;
 
+	// Scene 창은 셸이 하나 만들어 모든 툴에 빌려 준다 (백버퍼가 하나뿐이므로)
+	m_pViewport = CToolViewport::Create(m_tContext.pDevice, m_tContext.pContext, m_tContext.pGameManager);
+	NULLPTR_RETURN_EFAIL(m_pViewport);
+	m_tContext.pViewport = m_pViewport;
+
 	return S_OK;
 }
 
@@ -64,6 +70,9 @@ void CToolShell::Render_World()
 
 void CToolShell::Render_UI()
 {
+	// 엔진·툴 렌더가 끝난 백버퍼를 ImGui가 덮기 전에 Scene 창용으로 복사한다
+	m_pViewport->Capture_Frame();
+
 	ImGui_ImplDX11_NewFrame();
 	ImGui_ImplWin32_NewFrame();
 	ImGui::NewFrame();
@@ -283,6 +292,10 @@ void CToolShell::Free()
 	for (TOOL_SLOT& tSlot : m_vecTools)
 		Safe_Release(tSlot.pTool);
 	m_vecTools.clear();
+
+	// 툴이 빌려 쓰던 뷰포트는 툴을 모두 해제한 뒤에 해제한다
+	m_tContext.pViewport = nullptr;
+	Safe_Release(m_pViewport);
 
 	if (m_bImGuiReady)
 	{

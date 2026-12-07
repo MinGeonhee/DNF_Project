@@ -37,6 +37,9 @@
     <ClInclude Include="..\Public\CToolShell.h">
       <Filter>01. Framework</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CToolViewport.h">
+      <Filter>01. Framework</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CToolApp.h">
       <Filter>01. Framework</Filter>
     </ClInclude>
@@ -49,6 +52,9 @@
       <Filter>00. Default</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CToolShell.cpp">
+      <Filter>01. Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CToolViewport.cpp">
       <Filter>01. Framework</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CToolApp.cpp">

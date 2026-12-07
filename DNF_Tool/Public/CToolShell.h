@@ -47,6 +47,7 @@ private:
 
 private:
 	CToolContext			m_tContext{};
+	CToolViewport*			m_pViewport{ nullptr };	// 소유. m_tContext.pViewport는 같은 포인터를 빌려 준 것
 	vector<TOOL_SLOT>		m_vecTools;
 
 	int32					m_iActiveTool{ -1 };	// 현재 툴
