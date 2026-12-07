@@ -109,10 +109,11 @@ HRESULT CSpriteAnimationComponent::Render_Sprite(const Float4x4& matWorld, uint3
     return m_pVIBuffer->Draw();
 }
 
+#ifdef _DEBUG
 void CSpriteAnimationComponent::ImGuiUpdate()
 {
 }
-
+#endif
 
 bool CSpriteAnimationComponent::Play_Clip(const wstring& wstrName)
 {
