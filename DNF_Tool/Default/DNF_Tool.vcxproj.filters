@@ -34,6 +34,12 @@
     <ClInclude Include="..\Public\CAnimClip.h">
       <Filter>10. Anim</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CAnimEvent.h">
+      <Filter>10. Anim</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimPlayer.h">
+      <Filter>10. Anim</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CEmptyTool.h">
       <Filter>01. Framework</Filter>
     </ClInclude>
@@ -61,6 +67,9 @@
       <Filter>10. Anim</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimClip.cpp">
+      <Filter>10. Anim</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimPlayer.cpp">
       <Filter>10. Anim</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\DNF_Tool.cpp">

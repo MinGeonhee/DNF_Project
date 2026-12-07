@@ -9,9 +9,22 @@
 #include <vector>
 
 #include "CAnimFrameList.h"
+#include "CAnimEvent.h"
 
 namespace Tool
 {
+	// 클립을 만드는 재료. 항목이 늘어나도 Build의 모양이 바뀌지 않게 묶어 둔다
+	struct ANIM_CLIP_DESC
+	{
+		std::string					strName;
+		CAnimFrameList				tFrameList;
+		std::vector<int32_t>		vecFrameMs;			// 펼친 프레임 수와 같은 길이 (맞추는 건 CAnimClip::Resize_FrameMs)
+		bool						bLoop{ false };
+		int32_t						iLoopFrom{ 0 };
+		float						fSpeed{ 1.f };
+		std::vector<ANIM_EVENT>		vecEvents;
+	};
+
 	class CAnimClip final
 	{
 	public:
@@ -22,10 +35,9 @@ namespace Tool
 
 	public:
 		// 검증 후 만든다. 실패하면 false, pOutError에 이유를 넣고 *this는 바꾸지 않는다.
-		// vecFrameMs는 펼친 프레임 수와 길이가 같아야 한다 (맞추는 건 Resize_FrameMs)
-		bool						Build(const std::string& strName, const CAnimFrameList& tFrameList,
-										const std::vector<int32_t>& vecFrameMs,
-										bool bLoop, int32_t iLoopFrom, float fSpeed, std::string* pOutError = nullptr);
+		// 이벤트 검증: 범위가 프레임 안이어야 하고, 반복 클립에서 loopFrom 경계를 가로지르면 안 된다
+		// (가로지르면 두 번째 바퀴부터 Begin 없이 End만 발행되어 짝이 깨진다)
+		bool						Build(const ANIM_CLIP_DESC& tDesc, std::string* pOutError = nullptr);
 
 	public:
 		const std::string&			Get_Name() const { return m_strName; }
@@ -51,6 +63,14 @@ namespace Tool
 		const std::vector<int32_t>&	Get_SpriteIndices() const { return m_vecSpriteIndex; }
 		const std::vector<int32_t>&	Get_FrameMsList() const { return m_vecFrameMs; }
 
+		// 이벤트
+		int32_t						Get_EventCount() const { return static_cast<int32_t>(m_vecEvents.size()); }
+		const ANIM_EVENT&			Get_Event(int32_t i) const { return m_vecEvents[static_cast<size_t>(i)]; }
+		// Begin/End로 펼쳐 정렬한 키 (프레임 오름차순, 같은 프레임이면 End가 먼저). 재생기의 커서가 이 순서로 훑는다
+		const std::vector<ANIM_EVENT_KEY>&	Get_EventKeys() const { return m_vecEventKeys; }
+		// 프레임 iIndex에서 활성인 이벤트 번호들 (스크럽·트랙 강조용). 키를 발행하지 않는다
+		void						Collect_ActiveEvents(int32_t iIndex, std::vector<int32_t>& vecOutEventIndices) const;
+
 	public:
 		// ===== 편집 도우미 (데이터를 바꾸는 연산. 문서가 Undo와 함께 호출한다) =====
 
@@ -74,5 +94,8 @@ namespace Tool
 		bool						m_bLoop{ false };
 		int32_t						m_iLoopFrom{ 0 };	// 반복할 때 돌아갈 프레임 (도입부 + 반복부)
 		float						m_fSpeed{ 1.f };	// 클립 재생 배율
+
+		std::vector<ANIM_EVENT>		m_vecEvents;
+		std::vector<ANIM_EVENT_KEY>	m_vecEventKeys;
 	};
 }
