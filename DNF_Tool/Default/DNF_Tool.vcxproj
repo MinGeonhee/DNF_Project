@@ -110,11 +110,13 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;_WINDOWS;IMGUI_API=__declspec(dllimport);%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;$(ProjectDir)../Public/Framework/;$(ProjectDir)../Public/AnimCore/;$(ProjectDir)../Public/Object/;$(ProjectDir)../Public/Tools/;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -129,11 +131,13 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;_WINDOWS;IMGUI_API=__declspec(dllimport);%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;$(ProjectDir)../Public/Framework/;$(ProjectDir)../Public/AnimCore/;$(ProjectDir)../Public/Object/;$(ProjectDir)../Public/Tools/;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>

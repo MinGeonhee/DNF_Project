@@ -429,3 +429,6 @@ Docs/
 Resource/Character/
 imperialknight_*.txt
 
+
+# Claude Code: local-only entry point (imports Docs/CLAUDE.md)
+/CLAUDE.md
