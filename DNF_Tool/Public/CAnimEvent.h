@@ -13,6 +13,7 @@ NS_BEGIN(Tool)
 struct ANIM_EVENT
 {
 	std::string									strType;		// "hitbox", "sound" ...
+	std::string									strName;		// 선택. 같은 종류를 구분하는 이름 ("hit_1"). 비면 화면에 종류 이름을 쓴다
 	int32_t										iFrame{ 0 };	// 펼친 목록 안의 시작 순서
 	int32_t										iLength{ 1 };	// 지속 프레임 수 (iFrame ~ iFrame + iLength - 1)
 

@@ -49,6 +49,12 @@
     <ClInclude Include="..\Public\CAnimDocument.h">
       <Filter>10. Anim\01. Tool</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CAnimSpriteSet.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimTrackWidget.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CAnimTool.h">
       <Filter>10. Anim\01. Tool</Filter>
     </ClInclude>
@@ -91,6 +97,12 @@
       <Filter>10. Anim\00. Core</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimDocument.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimSpriteSet.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimTrackWidget.cpp">
       <Filter>10. Anim\01. Tool</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimTool.cpp">

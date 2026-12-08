@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include "CAnimDocument.h"
+#include "CAnimEventType.h"
 
 #include <algorithm>
 
@@ -179,6 +180,77 @@ void CAnimDocument::Set_AllFrameMs(int32_t iClip, int32_t iMs)
 			const std::vector<int32_t> vecBefore = tSource.vecFrameMs;
 			CAnimClip::Set_SegmentMs(tSource.vecFrameMs, 0, iLast, std::clamp(iMs, CAnimClip::MIN_FRAME_MS, CAnimClip::MAX_FRAME_MS));
 			return vecBefore != tSource.vecFrameMs;
+		});
+}
+
+int32_t CAnimDocument::Add_Event(int32_t iClip, const std::string& strType, int32_t iFrame)
+{
+	if (!Is_ValidIndex(iClip))
+		return -1;
+
+	int32_t iAdded = -1;
+	Modify_Clip(iClip, "이벤트 추가", [&strType, iFrame, &iAdded](ANIM_CLIP_SOURCE& tSource)
+		{
+			const int32_t iCount = static_cast<int32_t>(tSource.vecFrameMs.size());
+			if (iCount <= 0)
+				return false;
+
+			tSource.vecEvents.push_back(Make_DefaultEvent(strType, std::clamp(iFrame, 0, iCount - 1)));
+			iAdded = static_cast<int32_t>(tSource.vecEvents.size()) - 1;
+			return true;
+		});
+	return iAdded;
+}
+
+bool CAnimDocument::Remove_Event(int32_t iClip, int32_t iEvent)
+{
+	bool bRemoved = false;
+	Modify_Clip(iClip, "이벤트 삭제", [iEvent, &bRemoved](ANIM_CLIP_SOURCE& tSource)
+		{
+			if (iEvent < 0 || iEvent >= static_cast<int32_t>(tSource.vecEvents.size()))
+				return false;
+			tSource.vecEvents.erase(tSource.vecEvents.begin() + iEvent);
+			bRemoved = true;
+			return true;
+		});
+	return bRemoved;
+}
+
+void CAnimDocument::Set_EventSpan(int32_t iClip, int32_t iEvent, int32_t iFrame, int32_t iLength, const std::string& strMergeKey)
+{
+	Modify_Clip(iClip, "이벤트 위치", [iEvent, iFrame, iLength](ANIM_CLIP_SOURCE& tSource)
+		{
+			const int32_t iCount = static_cast<int32_t>(tSource.vecFrameMs.size());
+			if (iEvent < 0 || iEvent >= static_cast<int32_t>(tSource.vecEvents.size()) || iCount <= 0)
+				return false;
+
+			ANIM_EVENT& tEvent = tSource.vecEvents[static_cast<size_t>(iEvent)];
+			const ANIM_EVENT_TYPE_DESC* pType = Find_AnimEventType(tEvent.strType);
+			const bool bInstant = nullptr != pType && ANIM_EVENT_SHAPE::INSTANT == pType->eShape;
+
+			// 길이 먼저 정하고(1 ~ 프레임 수), 시작은 끝이 클립을 넘지 않게 붙인다
+			const int32_t iNewLength = bInstant ? 1 : std::clamp(iLength, 1, iCount);
+			const int32_t iNewFrame = std::clamp(iFrame, 0, iCount - iNewLength);
+			if (tEvent.iFrame == iNewFrame && tEvent.iLength == iNewLength)
+				return false;
+
+			tEvent.iFrame = iNewFrame;
+			tEvent.iLength = iNewLength;
+			return true;
+		}, strMergeKey);
+}
+
+void CAnimDocument::Set_EventName(int32_t iClip, int32_t iEvent, const std::string& strName)
+{
+	Modify_Clip(iClip, "이벤트 이름", [iEvent, &strName](ANIM_CLIP_SOURCE& tSource)
+		{
+			if (iEvent < 0 || iEvent >= static_cast<int32_t>(tSource.vecEvents.size()))
+				return false;
+			std::string& strTarget = tSource.vecEvents[static_cast<size_t>(iEvent)].strName;
+			if (strTarget == strName)
+				return false;
+			strTarget = strName;
+			return true;
 		});
 }
 

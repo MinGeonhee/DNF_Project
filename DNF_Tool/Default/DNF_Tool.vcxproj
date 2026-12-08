@@ -153,6 +153,8 @@
     <ClInclude Include="..\Public\CAnimEvent.h" />
     <ClInclude Include="..\Public\CAnimEventType.h" />
     <ClInclude Include="..\Public\CAnimDocument.h" />
+    <ClInclude Include="..\Public\CAnimSpriteSet.h" />
+    <ClInclude Include="..\Public\CAnimTrackWidget.h" />
     <ClInclude Include="..\Public\CAnimTool.h" />
     <ClInclude Include="..\Public\CEditHistory.h" />
     <ClInclude Include="..\Public\CAnimFrameList.h" />
@@ -169,6 +171,8 @@
     <ClCompile Include="..\Private\CAnimClip.cpp" />
     <ClCompile Include="..\Private\CAnimEventType.cpp" />
     <ClCompile Include="..\Private\CAnimDocument.cpp" />
+    <ClCompile Include="..\Private\CAnimSpriteSet.cpp" />
+    <ClCompile Include="..\Private\CAnimTrackWidget.cpp" />
     <ClCompile Include="..\Private\CAnimTool.cpp" />
     <ClCompile Include="..\Private\CAnimFrameList.cpp" />
     <ClCompile Include="..\Private\CAnimPlayer.cpp" />
