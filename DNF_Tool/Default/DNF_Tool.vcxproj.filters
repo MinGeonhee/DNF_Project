@@ -14,6 +14,12 @@
     <Filter Include="10. Anim">
       <UniqueIdentifier>{a3f1c2d4-6b7e-4c89-9d0a-1e2f3b4c5d6e}</UniqueIdentifier>
     </Filter>
+    <Filter Include="10. Anim\00. Core">
+      <UniqueIdentifier>{4b8e1d27-9c3a-4f60-a5d2-7e1c0b9f3a68}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="10. Anim\01. Tool">
+      <UniqueIdentifier>{7e2b9d4c-1f5a-4b3e-8c6d-0a9f2e7b5c41}</UniqueIdentifier>
+    </Filter>
     <Filter Include="99. ETC">
       <UniqueIdentifier>{c1e5b4a6-c294-48c8-bd2a-b71c3c8a1a00}</UniqueIdentifier>
     </Filter>
@@ -29,19 +35,28 @@
       <Filter>98. pch</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CAnimFrameList.h">
-      <Filter>10. Anim</Filter>
+      <Filter>10. Anim\00. Core</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CAnimClip.h">
-      <Filter>10. Anim</Filter>
+      <Filter>10. Anim\00. Core</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CAnimEvent.h">
-      <Filter>10. Anim</Filter>
+      <Filter>10. Anim\00. Core</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CAnimEventType.h">
-      <Filter>10. Anim</Filter>
+      <Filter>10. Anim\00. Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimDocument.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimTool.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CEditHistory.h">
+      <Filter>01. Framework</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CAnimPlayer.h">
-      <Filter>10. Anim</Filter>
+      <Filter>10. Anim\00. Core</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CEmptyTool.h">
       <Filter>01. Framework</Filter>
@@ -67,16 +82,22 @@
       <Filter>98. pch</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimFrameList.cpp">
-      <Filter>10. Anim</Filter>
+      <Filter>10. Anim\00. Core</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimClip.cpp">
-      <Filter>10. Anim</Filter>
+      <Filter>10. Anim\00. Core</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimEventType.cpp">
-      <Filter>10. Anim</Filter>
+      <Filter>10. Anim\00. Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimDocument.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimTool.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimPlayer.cpp">
-      <Filter>10. Anim</Filter>
+      <Filter>10. Anim\00. Core</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\DNF_Tool.cpp">
       <Filter>00. Default</Filter>
