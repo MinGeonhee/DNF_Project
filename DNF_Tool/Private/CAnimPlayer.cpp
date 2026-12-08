@@ -71,7 +71,7 @@ ANIM_TICK_REPORT CAnimPlayer::Tick(float fTimeDelta, std::vector<ANIM_EVENT_KEY>
 		// 다음 프레임으로
 		if (m_iFrame + 1 < iCount)
 		{
-			++m_iFrame;
+			Set_Frame(m_iFrame + 1);
 			Emit_Through(m_iFrame, vecOutKeys);
 			continue;
 		}
@@ -82,14 +82,14 @@ ANIM_TICK_REPORT CAnimPlayer::Tick(float fTimeDelta, std::vector<ANIM_EVENT_KEY>
 		if (m_pClip->Is_Loop())
 		{
 			++tReport.iLoopCount;
-			m_iFrame = iLoopFrom;
+			Set_Frame(iLoopFrom);
 			Move_CursorToLoopStart();
 			Emit_Through(iLoopFrom, vecOutKeys);	// 반복 직후도 닫힌 구간
 			continue;
 		}
 
 		// 반복 없음: 마지막 프레임에 멈춘다. 위치는 클립 끝(= 총 시간)
-		m_iFrame = iCount - 1;
+		Set_Frame(iCount - 1);
 		m_fElapsed = fFrameSec;
 		m_bFinished = true;
 		tReport.bFinished = true;
@@ -104,7 +104,7 @@ void CAnimPlayer::Seek_Frame(int32_t iFrame)
 	if (nullptr == m_pClip)
 		return;
 
-	m_iFrame = std::clamp(iFrame, 0, m_pClip->Get_FrameCount() - 1);
+	Set_Frame(std::clamp(iFrame, 0, m_pClip->Get_FrameCount() - 1));
 	m_fElapsed = 0.f;
 	Move_CursorAfter(m_iFrame);
 
@@ -142,7 +142,8 @@ void CAnimPlayer::Step(int32_t iDelta)
 
 void CAnimPlayer::Refresh_Clip(const CAnimClip* pClip)
 {
-	const float fMs = Get_ClipMs();
+	// 이전 클립을 읽지 않고 기억해 둔 시작 ms로 계산한다 (Refresh_Clip 선언 주석)
+	const float fMs = nullptr == m_pClip ? 0.f : static_cast<float>(m_iFrameStartMs) + m_fElapsed * 1000.f;
 	const bool bWasPending = m_bPendingStart;
 	const bool bWasFinished = m_bFinished;
 
@@ -174,12 +175,18 @@ float CAnimPlayer::Get_ClipMs() const
 	if (nullptr == m_pClip)
 		return 0.f;
 
-	return static_cast<float>(m_pClip->Get_FrameStartMs(m_iFrame)) + m_fElapsed * 1000.f;
+	return static_cast<float>(m_iFrameStartMs) + m_fElapsed * 1000.f;
+}
+
+void CAnimPlayer::Set_Frame(int32_t iFrame)
+{
+	m_iFrame = iFrame;
+	m_iFrameStartMs = nullptr == m_pClip ? 0 : m_pClip->Get_FrameStartMs(iFrame);
 }
 
 void CAnimPlayer::Reset_ToStart()
 {
-	m_iFrame = 0;
+	Set_Frame(0);
 	m_fElapsed = 0.f;
 	m_iCursor = 0;
 	m_vecOpenEvents.clear();
@@ -246,8 +253,8 @@ void CAnimPlayer::Jump_ToMs(float fMs)
 	if (fMs > fTotalMs)
 		fMs = fTotalMs;
 
-	m_iFrame = m_pClip->Find_FrameAtMs(static_cast<int32_t>(fMs));
-	m_fElapsed = (fMs - static_cast<float>(m_pClip->Get_FrameStartMs(m_iFrame))) * 0.001f;
+	Set_Frame(m_pClip->Find_FrameAtMs(static_cast<int32_t>(fMs)));
+	m_fElapsed = (fMs - static_cast<float>(m_iFrameStartMs)) * 0.001f;
 	if (m_fElapsed < 0.f)
 		m_fElapsed = 0.f;
 

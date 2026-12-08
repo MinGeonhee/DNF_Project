@@ -460,12 +460,20 @@ void CAnimTool::Sync_FromDocument()
 	}
 
 	// 입력칸을 문서 값으로. 입력 중인 칸은 ImGui가 자체 버퍼를 쓰므로 덮어써도 타이핑이 끊기지 않는다
+	int32_t iFrameCount = -1;
 	if (m_tDocument.Is_ValidIndex(m_iSelectedClip))
 	{
 		const ANIM_CLIP_SOURCE& tSource = m_tDocument.Get_Source(m_iSelectedClip);
 		Copy_ToBuffer(m_tEditUI.szName, sizeof(m_tEditUI.szName), tSource.strName);
 		Copy_ToBuffer(m_tEditUI.szFrameText, sizeof(m_tEditUI.szFrameText), tSource.strFrameText);
+		iFrameCount = static_cast<int32_t>(tSource.vecFrameMs.size());
 	}
+
+	// 같은 클립이라도 나열 편집·Undo로 프레임 수가 바뀌면 트랙을 다시 맞춘다 (늘어난 프레임이 화면 밖에 숨지 않게).
+	// ms만 바뀐 경우(구간 ms·속도)는 맞추지 않는다: 확대해서 편집하던 화면이 튀지 않게
+	if (iFrameCount != m_iSyncedFrameCount)
+		m_tTrackState.bFitRequested = true;
+	m_iSyncedFrameCount = iFrameCount;
 
 	m_iSyncedClip = m_iSelectedClip;
 	m_iSyncedRevision = m_tDocument.Get_Revision();

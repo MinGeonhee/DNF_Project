@@ -70,6 +70,7 @@ private:
 	int32_t					m_iSelectedClip{ -1 };
 	uint32_t				m_iSyncedRevision{ UINT32_MAX };	// 재생기·입력칸이 맞춰진 문서 버전
 	int32_t					m_iSyncedClip{ -1 };
+	int32_t					m_iSyncedFrameCount{ -1 };	// 트랙을 마지막으로 맞춘 프레임 수 (바뀌면 다시 맞춤)
 
 	ANIM_CLIP_EDIT_UI		m_tEditUI;
 

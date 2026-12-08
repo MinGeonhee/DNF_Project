@@ -56,7 +56,8 @@ public:
 	// 한 프레임씩 이동. 반복 클립은 끝에서 처음으로 돈다
 	void						Step(int32_t iDelta);
 
-	// 클립을 다시 만든 뒤(편집) 같은 시간 위치를 유지한 채 새 클립으로 바꾼다
+	// 클립을 다시 만든 뒤(편집) 같은 시간 위치를 유지한 채 새 클립으로 바꾼다.
+	// 이전 클립은 읽지 않는다: 문서가 같은 주소에 클립을 다시 만들면 이전 포인터가 이미 새 내용을 가리킨다
 	void						Refresh_Clip(const CAnimClip* pClip);
 
 public:
@@ -79,10 +80,12 @@ private:
 	void						Move_CursorAfter(int32_t iFrame);	// iFrame 이하 키를 지나간 것으로 (발행 없음)
 	void						Move_CursorToLoopStart();			// 반복 직후 커서 위치 (loopFrom의 End 키는 건너뜀)
 	void						Jump_ToMs(float fMs);				// 시간 위치로 이동 (Seek_Ms·Refresh_Clip 공통)
+	void						Set_Frame(int32_t iFrame);			// 현재 프레임과 그 시작 ms를 함께 바꾼다 (m_iFrame은 이 함수로만 바꾼다)
 
 private:
 	const CAnimClip*			m_pClip{ nullptr };
 	int32_t						m_iFrame{ 0 };
+	int32_t						m_iFrameStartMs{ 0 };		// m_iFrame의 시작 시간. 클립을 다시 만들어도 재생 위치를 알 수 있게 따로 기억한다
 	float						m_fElapsed{ 0.f };			// 현재 프레임에서 지난 데이터 시간(초). 프레임이 넘어갈 때 길이만큼 뺀다
 	size_t						m_iCursor{ 0 };				// 다음에 볼 이벤트 키
 	std::vector<int32_t>		m_vecOpenEvents;			// Begin은 나갔고 End는 아직인 이벤트
