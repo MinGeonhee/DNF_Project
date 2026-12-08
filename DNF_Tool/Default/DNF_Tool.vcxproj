@@ -153,6 +153,7 @@
     <ClInclude Include="..\Public\CAnimEvent.h" />
     <ClInclude Include="..\Public\CAnimEventType.h" />
     <ClInclude Include="..\Public\CAnimDocument.h" />
+    <ClInclude Include="..\Public\CAnimSpriteComponent.h" />
     <ClInclude Include="..\Public\CAnimSpriteSet.h" />
     <ClInclude Include="..\Public\CAnimTrackWidget.h" />
     <ClInclude Include="..\Public\CAnimInspectorWidget.h" />
@@ -166,6 +167,7 @@
     <ClInclude Include="..\Public\CToolContext.h" />
     <ClInclude Include="..\Public\CToolShell.h" />
     <ClInclude Include="..\Public\CToolViewport.h" />
+    <ClInclude Include="..\Public\CToolCharacter.h" />
     <ClInclude Include="..\Public\CToolSpriteRenderer.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
@@ -173,6 +175,7 @@
     <ClCompile Include="..\Private\CAnimClip.cpp" />
     <ClCompile Include="..\Private\CAnimEventType.cpp" />
     <ClCompile Include="..\Private\CAnimDocument.cpp" />
+    <ClCompile Include="..\Private\CAnimSpriteComponent.cpp" />
     <ClCompile Include="..\Private\CAnimSpriteSet.cpp" />
     <ClCompile Include="..\Private\CAnimTrackWidget.cpp" />
     <ClCompile Include="..\Private\CAnimInspectorWidget.cpp" />
@@ -183,6 +186,7 @@
     <ClCompile Include="..\Private\CToolApp.cpp" />
     <ClCompile Include="..\Private\CToolShell.cpp" />
     <ClCompile Include="..\Private\CToolViewport.cpp" />
+    <ClCompile Include="..\Private\CToolCharacter.cpp" />
     <ClCompile Include="..\Private\CToolSpriteRenderer.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>

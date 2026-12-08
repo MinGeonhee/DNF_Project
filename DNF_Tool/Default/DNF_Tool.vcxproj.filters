@@ -11,6 +11,9 @@
     <Filter Include="01. Framework">
       <UniqueIdentifier>{5d2a7c41-8e3b-4f6a-9c1d-2b7e4a9f0c13}</UniqueIdentifier>
     </Filter>
+    <Filter Include="02. Object">
+      <UniqueIdentifier>{e4c7a1b9-3d52-4f86-b0e2-6a9d1c8f7b34}</UniqueIdentifier>
+    </Filter>
     <Filter Include="10. Anim">
       <UniqueIdentifier>{a3f1c2d4-6b7e-4c89-9d0a-1e2f3b4c5d6e}</UniqueIdentifier>
     </Filter>
@@ -48,6 +51,12 @@
     </ClInclude>
     <ClInclude Include="..\Public\CAnimDocument.h">
       <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimSpriteComponent.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CToolCharacter.h">
+      <Filter>02. Object</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CAnimSpriteSet.h">
       <Filter>10. Anim\01. Tool</Filter>
@@ -104,6 +113,12 @@
     </ClCompile>
     <ClCompile Include="..\Private\CAnimDocument.cpp">
       <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimSpriteComponent.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CToolCharacter.cpp">
+      <Filter>02. Object</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimSpriteSet.cpp">
       <Filter>10. Anim\01. Tool</Filter>

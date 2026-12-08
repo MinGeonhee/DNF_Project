@@ -4,6 +4,8 @@
 #include "CToolViewport.h"
 #include "CAnimSpriteSet.h"
 #include "CToolSpriteRenderer.h"
+#include "CToolCharacter.h"
+#include "CAnimSpriteComponent.h"
 
 #include <commdlg.h>	// GetOpenFileNameW (comdlg32.lib는 기본 라이브러리로 링크된다)
 
@@ -72,7 +74,8 @@ namespace
 
 	// 스프라이트 창: 불러오기 + 정보 + Scene 보기 옵션(반전·캔버스·확대).
 	// 그림은 Scene 창에만 그린다 (CAnimTool::Render_World. 한 기능은 한 창에만, TOOL.md 3절)
-	void Draw_SpritePanel(CAnimSpriteSet* pSpriteSet, int32_t iSpriteIndex, ANIM_SPRITE_VIEW_UI& tViewUI)
+	// bFacingLeft: 캐릭터가 바라보는 방향 ([반전] 체크)
+	void Draw_SpritePanel(CAnimSpriteSet* pSpriteSet, int32_t iSpriteIndex, ANIM_SPRITE_VIEW_UI& tViewUI, bool& bFacingLeft)
 	{
 		// 불러오기: 찾아보기 창으로 고른다 (시트 PNG는 json과 같은 폴더 기준, FORMAT.md 1절)
 		wstring wstrPicked;
@@ -115,8 +118,8 @@ namespace
 			pSpriteSet->Get_CanvasWidth(), pSpriteSet->Get_CanvasHeight(), pSpriteSet->Get_PivotX(), pSpriteSet->Get_PivotY());
 
 		// Scene 보기 옵션 (저장하지 않는 미리보기 설정)
-		ImGui::Checkbox("반전", &tViewUI.bFlip);
-		ImGui::SetItemTooltip("피벗 세로선 기준 좌우 반전 (왼쪽을 볼 때 모습)");
+		ImGui::Checkbox("반전", &bFacingLeft);
+		ImGui::SetItemTooltip("캐릭터가 왼쪽을 본다 (피벗 세로선 기준 좌우 반전)");
 		ImGui::SameLine();
 		ImGui::Checkbox("캔버스", &tViewUI.bShowCanvas);
 		ImGui::SetItemTooltip("캔버스 테두리와 피벗(발밑) 십자선");
@@ -276,6 +279,14 @@ HRESULT CAnimTool::Initialize(const CToolContext& tContext)
 	m_pRenderer = CToolSpriteRenderer::Create(tContext.pDevice, tContext.pContext, tContext.pGameManager);
 	NULLPTR_RETURN_EFAIL(m_pRenderer);
 
+	// Scene 캐릭터: 원형 등록 → Clone (TOOL.md 4절)
+	if (FAILED(CToolCharacter::Register_Prototypes(tContext.pDevice, tContext.pContext, tContext.pGameManager)))
+		return E_FAIL;
+	m_pCharacter = CToolCharacter::Spawn(tContext.pGameManager, L"Tool_Anim_Character");
+	NULLPTR_RETURN_EFAIL(m_pCharacter);
+	m_pAnimCom = m_pCharacter->Get_AnimCom();
+	m_pAnimCom->Set_SpriteSet(m_pSpriteSet);
+
 	return S_OK;
 }
 
@@ -295,10 +306,8 @@ void CAnimTool::Render_World()
 	if (m_tSpriteViewUI.bShowCanvas)
 		m_pRenderer->Draw_Frame(-fPivotX, -fPivotY, fCanvasW, fCanvasH, COLOR_CANVAS_LINE);
 
-	// 그릴 수 없는 프레임(클립 없음·빈 프레임·시트 밖)의 이유는 스프라이트 창이 글자로 보여 준다
-	TOOL_SPRITE_DRAW tDraw;
-	if (m_pSpriteSet->Build_DrawCmd(m_tPlayer.Get_SpriteIndex(), 0.f, 0.f, m_tSpriteViewUI.bFlip, tDraw))
-		m_pRenderer->Draw_Sprite(tDraw);
+	// 캐릭터는 월드 원점에 서 있다. 그릴 수 없는 프레임(클립 없음·빈 프레임·시트 밖)의 이유는 스프라이트 창이 글자로 보여 준다
+	m_pCharacter->Render_Sprite(*m_pRenderer);
 
 	if (m_tSpriteViewUI.bShowCanvas)
 		m_pRenderer->Draw_Cross(0.f, 0.f, PIVOT_CROSS_SIZE, COLOR_PIVOT);
@@ -308,9 +317,7 @@ void CAnimTool::Update_World(float fTimeDelta)
 {
 	Sync_FromDocument();
 
-	m_vecTickKeys.clear();
-	const ANIM_TICK_REPORT tReport = m_tPlayer.Tick(fTimeDelta, m_vecTickKeys);
-	m_iLoopCount += tReport.iLoopCount;
+	m_pCharacter->Update(fTimeDelta);
 }
 
 void CAnimTool::Draw_Windows()
@@ -344,7 +351,11 @@ void CAnimTool::Draw_Windows()
 	Sync_FromDocument();
 
 	if (ImGui::Begin(WINDOW_SPRITE))
-		Draw_SpritePanel(m_pSpriteSet, m_tPlayer.Get_SpriteIndex(), m_tSpriteViewUI);
+	{
+		bool bFacingLeft = m_pCharacter->Is_FacingLeft();
+		Draw_SpritePanel(m_pSpriteSet, Get_Player().Get_SpriteIndex(), m_tSpriteViewUI, bFacingLeft);
+		m_pCharacter->Set_FacingLeft(bFacingLeft);
+	}
 	ImGui::End();
 
 	if (ImGui::Begin(WINDOW_TRACK))
@@ -356,15 +367,15 @@ void CAnimTool::Draw_Windows()
 			tInput.pClip = m_tDocument.Get_Clip(m_iSelectedClip);
 			if (nullptr != tInput.pClip)
 			{
-				tInput.fPlayheadMs = m_tPlayer.Get_ClipMs();
-				tInput.iPlayingFrame = m_tPlayer.Get_Frame();
+				tInput.fPlayheadMs = Get_Player().Get_ClipMs();
+				tInput.iPlayingFrame = Get_Player().Get_Frame();
 				tInput.bCanPlay = true;
-				tInput.bPlaying = m_tPlayer.Is_Playing();
-				tInput.bFinished = m_tPlayer.Is_Finished();
-				tInput.iLoopCount = m_iLoopCount;
+				tInput.bPlaying = Get_Player().Is_Playing();
+				tInput.bFinished = Get_Player().Is_Finished();
+				tInput.iLoopCount = m_pAnimCom->Get_LoopCount();
 			}
 		}
-		tInput.fPlayRate = m_tPlayer.Get_PlayRate();
+		tInput.fPlayRate = Get_Player().Get_PlayRate();
 
 		ANIM_TRACK_REQUEST tRequest;
 		Draw_AnimTrack(tInput, m_tTrackState, tRequest);
@@ -385,7 +396,7 @@ void CAnimTool::Draw_Windows()
 			tInput.iSelectedEvent = m_tTrackState.iSelectedEvent;
 			tInput.iFrameSelBegin = m_tTrackState.iFrameSelBegin;
 			tInput.iFrameSelEnd = m_tTrackState.iFrameSelEnd;
-			tInput.iPlayingFrame = nullptr != tInput.pClip ? m_tPlayer.Get_Frame() : -1;
+			tInput.iPlayingFrame = nullptr != tInput.pClip ? Get_Player().Get_Frame() : -1;
 		}
 
 		ANIM_INSPECTOR_REQUEST tRequest;
@@ -444,8 +455,7 @@ void CAnimTool::Sync_FromDocument()
 	if (bClipChanged)
 	{
 		// 다른 클립: 처음부터 재생
-		m_tPlayer.Play(pClip, true);
-		m_iLoopCount = 0;
+		m_pAnimCom->Play_Clip(pClip, true);	// 반복 횟수도 다시 센다
 		m_tEditUI.strNameError.clear();
 
 		// 트랙: 선택·드래그를 버리고 새 클립 길이에 맞춰 확대
@@ -456,7 +466,7 @@ void CAnimTool::Sync_FromDocument()
 	else
 	{
 		// 같은 클립 편집: 재생 위치 유지 (클립 주소는 다시 만들어졌을 수 있다)
-		m_tPlayer.Refresh_Clip(pClip);
+		Get_Player().Refresh_Clip(pClip);
 	}
 
 	// 입력칸을 문서 값으로. 입력 중인 칸은 ImGui가 자체 버퍼를 쓰므로 덮어써도 타이핑이 끊기지 않는다
@@ -510,32 +520,32 @@ void CAnimTool::Apply_TrackRequest(const ANIM_TRACK_REQUEST& tRequest)
 
 	// ===== 재생 (클립 오류면 재생기에 클립이 없어 무시) =====
 	if (tRequest.bPlayRateChanged)
-		m_tPlayer.Set_PlayRate(tRequest.fPlayRate);
+		Get_Player().Set_PlayRate(tRequest.fPlayRate);
 
-	const CAnimClip* pClip = m_tPlayer.Get_Clip();
+	const CAnimClip* pClip = Get_Player().Get_Clip();
 	if (nullptr == pClip)
 		return;
 
 	if (tRequest.bTogglePlay)
 	{
-		if (m_tPlayer.Is_Finished())
-			m_tPlayer.Play(pClip, true);		// 끝난 클립은 처음부터
+		if (Get_Player().Is_Finished())
+			Get_Player().Play(pClip, true);		// 끝난 클립은 처음부터
 		else
-			m_tPlayer.Set_Paused(m_tPlayer.Is_Playing());
+			Get_Player().Set_Paused(Get_Player().Is_Playing());
 	}
 	if (tRequest.bRestart)
-		m_tPlayer.Play(pClip, true);
+		Get_Player().Play(pClip, true);
 	if (0 != tRequest.iStepFrames)
 	{
-		m_tPlayer.Set_Paused(true);
-		m_tPlayer.Step(tRequest.iStepFrames);
+		Get_Player().Set_Paused(true);
+		Get_Player().Step(tRequest.iStepFrames);
 	}
 
 	// 재생 위치 이동: 끄는 동안은 멈춘다
 	if (tRequest.bSeek)
 	{
-		m_tPlayer.Set_Paused(true);
-		m_tPlayer.Seek_Ms(tRequest.fSeekMs);
+		Get_Player().Set_Paused(true);
+		Get_Player().Seek_Ms(tRequest.fSeekMs);
 	}
 }
 
@@ -592,10 +602,17 @@ void CAnimTool::Handle_Shortcuts()
 	// Space 재생 토글은 넣지 않는다: 키보드 내비가 켜져 있어 Space가 마지막으로 누른 버튼도 함께 누른다
 }
 
+CAnimPlayer& CAnimTool::Get_Player()
+{
+	return m_pAnimCom->Get_Player();
+}
+
 void CAnimTool::Free()
 {
 	__super::Free();
 
+	m_pAnimCom = nullptr;
+	Safe_Release(m_pCharacter);
 	Safe_Release(m_pRenderer);
 	Safe_Release(m_pSpriteSet);
 }

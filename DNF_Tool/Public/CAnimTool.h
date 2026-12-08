@@ -2,7 +2,6 @@
 
 #include "CToolBase.h"
 #include "CAnimDocument.h"
-#include "CAnimPlayer.h"
 #include "CAnimTrackWidget.h"
 #include "CAnimInspectorWidget.h"
 
@@ -10,6 +9,9 @@ NS_BEGIN(Tool)
 FD CToolViewport;
 FD CAnimSpriteSet;
 FD CToolSpriteRenderer;
+FD CToolCharacter;
+FD CAnimSpriteComponent;
+FD CAnimPlayer;
 
 // 스프라이트 창 상태 (불러오기 + Scene 보기 옵션. 저장하지 않는 미리보기 설정)
 struct ANIM_SPRITE_VIEW_UI
@@ -17,7 +19,6 @@ struct ANIM_SPRITE_VIEW_UI
 	wstring			wstrJsonPath;			// 마지막으로 성공한 sprite.json 경로 (찾아보기 창의 시작 폴더로도 쓴다)
 	std::string		strError;				// 불러오기 실패 이유
 	float			fZoom{ 2.f };
-	bool			bFlip{ false };			// 좌우 반전 (FORMAT.md 1절 공식)
 	bool			bShowCanvas{ true };	// 캔버스 테두리·피벗 표시
 };
 
@@ -31,7 +32,7 @@ struct ANIM_CLIP_EDIT_UI
 
 // 애니메이션 툴 (ANIM_TOOL.md). 창: 클립 목록 / 클립 속성(클립 전체 값) / 트랙(재생·스크럽·선택·이벤트 드래그) /
 // 인스펙터(선택한 이벤트 값·프레임 구간 ms) / Scene(그림) / 스프라이트(불러오기·보기 옵션). 한 기능은 한 창에만 둔다 (TOOL.md 3절)
-// 상태는 책임별로 나눈다: 문서(원본·Undo) / 재생기(시간) / 선택 / 패널 입력칸 (TOOL.md 3절)
+// 상태는 책임별로 나눈다: 문서(원본·Undo) / 캐릭터(위치·방향·재생) / 선택 / 패널 입력칸 (TOOL.md 3절)
 class CAnimTool final : public CToolBase
 {
 private:
@@ -58,14 +59,15 @@ private:
 	void					Apply_TrackRequest(const ANIM_TRACK_REQUEST& tRequest);
 	// 인스펙터 위젯이 돌려준 편집을 문서에 반영한다 (구간 적용은 트랙의 선택 구간 기준)
 	void					Apply_InspectorRequest(const ANIM_INSPECTOR_REQUEST& tRequest);
+	// 캐릭터 컴포넌트의 재생기 (스크럽·한 칸 이동 등 편집기 조작용)
+	CAnimPlayer&			Get_Player();
 
 private:
 	CToolViewport*			m_pViewport{ nullptr };		// 셸 소유, 빌려 씀
 
 	CAnimDocument			m_tDocument;
-	CAnimPlayer				m_tPlayer;
-	std::vector<ANIM_EVENT_KEY>	m_vecTickKeys;			// Tick 출력 재사용 (4-2에서 트랙 표시에 사용)
-	int32_t					m_iLoopCount{ 0 };			// 선택 후 반복 횟수 (재생 확인용)
+	CToolCharacter*			m_pCharacter{ nullptr };	// Scene 캐릭터 (소유). 재생은 이 캐릭터의 애니메이션 컴포넌트가 한다
+	CAnimSpriteComponent*	m_pAnimCom{ nullptr };		// m_pCharacter의 컴포넌트 (빌려 씀)
 
 	int32_t					m_iSelectedClip{ -1 };
 	uint32_t				m_iSyncedRevision{ UINT32_MAX };	// 재생기·입력칸이 맞춰진 문서 버전
