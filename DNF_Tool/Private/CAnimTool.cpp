@@ -3,6 +3,7 @@
 
 #include "CToolViewport.h"
 #include "CAnimSpriteSet.h"
+#include "CToolSpriteRenderer.h"
 
 #include <commdlg.h>	// GetOpenFileNameW (comdlg32.lib는 기본 라이브러리로 링크된다)
 
@@ -19,9 +20,10 @@ namespace
 	constexpr const char*	WINDOW_INSPECTOR	= "인스펙터##Animation";
 
 	constexpr ImU32			COLOR_ERROR_TEXT	= IM_COL32(255, 110, 110, 255);
-	constexpr ImU32			COLOR_PREVIEW_BG	= IM_COL32(40, 42, 48, 255);
-	constexpr ImU32			COLOR_CANVAS_LINE	= IM_COL32(110, 110, 120, 255);
-	constexpr ImU32			COLOR_PIVOT			= IM_COL32(255, 80, 80, 255);
+	// Scene 보조선 (렌더러 색은 0~1 실수)
+	const Color				COLOR_CANVAS_LINE	= Color(0.43f, 0.43f, 0.47f, 1.f);
+	const Color				COLOR_PIVOT			= Color(1.f, 0.31f, 0.31f, 1.f);
+	constexpr float			PIVOT_CROSS_SIZE	= 8.f;		// 화면 픽셀
 
 	constexpr float			MIN_PREVIEW_ZOOM	= 0.25f;
 	constexpr float			MAX_PREVIEW_ZOOM	= 8.f;
@@ -68,9 +70,9 @@ namespace
 		return true;
 	}
 
-	// 스프라이트 미리보기: 불러오기 줄 + 캔버스(테두리·피벗) + 현재 프레임.
-	// 그릴 위치는 FORMAT.md 1절 공식: 피벗이 캐릭터 위치, (origin - pivot)만큼 떨어진 곳에 src 크기로
-	void Draw_SpritePreviewPanel(CAnimSpriteSet* pSpriteSet, int32_t iSpriteIndex, ANIM_SPRITE_VIEW_UI& tViewUI)
+	// 스프라이트 창: 불러오기 + 정보 + Scene 보기 옵션(반전·캔버스·확대).
+	// 그림은 Scene 창에만 그린다 (CAnimTool::Render_World. 한 기능은 한 창에만, TOOL.md 3절)
+	void Draw_SpritePanel(CAnimSpriteSet* pSpriteSet, int32_t iSpriteIndex, ANIM_SPRITE_VIEW_UI& tViewUI)
 	{
 		// 불러오기: 찾아보기 창으로 고른다 (시트 PNG는 json과 같은 폴더 기준, FORMAT.md 1절)
 		wstring wstrPicked;
@@ -109,78 +111,29 @@ namespace
 			return;
 		}
 
-		ImGui::Text("%s  (%d프레임, 캔버스 %dx%d)", pSpriteSet->Get_Name().c_str(), pSpriteSet->Get_FrameCount(),
-			pSpriteSet->Get_CanvasWidth(), pSpriteSet->Get_CanvasHeight());
-		ImGui::SameLine();
+		ImGui::Text("%s  (%d프레임, 캔버스 %dx%d, 피벗 %d,%d)", pSpriteSet->Get_Name().c_str(), pSpriteSet->Get_FrameCount(),
+			pSpriteSet->Get_CanvasWidth(), pSpriteSet->Get_CanvasHeight(), pSpriteSet->Get_PivotX(), pSpriteSet->Get_PivotY());
+
+		// Scene 보기 옵션 (저장하지 않는 미리보기 설정)
 		ImGui::Checkbox("반전", &tViewUI.bFlip);
+		ImGui::SetItemTooltip("피벗 세로선 기준 좌우 반전 (왼쪽을 볼 때 모습)");
 		ImGui::SameLine();
 		ImGui::Checkbox("캔버스", &tViewUI.bShowCanvas);
+		ImGui::SetItemTooltip("캔버스 테두리와 피벗(발밑) 십자선");
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.f);
-		ImGui::SliderFloat("확대", &tViewUI.fZoom, MIN_PREVIEW_ZOOM, MAX_PREVIEW_ZOOM, "%.2fx", ImGuiSliderFlags_Logarithmic);
+		ImGui::SliderFloat("확대", &tViewUI.fZoom, MIN_PREVIEW_ZOOM, MAX_PREVIEW_ZOOM, "%.2fx", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
+		ImGui::SetItemTooltip("Scene 창 위에서 마우스 휠로도 바꿀 수 있다");
 
-		// 그리기 영역: 보이지 않는 버튼으로 마우스 휠을 받는다
-		const ImVec2 vAreaMin = ImGui::GetCursorScreenPos();
-		const ImVec2 vAreaSize = ImGui::GetContentRegionAvail();
-		if (vAreaSize.x < 1.f || vAreaSize.y < 1.f)
-			return;
-		ImGui::InvisibleButton("##SpriteArea", vAreaSize);
-		if (ImGui::IsItemHovered() && 0.f != ImGui::GetIO().MouseWheel)
-		{
-			tViewUI.fZoom *= ImGui::GetIO().MouseWheel > 0.f ? 1.25f : 0.8f;
-			tViewUI.fZoom = std::clamp(tViewUI.fZoom, MIN_PREVIEW_ZOOM, MAX_PREVIEW_ZOOM);
-		}
-
-		ImDrawList* pDrawList = ImGui::GetWindowDrawList();
-		const ImVec2 vAreaMax(vAreaMin.x + vAreaSize.x, vAreaMin.y + vAreaSize.y);
-		pDrawList->PushClipRect(vAreaMin, vAreaMax, true);
-		pDrawList->AddRectFilled(vAreaMin, vAreaMax, COLOR_PREVIEW_BG);
-
-		// 캔버스를 영역 가운데에 둔다 (정수 픽셀에 맞춰 흐려짐을 줄인다)
-		const float fZoom = tViewUI.fZoom;
-		const float fCanvasW = static_cast<float>(pSpriteSet->Get_CanvasWidth()) * fZoom;
-		const float fCanvasH = static_cast<float>(pSpriteSet->Get_CanvasHeight()) * fZoom;
-		const ImVec2 vCanvasMin(floorf(vAreaMin.x + (vAreaSize.x - fCanvasW) * 0.5f), floorf(vAreaMin.y + (vAreaSize.y - fCanvasH) * 0.5f));
-		const ImVec2 vPivot(vCanvasMin.x + static_cast<float>(pSpriteSet->Get_PivotX()) * fZoom,
-			vCanvasMin.y + static_cast<float>(pSpriteSet->Get_PivotY()) * fZoom);
-
-		if (tViewUI.bShowCanvas)
-			pDrawList->AddRect(vCanvasMin, ImVec2(vCanvasMin.x + fCanvasW, vCanvasMin.y + fCanvasH), COLOR_CANVAS_LINE);
-
-		ANIM_SPRITE_FRAME tFrame;
-		if (pSpriteSet->Get_Frame(iSpriteIndex, tFrame))
-		{
-			const float fOffsetX = static_cast<float>(tFrame.iOriginX - pSpriteSet->Get_PivotX());
-			const float fOffsetY = static_cast<float>(tFrame.iOriginY - pSpriteSet->Get_PivotY());
-			const float fWidth = static_cast<float>(tFrame.iWidth);
-			const float fHeight = static_cast<float>(tFrame.iHeight);
-
-			// 반전: 피벗 기준으로 좌우를 뒤집고 UV도 좌우를 바꾼다
-			const float fDstX = tViewUI.bFlip ? vPivot.x - (fOffsetX + fWidth) * fZoom : vPivot.x + fOffsetX * fZoom;
-			const float fDstY = vPivot.y + fOffsetY * fZoom;
-			const ImVec2 vUV0(tViewUI.bFlip ? tFrame.fU1 : tFrame.fU0, tFrame.fV0);
-			const ImVec2 vUV1(tViewUI.bFlip ? tFrame.fU0 : tFrame.fU1, tFrame.fV1);
-
-			pDrawList->AddImage(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(tFrame.pSRV)),
-				ImVec2(fDstX, fDstY), ImVec2(fDstX + fWidth * fZoom, fDstY + fHeight * fZoom), vUV0, vUV1);
-		}
+		// 지금 그리는 프레임. 못 그리면 이유를 보여 준다 (Scene에는 글자를 쓰지 않는다)
+		if (iSpriteIndex < 0)
+			ImGui::TextDisabled("재생 중인 클립 없음");
+		else if (pSpriteSet->Is_EmptyFrame(iSpriteIndex))
+			ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "스프라이트 %d: 빈 프레임", iSpriteIndex);
+		else if (iSpriteIndex >= pSpriteSet->Get_FrameCount())
+			ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "스프라이트 %d: 시트에 없는 번호", iSpriteIndex);
 		else
-		{
-			// 클립이 없거나(-1) 빈 프레임·시트 밖 번호면 이유를 글자로 보여 준다
-			const std::string strReason = iSpriteIndex < 0 ? std::string("재생 중인 클립 없음")
-				: std::to_string(iSpriteIndex) + (pSpriteSet->Is_EmptyFrame(iSpriteIndex) ? ": 빈 프레임" : ": 시트에 없는 번호");
-			pDrawList->AddText(ImVec2(vAreaMin.x + 8.f, vAreaMin.y + 8.f), COLOR_ERROR_TEXT, strReason.c_str());
-		}
-
-		if (tViewUI.bShowCanvas)
-		{
-			// 피벗(발밑) 십자선
-			constexpr float fCross = 8.f;
-			pDrawList->AddLine(ImVec2(vPivot.x - fCross, vPivot.y), ImVec2(vPivot.x + fCross + 1.f, vPivot.y), COLOR_PIVOT);
-			pDrawList->AddLine(ImVec2(vPivot.x, vPivot.y - fCross), ImVec2(vPivot.x, vPivot.y + fCross + 1.f), COLOR_PIVOT);
-		}
-
-		pDrawList->PopClipRect();
+			ImGui::TextDisabled("스프라이트 %d", iSpriteIndex);
 	}
 
 	// ===== 패널 (TOOL.md 3절: 패널은 함수, 필요한 상태만 인자로) =====
@@ -320,7 +273,35 @@ HRESULT CAnimTool::Initialize(const CToolContext& tContext)
 	m_pSpriteSet = CAnimSpriteSet::Create(tContext.pDevice, tContext.pContext);
 	NULLPTR_RETURN_EFAIL(m_pSpriteSet);
 
+	m_pRenderer = CToolSpriteRenderer::Create(tContext.pDevice, tContext.pContext, tContext.pGameManager);
+	NULLPTR_RETURN_EFAIL(m_pRenderer);
+
 	return S_OK;
+}
+
+void CAnimTool::Render_World()
+{
+	if (!m_pSpriteSet->Is_Loaded())
+		return;
+
+	// 피벗(캐릭터 위치)을 월드 원점에 두고, 캔버스 가운데가 화면 가운데에 오게 본다
+	const float fPivotX = static_cast<float>(m_pSpriteSet->Get_PivotX());
+	const float fPivotY = static_cast<float>(m_pSpriteSet->Get_PivotY());
+	const float fCanvasW = static_cast<float>(m_pSpriteSet->Get_CanvasWidth());
+	const float fCanvasH = static_cast<float>(m_pSpriteSet->Get_CanvasHeight());
+	if (FAILED(m_pRenderer->Begin(fCanvasW * 0.5f - fPivotX, fCanvasH * 0.5f - fPivotY, m_tSpriteViewUI.fZoom)))
+		return;
+
+	if (m_tSpriteViewUI.bShowCanvas)
+		m_pRenderer->Draw_Frame(-fPivotX, -fPivotY, fCanvasW, fCanvasH, COLOR_CANVAS_LINE);
+
+	// 그릴 수 없는 프레임(클립 없음·빈 프레임·시트 밖)의 이유는 스프라이트 창이 글자로 보여 준다
+	TOOL_SPRITE_DRAW tDraw;
+	if (m_pSpriteSet->Build_DrawCmd(m_tPlayer.Get_SpriteIndex(), 0.f, 0.f, m_tSpriteViewUI.bFlip, tDraw))
+		m_pRenderer->Draw_Sprite(tDraw);
+
+	if (m_tSpriteViewUI.bShowCanvas)
+		m_pRenderer->Draw_Cross(0.f, 0.f, PIVOT_CROSS_SIZE, COLOR_PIVOT);
 }
 
 void CAnimTool::Update_World(float fTimeDelta)
@@ -338,6 +319,12 @@ void CAnimTool::Draw_Windows()
 	Sync_FromDocument();
 
 	m_pViewport->Draw_Window(WINDOW_SCENE);
+	// Scene 위 마우스 휠 = 확대 (스프라이트 창 슬라이더와 같은 값)
+	if (m_pViewport->Is_Hovered() && 0.f != ImGui::GetIO().MouseWheel)
+	{
+		m_tSpriteViewUI.fZoom *= ImGui::GetIO().MouseWheel > 0.f ? 1.25f : 0.8f;
+		m_tSpriteViewUI.fZoom = std::clamp(m_tSpriteViewUI.fZoom, MIN_PREVIEW_ZOOM, MAX_PREVIEW_ZOOM);
+	}
 
 	if (ImGui::Begin(WINDOW_CLIPS))
 	{
@@ -357,7 +344,7 @@ void CAnimTool::Draw_Windows()
 	Sync_FromDocument();
 
 	if (ImGui::Begin(WINDOW_SPRITE))
-		Draw_SpritePreviewPanel(m_pSpriteSet, m_tPlayer.Get_SpriteIndex(), m_tSpriteViewUI);
+		Draw_SpritePanel(m_pSpriteSet, m_tPlayer.Get_SpriteIndex(), m_tSpriteViewUI);
 	ImGui::End();
 
 	if (ImGui::Begin(WINDOW_TRACK))
@@ -426,9 +413,10 @@ void CAnimTool::Draw_Menu()
 
 void CAnimTool::Build_DefaultLayout(ImGuiID iDockspaceID)
 {
-	// 왼쪽 18% 클립 목록 | 가운데 Scene + 아래 트랙(재생 컨트롤 포함) | 오른쪽 34% 위 클립 속성, 아래 인스펙터
-	ImGuiID iLeftID = 0, iRestID = 0, iRightID = 0, iCenterID = 0, iTrackID = 0, iInspectorID = 0;
+	// 왼쪽 18% 위 클립 목록, 아래 스프라이트 | 가운데 Scene + 아래 트랙(재생 컨트롤 포함) | 오른쪽 34% 위 클립 속성, 아래 인스펙터
+	ImGuiID iLeftID = 0, iRestID = 0, iRightID = 0, iCenterID = 0, iTrackID = 0, iInspectorID = 0, iSpriteID = 0;
 	ImGui::DockBuilderSplitNode(iDockspaceID, ImGuiDir_Left, 0.18f, &iLeftID, &iRestID);
+	ImGui::DockBuilderSplitNode(iLeftID, ImGuiDir_Down, 0.35f, &iSpriteID, &iLeftID);
 	ImGui::DockBuilderSplitNode(iRestID, ImGuiDir_Right, 0.34f, &iRightID, &iCenterID);
 	ImGui::DockBuilderSplitNode(iCenterID, ImGuiDir_Down, 0.4f, &iTrackID, &iCenterID);
 	ImGui::DockBuilderSplitNode(iRightID, ImGuiDir_Down, 0.6f, &iInspectorID, &iRightID);
@@ -437,7 +425,7 @@ void CAnimTool::Build_DefaultLayout(ImGuiID iDockspaceID)
 	ImGui::DockBuilderDockWindow(WINDOW_PROPERTY, iRightID);
 	ImGui::DockBuilderDockWindow(WINDOW_INSPECTOR, iInspectorID);
 	ImGui::DockBuilderDockWindow(WINDOW_SCENE, iCenterID);
-	ImGui::DockBuilderDockWindow(WINDOW_SPRITE, iCenterID);	// Scene과 같은 칸에 탭으로
+	ImGui::DockBuilderDockWindow(WINDOW_SPRITE, iSpriteID);	// 그림은 Scene에 나오므로 Scene을 가리지 않는 칸에
 	ImGui::DockBuilderDockWindow(WINDOW_TRACK, iTrackID);
 }
 
@@ -600,5 +588,6 @@ void CAnimTool::Free()
 {
 	__super::Free();
 
+	Safe_Release(m_pRenderer);
 	Safe_Release(m_pSpriteSet);
 }

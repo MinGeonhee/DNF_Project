@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "CBase.h"
+#include "CToolSpriteRenderer.h"	// TOOL_SPRITE_DRAW
 
 NS_BEGIN(Engine)
 FD CTexture;
@@ -47,6 +48,9 @@ public:
 	bool						Get_Frame(int32_t iIndex, ANIM_SPRITE_FRAME& tOutFrame) const;
 	// 범위 안인데 빈 프레임인지 (미리보기에서 "빈 프레임"과 "범위 밖"을 구분해 보여 주기 위해)
 	bool						Is_EmptyFrame(int32_t iIndex) const;
+	// 원작 프레임 iIndex를 피벗이 (fPivotX, fPivotY)에 오게 그리는 명령을 만든다 (FORMAT.md 1절 공식, 반전 포함).
+	// 위치 계산은 이 함수 한 곳에만 둔다. 그릴 수 없으면(범위 밖·빈 프레임) false
+	bool						Build_DrawCmd(int32_t iIndex, float fPivotX, float fPivotY, bool bFlip, TOOL_SPRITE_DRAW& tOutDraw) const;
 
 private:
 	struct SHEET

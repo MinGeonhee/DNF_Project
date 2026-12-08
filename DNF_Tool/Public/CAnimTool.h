@@ -9,8 +9,9 @@
 NS_BEGIN(Tool)
 FD CToolViewport;
 FD CAnimSpriteSet;
+FD CToolSpriteRenderer;
 
-// 스프라이트 미리보기 창 상태
+// 스프라이트 창 상태 (불러오기 + Scene 보기 옵션. 저장하지 않는 미리보기 설정)
 struct ANIM_SPRITE_VIEW_UI
 {
 	wstring			wstrJsonPath;			// 마지막으로 성공한 sprite.json 경로 (찾아보기 창의 시작 폴더로도 쓴다)
@@ -29,7 +30,7 @@ struct ANIM_CLIP_EDIT_UI
 };
 
 // 애니메이션 툴 (ANIM_TOOL.md). 창: 클립 목록 / 클립 속성(클립 전체 값) / 트랙(재생·스크럽·선택·이벤트 드래그) /
-// 인스펙터(선택한 이벤트 값·프레임 구간 ms) / Scene·스프라이트. 한 기능은 한 창에만 둔다 (TOOL.md 3절)
+// 인스펙터(선택한 이벤트 값·프레임 구간 ms) / Scene(그림) / 스프라이트(불러오기·보기 옵션). 한 기능은 한 창에만 둔다 (TOOL.md 3절)
 // 상태는 책임별로 나눈다: 문서(원본·Undo) / 재생기(시간) / 선택 / 패널 입력칸 (TOOL.md 3절)
 class CAnimTool final : public CToolBase
 {
@@ -42,6 +43,8 @@ public:
 	virtual HRESULT			Initialize(const CToolContext& tContext) override;
 
 	virtual void			Update_World(float fTimeDelta) override;
+	// Scene: 재생 중인 프레임을 툴 렌더러로 그린다 (캔버스 테두리·피벗 포함)
+	virtual void			Render_World() override;
 	virtual void			Draw_Windows() override;
 	virtual void			Draw_Menu() override;
 	virtual void			Build_DefaultLayout(ImGuiID iDockspaceID) override;
@@ -72,6 +75,7 @@ private:
 
 	CAnimSpriteSet*			m_pSpriteSet{ nullptr };	// 미리보기용 sprite.json + 시트 (소유)
 	ANIM_SPRITE_VIEW_UI		m_tSpriteViewUI;
+	CToolSpriteRenderer*	m_pRenderer{ nullptr };		// Scene 그리기 (소유. 두 번째 툴이 쓰면 셸로 옮긴다)
 
 	ANIM_TRACK_STATE		m_tTrackState;				// 트랙 확대·스크롤·선택(이벤트 또는 프레임 구간)
 	ANIM_INSPECTOR_STATE	m_tInspectorState;			// 인스펙터 적용 전 입력값 (구간 ms·속도)

@@ -174,6 +174,31 @@ bool CAnimSpriteSet::Is_EmptyFrame(int32_t iIndex) const
 	return iIndex >= 0 && iIndex < Get_FrameCount() && !m_vecFrames[static_cast<size_t>(iIndex)].bValid;
 }
 
+bool CAnimSpriteSet::Build_DrawCmd(int32_t iIndex, float fPivotX, float fPivotY, bool bFlip, TOOL_SPRITE_DRAW& tOutDraw) const
+{
+	ANIM_SPRITE_FRAME tFrame;
+	if (!Get_Frame(iIndex, tFrame))
+		return false;
+
+	// 피벗이 캐릭터 위치. 그림은 (origin - pivot)만큼 떨어진 곳에 src 크기로 놓는다
+	const float fOffsetX = static_cast<float>(tFrame.iOriginX - m_iPivotX);
+	const float fOffsetY = static_cast<float>(tFrame.iOriginY - m_iPivotY);
+	const float fWidth = static_cast<float>(tFrame.iWidth);
+	const float fHeight = static_cast<float>(tFrame.iHeight);
+
+	tOutDraw.pSRV = tFrame.pSRV;
+	// 반전: 피벗 세로선 기준으로 위치를 뒤집고 UV 좌우도 바꾼다
+	tOutDraw.fX = bFlip ? fPivotX - (fOffsetX + fWidth) : fPivotX + fOffsetX;
+	tOutDraw.fY = fPivotY + fOffsetY;
+	tOutDraw.fWidth = fWidth;
+	tOutDraw.fHeight = fHeight;
+	tOutDraw.fU0 = bFlip ? tFrame.fU1 : tFrame.fU0;
+	tOutDraw.fU1 = bFlip ? tFrame.fU0 : tFrame.fU1;
+	tOutDraw.fV0 = tFrame.fV0;
+	tOutDraw.fV1 = tFrame.fV1;
+	return true;
+}
+
 void CAnimSpriteSet::Release_Sheets(vector<SHEET>& vecSheets)
 {
 	for (SHEET& tSheet : vecSheets)
