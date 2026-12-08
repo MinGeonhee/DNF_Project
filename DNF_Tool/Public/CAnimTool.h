@@ -28,7 +28,8 @@ struct ANIM_CLIP_EDIT_UI
 	int32_t			iAllMs{ CAnimDocument::DEFAULT_FRAME_MS };
 };
 
-// 애니메이션 툴 (ANIM_TOOL.md). 4-1: 클립 목록·속성·재생, 4-1b: 스프라이트 미리보기, 4-2: 이벤트 트랙. 인스펙터(4-3)는 이후 단계.
+// 애니메이션 툴 (ANIM_TOOL.md). 창: 클립 목록 / 클립 속성 / 트랙(재생 컨트롤·스크럽·이벤트) / Scene·스프라이트. 인스펙터(4-3)는 이후 단계.
+// 한 기능은 한 창에만 둔다 (재생 컨트롤은 4-2 후 트랙 도구 줄로 합침)
 // 상태는 책임별로 나눈다: 문서(원본·Undo) / 재생기(시간) / 선택 / 패널 입력칸 (TOOL.md 3절)
 class CAnimTool final : public CToolBase
 {

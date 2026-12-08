@@ -519,6 +519,38 @@ namespace
 			tState.fScrollMs -= tIO.MouseDelta.x / tState.fPixelsPerMs;
 	}
 
+	// 재생 컨트롤: 재생/일시정지, 처음부터, 한 칸 이동, 미리보기 속도 (예전 "재생" 창)
+	void Draw_TransportControls(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_REQUEST& tRequest)
+	{
+		ImGui::BeginDisabled(!tInput.bCanPlay);
+
+		if (ImGui::Button(tInput.bPlaying ? "일시정지" : "재생", ImVec2(ImGui::GetFontSize() * 4.5f, 0.f)))
+			tRequest.bTogglePlay = true;
+		ImGui::SameLine();
+		if (ImGui::Button("처음부터"))
+			tRequest.bRestart = true;
+		ImGui::SameLine();
+		if (ImGui::Button("<"))
+			tRequest.iStepFrames = -1;
+		ImGui::SetItemTooltip("멈추고 한 프레임 뒤로");
+		ImGui::SameLine();
+		if (ImGui::Button(">"))
+			tRequest.iStepFrames = 1;
+		ImGui::SetItemTooltip("멈추고 한 프레임 앞으로");
+		ImGui::SameLine();
+
+		ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.f);
+		float fRate = tInput.fPlayRate;
+		if (ImGui::SliderFloat("##PlayRate", &fRate, 0.1f, 4.f, "속도 %.2fx"))
+		{
+			tRequest.bPlayRateChanged = true;
+			tRequest.fPlayRate = fRate;
+		}
+		ImGui::SetItemTooltip("툴 미리보기 전용 배율 (클립 배속과 곱해진다, 저장 안 됨). Ctrl+클릭으로 직접 입력");
+
+		ImGui::EndDisabled();
+	}
+
 	// 종류 표 목록을 메뉴 항목으로. 고르면 요청에 넣는다 (도구 줄 버튼·빈 곳 우클릭 공용)
 	void Draw_AddEventMenuItems(int32_t iFrame, ANIM_TRACK_REQUEST& tRequest)
 	{
@@ -633,7 +665,10 @@ void Tool::Draw_AnimTrack(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tSta
 	const float fRowH = ImGui::GetFrameHeight();
 	const int32_t iAddFrame = std::clamp(tInput.iPlayingFrame, 0, tLayout.iFrameCount - 1);
 
-	// ===== 도구 줄 =====
+	// ===== 도구 줄: 재생 컨트롤 | 이벤트 추가·맞춤 | 현재 위치 =====
+	Draw_TransportControls(tInput, tOutRequest);
+	ImGui::SameLine(0.f, fFontSize);
+
 	bool bOpenAddMenu = false;
 	if (ImGui::Button("+ 이벤트"))
 	{
@@ -653,8 +688,16 @@ void Tool::Draw_AnimTrack(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tSta
 		"우클릭: 이벤트 메뉴(이름·삭제) / 빈 곳은 추가 메뉴\n"
 		"Delete: 선택 이벤트 삭제\n"
 		"Ctrl+휠: 확대 / Shift+휠, 가운데 버튼 드래그: 좌우 이동");
-	ImGui::SameLine();
-	ImGui::Text("프레임 %d / %d    %.0f / %d ms", tInput.iPlayingFrame, tLayout.iFrameCount - 1, tInput.fPlayheadMs, tLayout.iTotalMs);
+	ImGui::SameLine(0.f, fFontSize);
+	if (tInput.bCanPlay && nullptr != tInput.pClip)
+	{
+		const bool bHasSprite = tInput.iPlayingFrame >= 0 && tInput.iPlayingFrame < tInput.pClip->Get_FrameCount();
+		ImGui::Text("프레임 %d / %d   스프라이트 %d   %.0f / %d ms   반복 %d회%s",
+			tInput.iPlayingFrame, tLayout.iFrameCount - 1, bHasSprite ? tInput.pClip->Get_SpriteIndex(tInput.iPlayingFrame) : -1,
+			tInput.fPlayheadMs, tLayout.iTotalMs, tInput.iLoopCount, tInput.bFinished ? "   (끝)" : "");
+	}
+	else
+		ImGui::TextDisabled("클립 오류: 재생할 수 없습니다 (클립 속성의 오류 확인)");
 
 	// 타임라인 폭: 아래 줄 영역은 세로 스크롤바를 항상 보이게 해 눈금자와 폭을 맞춘다
 	const ImVec2 vRulerMin = ImGui::GetCursorScreenPos();

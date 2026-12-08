@@ -1,7 +1,8 @@
 ﻿#pragma once
 
 // 애니메이션 트랙 위젯 (ANIM_TOOL.md 8절). 언리얼 시퀀서처럼 왼쪽 이름 열 + 오른쪽 타임라인(눈금자, 프레임 칸, 이벤트 막대)으로 그린다.
-// 데이터는 인자로만 받고 문서를 직접 고치지 않는다. 사용자의 조작은 ANIM_TRACK_REQUEST로 돌려주고, 부르는 쪽이 문서 메서드로 반영한다.
+// 시간에 관한 조작(재생 컨트롤, 스크럽, 프레임, 이벤트)은 모두 여기 한 곳에 둔다 (예전 "재생" 창을 도구 줄로 합침).
+// 데이터는 인자로만 받고 문서·재생기를 직접 고치지 않는다. 사용자의 조작은 ANIM_TRACK_REQUEST로 돌려주고, 부르는 쪽이 반영한다.
 // (문서·재생기를 모르므로 다른 툴 화면에서도 같은 위젯을 쓸 수 있다)
 
 #include <set>
@@ -18,6 +19,13 @@ struct ANIM_TRACK_INPUT
 	const CAnimClip*			pClip{ nullptr };		// 선택. 있으면 프레임 칸에 원작 스프라이트 번호를 쓴다
 	float						fPlayheadMs{ 0.f };		// 재생 위치 (데이터 시간)
 	int32_t						iPlayingFrame{ -1 };	// 강조할 프레임. -1이면 없음
+
+	// 재생 상태 (도구 줄 표시용). bCanPlay가 false면(클립 오류 등) 재생 버튼을 끈다
+	bool						bCanPlay{ false };
+	bool						bPlaying{ false };
+	bool						bFinished{ false };		// 반복 없는 클립이 끝까지 재생됨
+	float						fPlayRate{ 1.f };		// 툴 미리보기 배율 (저장 안 함)
+	int32_t						iLoopCount{ 0 };
 };
 
 // 마우스 조작 종류
@@ -54,7 +62,13 @@ struct ANIM_TRACK_STATE
 // 사용자의 조작 결과. 매 그리기마다 새로 채운다 (부르는 쪽이 문서에 반영)
 struct ANIM_TRACK_REQUEST
 {
-	bool						bSeek{ false };			// 재생 위치 이동
+	bool						bTogglePlay{ false };	// 재생/일시정지 (끝난 클립이면 처음부터)
+	bool						bRestart{ false };		// 처음부터 재생
+	int32_t						iStepFrames{ 0 };		// 멈추고 이만큼 프레임 이동 (-1, +1)
+	bool						bPlayRateChanged{ false };
+	float						fPlayRate{ 1.f };
+
+	bool						bSeek{ false };			// 재생 위치 이동 (멈추고 이동)
 	float						fSeekMs{ 0.f };
 
 	bool						bSpanChanged{ false };	// 이벤트 위치·길이 변경 (드래그 중 매 프레임)

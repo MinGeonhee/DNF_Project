@@ -14,7 +14,6 @@ namespace
 	constexpr const char*	WINDOW_SCENE	= "Scene##Animation";
 	constexpr const char*	WINDOW_CLIPS	= "클립 목록##Animation";
 	constexpr const char*	WINDOW_PROPERTY	= "클립 속성##Animation";
-	constexpr const char*	WINDOW_PLAYBACK	= "재생##Animation";
 	constexpr const char*	WINDOW_SPRITE	= "스프라이트##Animation";
 	constexpr const char*	WINDOW_TRACK	= "트랙##Animation";
 
@@ -365,59 +364,6 @@ namespace
 			ImGui::EndTable();
 		}
 	}
-
-	// 재생 컨트롤과 현재 위치
-	void Draw_PlaybackPanel(CAnimPlayer& tPlayer, const CAnimClip* pClip, int32_t iLoopCount)
-	{
-		if (nullptr == pClip)
-		{
-			ImGui::TextDisabled("재생할 클립이 없습니다 (선택 안 됨 또는 클립 오류).");
-			return;
-		}
-
-		const bool bPlaying = tPlayer.Is_Playing();
-		if (ImGui::Button(bPlaying ? "일시정지" : "재생", ImVec2(ImGui::GetFontSize() * 5.f, 0.f)))
-		{
-			if (tPlayer.Is_Finished())
-				tPlayer.Play(pClip, true);		// 끝난 클립은 처음부터
-			else
-				tPlayer.Set_Paused(bPlaying);
-		}
-		ImGui::SameLine();
-		if (ImGui::Button("처음부터"))
-			tPlayer.Play(pClip, true);
-		ImGui::SameLine();
-		if (ImGui::Button("< 한 칸"))
-		{
-			tPlayer.Set_Paused(true);
-			tPlayer.Step(-1);
-		}
-		ImGui::SameLine();
-		if (ImGui::Button("한 칸 >"))
-		{
-			tPlayer.Set_Paused(true);
-			tPlayer.Step(1);
-		}
-		ImGui::SameLine();
-		ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.f);
-		float fRate = tPlayer.Get_PlayRate();
-		if (ImGui::SliderFloat("재생 속도", &fRate, 0.1f, 4.f, "%.2fx"))
-			tPlayer.Set_PlayRate(fRate);
-		ImGui::SetItemTooltip("툴 미리보기 전용 배율 (클립 배속과 곱해진다, 저장 안 됨). Ctrl+클릭으로 직접 입력");
-
-		// 스크럽: 데이터 시간 기준. 끄는 동안은 멈춘다
-		float fMs = tPlayer.Get_ClipMs();
-		ImGui::SetNextItemWidth(-FLT_MIN);
-		if (ImGui::SliderFloat("##Scrub", &fMs, 0.f, static_cast<float>(pClip->Get_TotalMs()), "%.0fms"))
-		{
-			tPlayer.Set_Paused(true);
-			tPlayer.Seek_Ms(fMs);
-		}
-
-		ImGui::Text("프레임 %d / %d   스프라이트 %d   반복 %d회%s",
-			tPlayer.Get_Frame(), pClip->Get_FrameCount() - 1, tPlayer.Get_SpriteIndex(), iLoopCount,
-			tPlayer.Is_Finished() ? "   (끝)" : "");
-	}
 }
 
 HRESULT CAnimTool::Initialize(const CToolContext& tContext)
@@ -464,10 +410,6 @@ void CAnimTool::Draw_Windows()
 
 	Sync_FromDocument();
 
-	if (ImGui::Begin(WINDOW_PLAYBACK))
-		Draw_PlaybackPanel(m_tPlayer, m_tDocument.Get_Clip(m_iSelectedClip), m_iLoopCount);
-	ImGui::End();
-
 	if (ImGui::Begin(WINDOW_SPRITE))
 		Draw_SpritePreviewPanel(m_pSpriteSet, m_tPlayer.Get_SpriteIndex(), m_tSpriteViewUI);
 	ImGui::End();
@@ -483,8 +425,13 @@ void CAnimTool::Draw_Windows()
 			{
 				tInput.fPlayheadMs = m_tPlayer.Get_ClipMs();
 				tInput.iPlayingFrame = m_tPlayer.Get_Frame();
+				tInput.bCanPlay = true;
+				tInput.bPlaying = m_tPlayer.Is_Playing();
+				tInput.bFinished = m_tPlayer.Is_Finished();
+				tInput.iLoopCount = m_iLoopCount;
 			}
 		}
+		tInput.fPlayRate = m_tPlayer.Get_PlayRate();
 
 		ANIM_TRACK_REQUEST tRequest;
 		Draw_AnimTrack(tInput, m_tTrackState, tRequest);
@@ -511,17 +458,15 @@ void CAnimTool::Draw_Menu()
 
 void CAnimTool::Build_DefaultLayout(ImGuiID iDockspaceID)
 {
-	// 왼쪽 18% 클립 목록 | 가운데 Scene + 아래(재생 위, 트랙 아래) | 오른쪽 34% 클립 속성
-	ImGuiID iLeftID = 0, iRestID = 0, iRightID = 0, iCenterID = 0, iBottomID = 0, iTrackID = 0;
+	// 왼쪽 18% 클립 목록 | 가운데 Scene + 아래 트랙(재생 컨트롤 포함) | 오른쪽 34% 클립 속성
+	ImGuiID iLeftID = 0, iRestID = 0, iRightID = 0, iCenterID = 0, iTrackID = 0;
 	ImGui::DockBuilderSplitNode(iDockspaceID, ImGuiDir_Left, 0.18f, &iLeftID, &iRestID);
 	ImGui::DockBuilderSplitNode(iRestID, ImGuiDir_Right, 0.34f, &iRightID, &iCenterID);
-	ImGui::DockBuilderSplitNode(iCenterID, ImGuiDir_Down, 0.45f, &iBottomID, &iCenterID);
-	ImGui::DockBuilderSplitNode(iBottomID, ImGuiDir_Down, 0.7f, &iTrackID, &iBottomID);
+	ImGui::DockBuilderSplitNode(iCenterID, ImGuiDir_Down, 0.4f, &iTrackID, &iCenterID);
 
 	ImGui::DockBuilderDockWindow(WINDOW_CLIPS, iLeftID);
 	ImGui::DockBuilderDockWindow(WINDOW_PROPERTY, iRightID);
 	ImGui::DockBuilderDockWindow(WINDOW_SCENE, iCenterID);
-	ImGui::DockBuilderDockWindow(WINDOW_PLAYBACK, iBottomID);
 	ImGui::DockBuilderDockWindow(WINDOW_SPRITE, iCenterID);	// Scene과 같은 칸에 탭으로
 	ImGui::DockBuilderDockWindow(WINDOW_TRACK, iTrackID);
 }
@@ -600,8 +545,31 @@ void CAnimTool::Apply_TrackRequest(const ANIM_TRACK_REQUEST& tRequest)
 			m_tTrackState.iSelectedEvent = iEvent;
 	}
 
-	// 재생 위치 이동: 끄는 동안은 멈춘다 (클립 오류면 재생기에 클립이 없어 무시)
-	if (tRequest.bSeek && nullptr != m_tPlayer.Get_Clip())
+	// ===== 재생 (클립 오류면 재생기에 클립이 없어 무시) =====
+	if (tRequest.bPlayRateChanged)
+		m_tPlayer.Set_PlayRate(tRequest.fPlayRate);
+
+	const CAnimClip* pClip = m_tPlayer.Get_Clip();
+	if (nullptr == pClip)
+		return;
+
+	if (tRequest.bTogglePlay)
+	{
+		if (m_tPlayer.Is_Finished())
+			m_tPlayer.Play(pClip, true);		// 끝난 클립은 처음부터
+		else
+			m_tPlayer.Set_Paused(m_tPlayer.Is_Playing());
+	}
+	if (tRequest.bRestart)
+		m_tPlayer.Play(pClip, true);
+	if (0 != tRequest.iStepFrames)
+	{
+		m_tPlayer.Set_Paused(true);
+		m_tPlayer.Step(tRequest.iStepFrames);
+	}
+
+	// 재생 위치 이동: 끄는 동안은 멈춘다
+	if (tRequest.bSeek)
 	{
 		m_tPlayer.Set_Paused(true);
 		m_tPlayer.Seek_Ms(tRequest.fSeekMs);
