@@ -16,6 +16,8 @@ namespace
 	constexpr ImU32			COLOR_FRAME_CELL_B	= IM_COL32(46, 50, 58, 255);
 	constexpr ImU32			COLOR_FRAME_PLAYING	= IM_COL32(70, 110, 170, 255);
 	constexpr ImU32			COLOR_FRAME_GRID	= IM_COL32(255, 255, 255, 20);
+	constexpr ImU32			COLOR_FRAME_SELECTED	= IM_COL32(255, 210, 80, 255);	// 선택 구간 테두리
+	constexpr ImU32			COLOR_FRAME_SEL_BAND	= IM_COL32(255, 210, 80, 28);	// 선택 구간 세로 띠 (모든 줄)
 	constexpr ImU32			COLOR_AFTER_END		= IM_COL32(0, 0, 0, 110);
 	constexpr ImU32			COLOR_RULER_BG		= IM_COL32(36, 38, 44, 255);
 	constexpr ImU32			COLOR_RULER_TICK	= IM_COL32(150, 150, 160, 255);
@@ -403,7 +405,7 @@ namespace
 			if (nullptr != pHit)
 			{
 				const ANIM_EVENT& tEvent = tSource.vecEvents[static_cast<size_t>(pHit->iEvent)];
-				tState.iSelectedEvent = pHit->iEvent;
+				tState.Select_Event(pHit->iEvent);
 				tState.eDrag = eMode;
 				tState.iDragEvent = pHit->iEvent;
 				tState.iDragStartFrame = tEvent.iFrame;
@@ -413,7 +415,7 @@ namespace
 			else
 			{
 				// 빈 곳: 선택 해제 + 재생 위치 이동
-				tState.iSelectedEvent = -1;
+				tState.Clear_Selection();
 				tState.eDrag = ANIM_TRACK_DRAG::SCRUB;
 			}
 		}
@@ -421,9 +423,8 @@ namespace
 		{
 			if (nullptr != pHit)
 			{
-				tState.iSelectedEvent = pHit->iEvent;
+				tState.Select_Event(pHit->iEvent);
 				tState.iMenuEvent = pHit->iEvent;
-				snprintf(tState.szRename, sizeof(tState.szRename), "%s", tSource.vecEvents[static_cast<size_t>(pHit->iEvent)].strName.c_str());
 				tClick.bOpenEventMenu = true;
 			}
 			else
@@ -435,13 +436,48 @@ namespace
 		return tClick;
 	}
 
+	// 프레임 줄: 클릭 = 한 프레임 선택, 드래그 = 구간 선택, Shift+클릭 = 기준 프레임부터 구간 넓히기.
+	// 고른 프레임으로 재생 위치도 옮겨 스프라이트를 바로 보이게 한다. 우클릭 = 그 프레임에 이벤트 추가
+	ROW_CLICK Handle_FrameRowInput(const TRACK_LAYOUT& tLayout, const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tState, ANIM_TRACK_REQUEST& tRequest)
+	{
+		ROW_CLICK tClick;
+		if (!ImGui::IsItemHovered())
+			return tClick;
+
+		const int32_t iFrame = tLayout.Find_FrameAt(tLayout.To_Ms(ImGui::GetIO().MousePos.x));
+		if (ANIM_TRACK_DRAG::NONE == tState.eDrag)
+		{
+			const bool bHasSprite = nullptr != tInput.pClip && iFrame < tInput.pClip->Get_FrameCount();
+			ImGui::SetTooltip("프레임 %d   스프라이트 %d   %dms\n클릭·드래그: 구간 선택 / Shift+클릭: 구간 넓히기", iFrame,
+				bHasSprite ? tInput.pClip->Get_SpriteIndex(iFrame) : -1, tInput.pSource->vecFrameMs[static_cast<size_t>(iFrame)]);
+		}
+
+		if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+		{
+			if (ImGui::GetIO().KeyShift && tState.Has_FrameSelection())
+				tState.Select_Frames(tState.iFrameSelAnchor, iFrame);
+			else
+				tState.Select_Frames(iFrame, iFrame);
+			tState.eDrag = ANIM_TRACK_DRAG::FRAME_SELECT;
+
+			tRequest.bSeek = true;
+			tRequest.fSeekMs = static_cast<float>(tLayout.vecStartMs[static_cast<size_t>(iFrame)]);
+		}
+		else if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+		{
+			tState.iMenuFrame = iFrame;
+			tClick.bOpenAddMenu = true;
+		}
+		return tClick;
+	}
+
 	// 드래그 진행: 마우스 위치를 프레임 경계에 붙여 요청으로 만든다. 버튼을 놓으면 끝
 	void Update_Drag(const TRACK_LAYOUT& tLayout, const ANIM_CLIP_SOURCE& tSource, ANIM_TRACK_STATE& tState, ANIM_TRACK_REQUEST& tRequest)
 	{
 		if (ANIM_TRACK_DRAG::NONE == tState.eDrag)
 			return;
 
-		const bool bEventDrag = ANIM_TRACK_DRAG::SCRUB != tState.eDrag;
+		const bool bEventDrag = ANIM_TRACK_DRAG::SCRUB != tState.eDrag && ANIM_TRACK_DRAG::FRAME_SELECT != tState.eDrag;
 		if (!ImGui::IsMouseDown(ImGuiMouseButton_Left))
 		{
 			tRequest.bEditEnded = bEventDrag;
@@ -451,10 +487,18 @@ namespace
 		}
 
 		const float fMouseMs = tLayout.To_Ms(ImGui::GetIO().MousePos.x);
-		if (!bEventDrag)
+		if (ANIM_TRACK_DRAG::SCRUB == tState.eDrag)
 		{
 			tRequest.bSeek = true;
 			tRequest.fSeekMs = std::clamp(fMouseMs, 0.f, static_cast<float>(tLayout.iTotalMs));
+			return;
+		}
+		if (ANIM_TRACK_DRAG::FRAME_SELECT == tState.eDrag)
+		{
+			const int32_t iFrame = tLayout.Find_FrameAt(fMouseMs);
+			tState.Select_Frames(tState.iFrameSelAnchor, iFrame);
+			tRequest.bSeek = true;
+			tRequest.fSeekMs = static_cast<float>(tLayout.vecStartMs[static_cast<size_t>(iFrame)]);
 			return;
 		}
 
@@ -571,8 +615,8 @@ namespace
 		}
 	}
 
-	// 이벤트 우클릭 메뉴: 이름 변경, 삭제
-	void Draw_EventMenu(const ANIM_CLIP_SOURCE& tSource, ANIM_TRACK_STATE& tState, ANIM_TRACK_REQUEST& tRequest)
+	// 이벤트 우클릭 메뉴: 삭제 (이름·값 편집은 인스펙터에서)
+	void Draw_EventMenu(const ANIM_CLIP_SOURCE& tSource, const ANIM_TRACK_STATE& tState, ANIM_TRACK_REQUEST& tRequest)
 	{
 		if (!ImGui::BeginPopup(POPUP_EVENT))
 			return;
@@ -585,22 +629,7 @@ namespace
 		}
 
 		const ANIM_EVENT& tEvent = tSource.vecEvents[static_cast<size_t>(tState.iMenuEvent)];
-		const ANIM_EVENT_TYPE_DESC* pDesc = Find_AnimEventType(tEvent.strType);
-		ImGui::TextDisabled("%s   프레임 %d ~ %d", nullptr != pDesc ? pDesc->pLabel : tEvent.strType.c_str(), tEvent.iFrame, tEvent.Get_EndFrame() - 1);
-
-		if (ImGui::IsWindowAppearing())
-			ImGui::SetKeyboardFocusHere();
-		ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.f);
-		const bool bEnter = ImGui::InputText("이름", tState.szRename, sizeof(tState.szRename), ImGuiInputTextFlags_EnterReturnsTrue);
-		if (bEnter || ImGui::IsItemDeactivatedAfterEdit())
-		{
-			tRequest.iRenameEvent = tState.iMenuEvent;
-			tRequest.strRename = tState.szRename;
-			if (bEnter)
-				ImGui::CloseCurrentPopup();
-		}
-		ImGui::TextDisabled("비우면 종류 이름으로 표시");
-
+		ImGui::TextDisabled("%s   프레임 %d ~ %d", Make_AnimEventLabel(tEvent).c_str(), tEvent.iFrame, tEvent.Get_EndFrame() - 1);
 		ImGui::Separator();
 		if (ImGui::MenuItem("삭제", "Delete"))
 			tRequest.iDeleteEvent = tState.iMenuEvent;
@@ -655,6 +684,9 @@ void Tool::Draw_AnimTrack(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tSta
 	// ===== 시간 축 =====
 	TRACK_LAYOUT tLayout;
 	tLayout.iFrameCount = static_cast<int32_t>(pSource->vecFrameMs.size());
+	// 프레임 수가 줄어 선택 구간이 범위를 벗어났으면 버린다
+	if (tState.Has_FrameSelection() && tState.iFrameSelEnd >= tLayout.iFrameCount)
+		tState.Clear_FrameSelection();
 	tLayout.vecStartMs.resize(static_cast<size_t>(tLayout.iFrameCount) + 1, 0);
 	for (int32_t i = 0; i < tLayout.iFrameCount; ++i)
 		tLayout.vecStartMs[static_cast<size_t>(i) + 1] = tLayout.vecStartMs[static_cast<size_t>(i)] + pSource->vecFrameMs[static_cast<size_t>(i)];
@@ -684,6 +716,7 @@ void Tool::Draw_AnimTrack(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tSta
 	ImGui::TextDisabled("(?)");
 	ImGui::SetItemTooltip(
 		"막대 드래그: 이동 / 막대 양 끝 드래그: 길이\n"
+		"프레임 줄 클릭·드래그: 프레임 구간 선택 (Shift+클릭: 넓히기)\n"
 		"눈금자·빈 곳 클릭: 재생 위치 이동\n"
 		"우클릭: 이벤트 메뉴(이름·삭제) / 빈 곳은 추가 메뉴\n"
 		"Delete: 선택 이벤트 삭제\n"
@@ -766,15 +799,18 @@ void Tool::Draw_AnimTrack(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tSta
 				nullptr != tInput.pClip ? "프레임 (스프라이트)" : "프레임 (나열 오류)");
 			Draw_FrameCells(pRowDraw, tLayout, tInput, fY0, fY1);
 
-			vecHits.clear();
-			Submit_Timeline("##Frames", fY0);
-			if (ImGui::IsItemHovered() && ANIM_TRACK_DRAG::NONE == tState.eDrag)
+			// 선택 구간 테두리
+			if (tState.Has_FrameSelection())
 			{
-				const int32_t iFrame = tLayout.Find_FrameAt(tLayout.To_Ms(tIO.MousePos.x));
-				const bool bHasSprite = nullptr != tInput.pClip && iFrame < tInput.pClip->Get_FrameCount();
-				ImGui::SetTooltip("프레임 %d   스프라이트 %d   %dms", iFrame,
-					bHasSprite ? tInput.pClip->Get_SpriteIndex(iFrame) : -1, pSource->vecFrameMs[static_cast<size_t>(iFrame)]);
+				pRowDraw->PushClipRect(ImVec2(tLayout.fTimelineX, fY0), ImVec2(tLayout.Get_TimelineRight(), fY1), true);
+				pRowDraw->AddRect(ImVec2(tLayout.Get_FrameX(tState.iFrameSelBegin), fY0 + 1.f),
+					ImVec2(tLayout.Get_FrameX(tState.iFrameSelEnd + 1), fY1 - 2.f), COLOR_FRAME_SELECTED, 2.f, 0, 2.f);
+				pRowDraw->PopClipRect();
 			}
+
+			ImGui::SetCursorScreenPos(ImVec2(tLayout.fTimelineX, fY0));
+			ImGui::InvisibleButton("##Frames", ImVec2(tLayout.fTimelineW, fRowH));
+			bOpenAddMenu |= Handle_FrameRowInput(tLayout, tInput, tState, tOutRequest).bOpenAddMenu;
 		}
 
 		// --- 종류 그룹 줄 + 이벤트 줄 ---
@@ -848,12 +884,11 @@ void Tool::Draw_AnimTrack(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tSta
 
 					ImGui::SetCursorScreenPos(vRow);
 					if (ImGui::InvisibleButton("##Name", ImVec2(fNameW, fRowH)))
-						tState.iSelectedEvent = iEvent;
+						tState.Select_Event(iEvent);
 					if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
 					{
-						tState.iSelectedEvent = iEvent;
+						tState.Select_Event(iEvent);
 						tState.iMenuEvent = iEvent;
-						snprintf(tState.szRename, sizeof(tState.szRename), "%s", tEvent.strName.c_str());
 						bOpenEventMenu = true;
 					}
 
@@ -868,11 +903,16 @@ void Tool::Draw_AnimTrack(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tSta
 			ImGui::PopID();
 		}
 
-		// 재생 위치 선: 보이는 줄 전체
+		// 선택 구간 세로 띠 + 재생 위치 선: 보이는 줄 전체
 		const ImVec2 vChildPos = ImGui::GetWindowPos();
 		const ImVec2 vChildSize = ImGui::GetWindowSize();
 		const float fPlayX = tLayout.To_X(tInput.fPlayheadMs);
 		pRowDraw->PushClipRect(ImVec2(tLayout.fTimelineX, vChildPos.y), ImVec2(tLayout.Get_TimelineRight(), vChildPos.y + vChildSize.y), true);
+		if (tState.Has_FrameSelection())
+		{
+			pRowDraw->AddRectFilled(ImVec2(tLayout.Get_FrameX(tState.iFrameSelBegin), vChildPos.y),
+				ImVec2(tLayout.Get_FrameX(tState.iFrameSelEnd + 1), vChildPos.y + vChildSize.y), COLOR_FRAME_SEL_BAND);
+		}
 		pRowDraw->AddLine(ImVec2(fPlayX, vChildPos.y), ImVec2(fPlayX, vChildPos.y + vChildSize.y), COLOR_PLAYHEAD, 1.5f);
 		pRowDraw->PopClipRect();
 

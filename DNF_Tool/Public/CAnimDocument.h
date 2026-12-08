@@ -68,8 +68,10 @@ public:
 	void						Set_LoopFrom(int32_t iClip, int32_t iLoopFrom, const std::string& strMergeKey = std::string());
 	void						Set_Speed(int32_t iClip, float fSpeed, const std::string& strMergeKey = std::string());
 	void						Set_FrameMs(int32_t iClip, int32_t iFrame, int32_t iMs, const std::string& strMergeKey = std::string());
-	// 모든 프레임 ms를 iMs로
-	void						Set_AllFrameMs(int32_t iClip, int32_t iMs);
+	// [iFrom, iTo] 구간 프레임 ms를 모두 iMs로 (전체 = 0 ~ 프레임 수 - 1)
+	void						Set_SegmentMs(int32_t iClip, int32_t iFrom, int32_t iTo, int32_t iMs);
+	// [iFrom, iTo] 구간을 fSpeed배 빠르게 (ms ÷ fSpeed, 반올림). 속도 값은 저장하지 않는다 (ANIM_TOOL.md 3절)
+	void						Apply_SegmentSpeed(int32_t iClip, int32_t iFrom, int32_t iTo, float fSpeed);
 
 	// ===== 이벤트 수정 =====
 	// 종류 표의 기본값으로 새 이벤트를 iFrame에 추가하고 번호를 돌려준다. 실패하면 -1
@@ -77,7 +79,10 @@ public:
 	bool						Remove_Event(int32_t iClip, int32_t iEvent);
 	// 위치·길이를 바꾼다 (트랙 드래그). 프레임 범위 안으로 붙이고, 시작 마커형(INSTANT)은 길이 1로 고정한다
 	void						Set_EventSpan(int32_t iClip, int32_t iEvent, int32_t iFrame, int32_t iLength, const std::string& strMergeKey = std::string());
-	void						Set_EventName(int32_t iClip, int32_t iEvent, const std::string& strName);
+	void						Set_EventName(int32_t iClip, int32_t iEvent, const std::string& strName, const std::string& strMergeKey = std::string());
+	// 파라미터 값. 종류 표에 있는 키면 스키마대로 맞춘다 (범위, INTEGER는 반올림, BOOL은 0/1)
+	void						Set_EventNum(int32_t iClip, int32_t iEvent, const std::string& strKey, float fValue, const std::string& strMergeKey = std::string());
+	void						Set_EventStr(int32_t iClip, int32_t iEvent, const std::string& strKey, const std::string& strValue, const std::string& strMergeKey = std::string());
 
 	// 새 편집 기능은 이 함수로 만든다: 원본을 바꾸는 함수를 넘기면 Undo 기록·클립 재생성을 대신 한다.
 	// fnModify가 false를 돌려주면 바뀐 것이 없다고 보고 기록하지 않는다

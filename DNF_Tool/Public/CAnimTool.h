@@ -4,6 +4,7 @@
 #include "CAnimDocument.h"
 #include "CAnimPlayer.h"
 #include "CAnimTrackWidget.h"
+#include "CAnimInspectorWidget.h"
 
 NS_BEGIN(Tool)
 FD CToolViewport;
@@ -25,11 +26,10 @@ struct ANIM_CLIP_EDIT_UI
 	char			szName[128]{};
 	char			szFrameText[2048]{};
 	std::string		strNameError;			// 이름 변경 실패 이유 (다음 입력까지 표시)
-	int32_t			iAllMs{ CAnimDocument::DEFAULT_FRAME_MS };
 };
 
-// 애니메이션 툴 (ANIM_TOOL.md). 창: 클립 목록 / 클립 속성 / 트랙(재생 컨트롤·스크럽·이벤트) / Scene·스프라이트. 인스펙터(4-3)는 이후 단계.
-// 한 기능은 한 창에만 둔다 (재생 컨트롤은 4-2 후 트랙 도구 줄로 합침)
+// 애니메이션 툴 (ANIM_TOOL.md). 창: 클립 목록 / 클립 속성(클립 전체 값) / 트랙(재생·스크럽·선택·이벤트 드래그) /
+// 인스펙터(선택한 이벤트 값·프레임 구간 ms) / Scene·스프라이트. 한 기능은 한 창에만 둔다 (TOOL.md 3절)
 // 상태는 책임별로 나눈다: 문서(원본·Undo) / 재생기(시간) / 선택 / 패널 입력칸 (TOOL.md 3절)
 class CAnimTool final : public CToolBase
 {
@@ -53,6 +53,8 @@ private:
 	void					Handle_Shortcuts();
 	// 트랙 위젯이 돌려준 조작을 문서·재생기에 반영한다
 	void					Apply_TrackRequest(const ANIM_TRACK_REQUEST& tRequest);
+	// 인스펙터 위젯이 돌려준 편집을 문서에 반영한다 (구간 적용은 트랙의 선택 구간 기준)
+	void					Apply_InspectorRequest(const ANIM_INSPECTOR_REQUEST& tRequest);
 
 private:
 	CToolViewport*			m_pViewport{ nullptr };		// 셸 소유, 빌려 씀
@@ -71,7 +73,8 @@ private:
 	CAnimSpriteSet*			m_pSpriteSet{ nullptr };	// 미리보기용 sprite.json + 시트 (소유)
 	ANIM_SPRITE_VIEW_UI		m_tSpriteViewUI;
 
-	ANIM_TRACK_STATE		m_tTrackState;				// 트랙 확대·스크롤·선택 이벤트
+	ANIM_TRACK_STATE		m_tTrackState;				// 트랙 확대·스크롤·선택(이벤트 또는 프레임 구간)
+	ANIM_INSPECTOR_STATE	m_tInspectorState;			// 인스펙터 적용 전 입력값 (구간 ms·속도)
 
 public:
 	virtual void			Free() override;

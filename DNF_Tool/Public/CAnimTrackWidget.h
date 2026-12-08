@@ -33,6 +33,7 @@ enum class ANIM_TRACK_DRAG : uint8_t
 {
 	NONE,
 	SCRUB,			// 눈금자·빈 곳을 끌어 재생 위치 이동
+	FRAME_SELECT,	// 프레임 줄을 끌어 프레임 구간 선택
 	MOVE,			// 이벤트 막대 이동
 	RESIZE_BEGIN,	// 막대 앞쪽 끝 (시작 프레임 변경, 끝은 고정)
 	RESIZE_END,		// 막대 뒤쪽 끝 (길이 변경)
@@ -46,7 +47,23 @@ struct ANIM_TRACK_STATE
 	bool						bFitRequested{ true };	// 다음 그리기에서 클립 전체가 보이게 맞춘다
 	std::set<std::string>		setCollapsedTypes;		// 접은 종류 그룹 (종류 이름)
 
+	// 선택은 이벤트 하나 또는 프레임 구간 하나 (동시에 두지 않는다. 인스펙터가 둘 중 하나를 보여 줌)
 	int32_t						iSelectedEvent{ -1 };
+	int32_t						iFrameSelBegin{ -1 };	// 프레임 구간 [Begin, End] (펼친 목록 안의 순서). -1이면 없음
+	int32_t						iFrameSelEnd{ -1 };
+	int32_t						iFrameSelAnchor{ -1 };	// 드래그·Shift+클릭의 기준 프레임
+
+	bool						Has_FrameSelection() const { return iFrameSelBegin >= 0 && iFrameSelEnd >= iFrameSelBegin; }
+	void						Select_Event(int32_t iEvent) { iSelectedEvent = iEvent; Clear_FrameSelection(); }
+	void						Select_Frames(int32_t iAnchor, int32_t iOther)
+	{
+		iSelectedEvent = -1;
+		iFrameSelAnchor = iAnchor;
+		iFrameSelBegin = (std::min)(iAnchor, iOther);
+		iFrameSelEnd = (std::max)(iAnchor, iOther);
+	}
+	void						Clear_FrameSelection() { iFrameSelBegin = iFrameSelEnd = iFrameSelAnchor = -1; }
+	void						Clear_Selection() { iSelectedEvent = -1; Clear_FrameSelection(); }
 
 	ANIM_TRACK_DRAG				eDrag{ ANIM_TRACK_DRAG::NONE };
 	int32_t						iDragEvent{ -1 };
@@ -56,7 +73,6 @@ struct ANIM_TRACK_STATE
 
 	int32_t						iMenuEvent{ -1 };		// 우클릭 메뉴 대상 이벤트
 	int32_t						iMenuFrame{ 0 };		// 우클릭 "추가" 위치
-	char						szRename[128]{};		// 메뉴의 이름 입력칸
 };
 
 // 사용자의 조작 결과. 매 그리기마다 새로 채운다 (부르는 쪽이 문서에 반영)
@@ -81,9 +97,7 @@ struct ANIM_TRACK_REQUEST
 	int32_t						iAddFrame{ 0 };
 
 	int32_t						iDeleteEvent{ -1 };
-
-	int32_t						iRenameEvent{ -1 };
-	std::string					strRename;
+	// 이벤트 이름·값 편집은 인스펙터가 맡는다 (한 기능은 한 창에만)
 };
 
 // 트랙을 그린다. 창(ImGui::Begin) 안에서 부르며 남은 영역을 모두 쓴다

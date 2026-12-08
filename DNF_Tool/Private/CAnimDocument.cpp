@@ -170,15 +170,22 @@ void CAnimDocument::Set_FrameMs(int32_t iClip, int32_t iFrame, int32_t iMs, cons
 		}, strMergeKey);
 }
 
-void CAnimDocument::Set_AllFrameMs(int32_t iClip, int32_t iMs)
+void CAnimDocument::Set_SegmentMs(int32_t iClip, int32_t iFrom, int32_t iTo, int32_t iMs)
 {
-	Modify_Clip(iClip, "전체 ms", [iMs](ANIM_CLIP_SOURCE& tSource)
+	Modify_Clip(iClip, "구간 ms", [iFrom, iTo, iMs](ANIM_CLIP_SOURCE& tSource)
 		{
-			if (tSource.vecFrameMs.empty())
-				return false;
-			const int32_t iLast = static_cast<int32_t>(tSource.vecFrameMs.size()) - 1;
 			const std::vector<int32_t> vecBefore = tSource.vecFrameMs;
-			CAnimClip::Set_SegmentMs(tSource.vecFrameMs, 0, iLast, std::clamp(iMs, CAnimClip::MIN_FRAME_MS, CAnimClip::MAX_FRAME_MS));
+			CAnimClip::Set_SegmentMs(tSource.vecFrameMs, iFrom, iTo, std::clamp(iMs, CAnimClip::MIN_FRAME_MS, CAnimClip::MAX_FRAME_MS));
+			return vecBefore != tSource.vecFrameMs;
+		});
+}
+
+void CAnimDocument::Apply_SegmentSpeed(int32_t iClip, int32_t iFrom, int32_t iTo, float fSpeed)
+{
+	Modify_Clip(iClip, "구간 속도", [iFrom, iTo, fSpeed](ANIM_CLIP_SOURCE& tSource)
+		{
+			const std::vector<int32_t> vecBefore = tSource.vecFrameMs;
+			CAnimClip::Apply_SegmentSpeed(tSource.vecFrameMs, iFrom, iTo, fSpeed);
 			return vecBefore != tSource.vecFrameMs;
 		});
 }
@@ -240,7 +247,7 @@ void CAnimDocument::Set_EventSpan(int32_t iClip, int32_t iEvent, int32_t iFrame,
 		}, strMergeKey);
 }
 
-void CAnimDocument::Set_EventName(int32_t iClip, int32_t iEvent, const std::string& strName)
+void CAnimDocument::Set_EventName(int32_t iClip, int32_t iEvent, const std::string& strName, const std::string& strMergeKey)
 {
 	Modify_Clip(iClip, "이벤트 이름", [iEvent, &strName](ANIM_CLIP_SOURCE& tSource)
 		{
@@ -251,7 +258,64 @@ void CAnimDocument::Set_EventName(int32_t iClip, int32_t iEvent, const std::stri
 				return false;
 			strTarget = strName;
 			return true;
-		});
+		}, strMergeKey);
+}
+
+void CAnimDocument::Set_EventNum(int32_t iClip, int32_t iEvent, const std::string& strKey, float fValue, const std::string& strMergeKey)
+{
+	Modify_Clip(iClip, "이벤트 값", [iEvent, &strKey, fValue](ANIM_CLIP_SOURCE& tSource)
+		{
+			if (iEvent < 0 || iEvent >= static_cast<int32_t>(tSource.vecEvents.size()) || strKey.empty())
+				return false;
+
+			ANIM_EVENT& tEvent = tSource.vecEvents[static_cast<size_t>(iEvent)];
+			float fNewValue = fValue;
+
+			// 스키마가 있으면 값 타입·범위를 맞춘다. 없는 키(표에 없는 종류·키)는 받은 값 그대로
+			const ANIM_EVENT_TYPE_DESC* pType = Find_AnimEventType(tEvent.strType);
+			const ANIM_PARAM_DESC* pParam = nullptr != pType ? pType->Find_Param(strKey) : nullptr;
+			if (nullptr != pParam)
+			{
+				if (!pParam->Is_Number())
+					return false;
+				if (ANIM_PARAM_KIND::BOOL == pParam->eKind)
+					fNewValue = 0.f != fNewValue ? 1.f : 0.f;
+				else
+				{
+					if (ANIM_PARAM_KIND::INTEGER == pParam->eKind)
+						fNewValue = std::round(fNewValue);
+					if (pParam->fMin < pParam->fMax)
+						fNewValue = std::clamp(fNewValue, pParam->fMin, pParam->fMax);
+				}
+			}
+
+			auto iter = tEvent.mapNums.find(strKey);
+			if (iter != tEvent.mapNums.end() && iter->second == fNewValue)
+				return false;
+			tEvent.mapNums[strKey] = fNewValue;
+			return true;
+		}, strMergeKey);
+}
+
+void CAnimDocument::Set_EventStr(int32_t iClip, int32_t iEvent, const std::string& strKey, const std::string& strValue, const std::string& strMergeKey)
+{
+	Modify_Clip(iClip, "이벤트 값", [iEvent, &strKey, &strValue](ANIM_CLIP_SOURCE& tSource)
+		{
+			if (iEvent < 0 || iEvent >= static_cast<int32_t>(tSource.vecEvents.size()) || strKey.empty())
+				return false;
+
+			ANIM_EVENT& tEvent = tSource.vecEvents[static_cast<size_t>(iEvent)];
+			const ANIM_EVENT_TYPE_DESC* pType = Find_AnimEventType(tEvent.strType);
+			const ANIM_PARAM_DESC* pParam = nullptr != pType ? pType->Find_Param(strKey) : nullptr;
+			if (nullptr != pParam && pParam->Is_Number())
+				return false;
+
+			auto iter = tEvent.mapStrs.find(strKey);
+			if (iter != tEvent.mapStrs.end() && iter->second == strValue)
+				return false;
+			tEvent.mapStrs[strKey] = strValue;
+			return true;
+		}, strMergeKey);
 }
 
 void CAnimDocument::Modify_Clip(int32_t iClip, const std::string& strLabel,

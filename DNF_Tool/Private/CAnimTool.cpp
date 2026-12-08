@@ -16,9 +16,9 @@ namespace
 	constexpr const char*	WINDOW_PROPERTY	= "클립 속성##Animation";
 	constexpr const char*	WINDOW_SPRITE	= "스프라이트##Animation";
 	constexpr const char*	WINDOW_TRACK	= "트랙##Animation";
+	constexpr const char*	WINDOW_INSPECTOR	= "인스펙터##Animation";
 
 	constexpr ImU32			COLOR_ERROR_TEXT	= IM_COL32(255, 110, 110, 255);
-	constexpr ImU32			COLOR_CURRENT_ROW	= IM_COL32(70, 110, 170, 140);
 	constexpr ImU32			COLOR_PREVIEW_BG	= IM_COL32(40, 42, 48, 255);
 	constexpr ImU32			COLOR_CANVAS_LINE	= IM_COL32(110, 110, 120, 255);
 	constexpr ImU32			COLOR_PIVOT			= IM_COL32(255, 80, 80, 255);
@@ -243,8 +243,8 @@ namespace
 		return bChanged;
 	}
 
-	// 클립 속성: 이름, 프레임 나열, 반복, 배속, 프레임별 ms
-	void Draw_ClipPropertyPanel(CAnimDocument& tDocument, int32_t iClip, ANIM_CLIP_EDIT_UI& tEditUI, int32_t iPlayingFrame)
+	// 클립 속성: 클립 전체에 적용되는 값 (이름, 프레임 나열, 반복, 배속)
+	void Draw_ClipPropertyPanel(CAnimDocument& tDocument, int32_t iClip, ANIM_CLIP_EDIT_UI& tEditUI)
 	{
 		if (!tDocument.Is_ValidIndex(iClip))
 		{
@@ -307,62 +307,8 @@ namespace
 		ImGui::SetItemTooltip("클립 전체 재생 배율. 프레임 ms는 그대로 두고 재생만 빨라진다");
 
 		ImGui::Separator();
-
-		// 전체 ms 맞추기
-		ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.f);
-		ImGui::InputInt("##AllMs", &tEditUI.iAllMs, 0, 0);
-		tEditUI.iAllMs = std::clamp(tEditUI.iAllMs, CAnimClip::MIN_FRAME_MS, CAnimClip::MAX_FRAME_MS);
-		ImGui::SameLine();
-		if (ImGui::Button("ms 전체 적용"))
-			tDocument.Set_AllFrameMs(iClip, tEditUI.iAllMs);
-
-		pClip = tDocument.Get_Clip(iClip);	// 위의 반복·배속·ms 수정 결과 반영
-
-		// 프레임별 ms 표. 프레임이 많을 수 있어(최대 4096) 보이는 줄만 그린다
-		constexpr ImGuiTableFlags eTableFlags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY;
-		if (ImGui::BeginTable("##FrameMs", 3, eTableFlags, ImVec2(0.f, ImGui::GetContentRegionAvail().y)))
-		{
-			ImGui::TableSetupScrollFreeze(0, 1);
-			ImGui::TableSetupColumn("순서", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 3.f);
-			ImGui::TableSetupColumn("스프라이트", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 5.f);
-			ImGui::TableSetupColumn("ms", ImGuiTableColumnFlags_WidthStretch);
-			ImGui::TableHeadersRow();
-
-			ImGuiListClipper tClipper;
-			tClipper.Begin(iFrameCount);
-			while (tClipper.Step())
-			{
-				for (int32_t i = tClipper.DisplayStart; i < tClipper.DisplayEnd; ++i)
-				{
-					ImGui::TableNextRow();
-					if (i == iPlayingFrame)
-						ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, COLOR_CURRENT_ROW);
-
-					ImGui::TableNextColumn();
-					ImGui::Text("%d", i);
-					if (tSource.bLoop && i == tSource.iLoopFrom && i > 0)
-						ImGui::SetItemTooltip("반복 시작");
-
-					ImGui::TableNextColumn();
-					// 나열 입력 중 오류면 클립이 없어 번호를 알 수 없다
-					if (nullptr != pClip && i < pClip->Get_FrameCount())
-						ImGui::Text("%d", pClip->Get_SpriteIndex(i));
-					else
-						ImGui::TextDisabled("?");
-
-					ImGui::TableNextColumn();
-					ImGui::PushID(i);
-					int32_t iMs = tSource.vecFrameMs[static_cast<size_t>(i)];
-					ImGui::SetNextItemWidth(-FLT_MIN);
-					if (ImGui::DragInt("##Ms", &iMs, 1.f, CAnimClip::MIN_FRAME_MS, CAnimClip::MAX_FRAME_MS, "%dms", ImGuiSliderFlags_AlwaysClamp))
-						tDocument.Set_FrameMs(iClip, i, iMs, "frame_ms:" + std::to_string(i));
-					if (ImGui::IsItemDeactivated())
-						tDocument.End_Merge();
-					ImGui::PopID();
-				}
-			}
-			ImGui::EndTable();
-		}
+		// 프레임별 ms·구간 ms·구간 속도는 트랙에서 프레임 구간을 골라 인스펙터에서 편집한다 (한 기능은 한 창에만)
+		ImGui::TextDisabled("프레임별 ms: 트랙 프레임 줄에서 구간 선택 → 인스펙터");
 	}
 }
 
@@ -405,7 +351,7 @@ void CAnimTool::Draw_Windows()
 	Sync_FromDocument();
 
 	if (ImGui::Begin(WINDOW_PROPERTY))
-		Draw_ClipPropertyPanel(m_tDocument, m_iSelectedClip, m_tEditUI, m_tPlayer.Get_Frame());
+		Draw_ClipPropertyPanel(m_tDocument, m_iSelectedClip, m_tEditUI);
 	ImGui::End();
 
 	Sync_FromDocument();
@@ -438,6 +384,28 @@ void CAnimTool::Draw_Windows()
 		Apply_TrackRequest(tRequest);
 	}
 	ImGui::End();
+
+	// 트랙에서 바꾼 선택·문서를 인스펙터가 같은 프레임에 보게 한다
+	Sync_FromDocument();
+
+	if (ImGui::Begin(WINDOW_INSPECTOR))
+	{
+		ANIM_INSPECTOR_INPUT tInput;
+		if (m_tDocument.Is_ValidIndex(m_iSelectedClip))
+		{
+			tInput.pSource = &m_tDocument.Get_Source(m_iSelectedClip);
+			tInput.pClip = m_tDocument.Get_Clip(m_iSelectedClip);
+			tInput.iSelectedEvent = m_tTrackState.iSelectedEvent;
+			tInput.iFrameSelBegin = m_tTrackState.iFrameSelBegin;
+			tInput.iFrameSelEnd = m_tTrackState.iFrameSelEnd;
+			tInput.iPlayingFrame = nullptr != tInput.pClip ? m_tPlayer.Get_Frame() : -1;
+		}
+
+		ANIM_INSPECTOR_REQUEST tRequest;
+		Draw_AnimInspector(tInput, m_tInspectorState, tRequest);
+		Apply_InspectorRequest(tRequest);
+	}
+	ImGui::End();
 }
 
 void CAnimTool::Draw_Menu()
@@ -458,14 +426,16 @@ void CAnimTool::Draw_Menu()
 
 void CAnimTool::Build_DefaultLayout(ImGuiID iDockspaceID)
 {
-	// 왼쪽 18% 클립 목록 | 가운데 Scene + 아래 트랙(재생 컨트롤 포함) | 오른쪽 34% 클립 속성
-	ImGuiID iLeftID = 0, iRestID = 0, iRightID = 0, iCenterID = 0, iTrackID = 0;
+	// 왼쪽 18% 클립 목록 | 가운데 Scene + 아래 트랙(재생 컨트롤 포함) | 오른쪽 34% 위 클립 속성, 아래 인스펙터
+	ImGuiID iLeftID = 0, iRestID = 0, iRightID = 0, iCenterID = 0, iTrackID = 0, iInspectorID = 0;
 	ImGui::DockBuilderSplitNode(iDockspaceID, ImGuiDir_Left, 0.18f, &iLeftID, &iRestID);
 	ImGui::DockBuilderSplitNode(iRestID, ImGuiDir_Right, 0.34f, &iRightID, &iCenterID);
 	ImGui::DockBuilderSplitNode(iCenterID, ImGuiDir_Down, 0.4f, &iTrackID, &iCenterID);
+	ImGui::DockBuilderSplitNode(iRightID, ImGuiDir_Down, 0.6f, &iInspectorID, &iRightID);
 
 	ImGui::DockBuilderDockWindow(WINDOW_CLIPS, iLeftID);
 	ImGui::DockBuilderDockWindow(WINDOW_PROPERTY, iRightID);
+	ImGui::DockBuilderDockWindow(WINDOW_INSPECTOR, iInspectorID);
 	ImGui::DockBuilderDockWindow(WINDOW_SCENE, iCenterID);
 	ImGui::DockBuilderDockWindow(WINDOW_SPRITE, iCenterID);	// Scene과 같은 칸에 탭으로
 	ImGui::DockBuilderDockWindow(WINDOW_TRACK, iTrackID);
@@ -491,7 +461,7 @@ void CAnimTool::Sync_FromDocument()
 		m_tEditUI.strNameError.clear();
 
 		// 트랙: 선택·드래그를 버리고 새 클립 길이에 맞춰 확대
-		m_tTrackState.iSelectedEvent = -1;
+		m_tTrackState.Clear_Selection();
 		m_tTrackState.eDrag = ANIM_TRACK_DRAG::NONE;
 		m_tTrackState.bFitRequested = true;
 	}
@@ -532,17 +502,14 @@ void CAnimTool::Apply_TrackRequest(const ANIM_TRACK_REQUEST& tRequest)
 	if (tRequest.bEditEnded)
 		m_tDocument.End_Merge();
 
-	if (tRequest.iRenameEvent >= 0)
-		m_tDocument.Set_EventName(m_iSelectedClip, tRequest.iRenameEvent, tRequest.strRename);
-
 	if (tRequest.iDeleteEvent >= 0 && m_tDocument.Remove_Event(m_iSelectedClip, tRequest.iDeleteEvent))
-		m_tTrackState.iSelectedEvent = -1;
+		m_tTrackState.Clear_Selection();
 
 	if (!tRequest.strAddType.empty())
 	{
 		const int32_t iEvent = m_tDocument.Add_Event(m_iSelectedClip, tRequest.strAddType, tRequest.iAddFrame);
 		if (iEvent >= 0)
-			m_tTrackState.iSelectedEvent = iEvent;
+			m_tTrackState.Select_Event(iEvent);	// 추가하자마자 인스펙터에서 값을 넣을 수 있게
 	}
 
 	// ===== 재생 (클립 오류면 재생기에 클립이 없어 무시) =====
@@ -573,6 +540,40 @@ void CAnimTool::Apply_TrackRequest(const ANIM_TRACK_REQUEST& tRequest)
 	{
 		m_tPlayer.Set_Paused(true);
 		m_tPlayer.Seek_Ms(tRequest.fSeekMs);
+	}
+}
+
+void CAnimTool::Apply_InspectorRequest(const ANIM_INSPECTOR_REQUEST& tRequest)
+{
+	if (!m_tDocument.Is_ValidIndex(m_iSelectedClip))
+		return;
+
+	// 입력칸마다 병합 키가 달라, 칸 하나를 끄는 동안·타이핑하는 동안의 수정이 Undo 한 단계가 된다
+	if (tRequest.bNameChanged)
+		m_tDocument.Set_EventName(m_iSelectedClip, tRequest.iEvent, tRequest.strName, tRequest.strMergeKey);
+	if (tRequest.bNumChanged)
+		m_tDocument.Set_EventNum(m_iSelectedClip, tRequest.iEvent, tRequest.strKey, tRequest.fNum, tRequest.strMergeKey);
+	if (tRequest.bStrChanged)
+		m_tDocument.Set_EventStr(m_iSelectedClip, tRequest.iEvent, tRequest.strKey, tRequest.strStr, tRequest.strMergeKey);
+	if (tRequest.bFrameMsChanged)
+		m_tDocument.Set_FrameMs(m_iSelectedClip, tRequest.iFrame, tRequest.iFrameMs, tRequest.strMergeKey);
+
+	if (m_tTrackState.Has_FrameSelection())
+	{
+		if (tRequest.bApplySegmentMs)
+			m_tDocument.Set_SegmentMs(m_iSelectedClip, m_tTrackState.iFrameSelBegin, m_tTrackState.iFrameSelEnd, tRequest.iSegmentMs);
+		if (tRequest.bApplySegmentSpeed)
+			m_tDocument.Apply_SegmentSpeed(m_iSelectedClip, m_tTrackState.iFrameSelBegin, m_tTrackState.iFrameSelEnd, tRequest.fSegmentSpeed);
+	}
+
+	if (tRequest.bEditEnded)
+		m_tDocument.End_Merge();
+
+	if (tRequest.bSelectAllFrames)
+	{
+		const int32_t iFrameCount = static_cast<int32_t>(m_tDocument.Get_Source(m_iSelectedClip).vecFrameMs.size());
+		if (iFrameCount > 0)
+			m_tTrackState.Select_Frames(0, iFrameCount - 1);
 	}
 }
 

@@ -55,6 +55,9 @@
     <ClInclude Include="..\Public\CAnimTrackWidget.h">
       <Filter>10. Anim\01. Tool</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CAnimInspectorWidget.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CAnimTool.h">
       <Filter>10. Anim\01. Tool</Filter>
     </ClInclude>
@@ -103,6 +106,9 @@
       <Filter>10. Anim\01. Tool</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimTrackWidget.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimInspectorWidget.cpp">
       <Filter>10. Anim\01. Tool</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CAnimTool.cpp">
