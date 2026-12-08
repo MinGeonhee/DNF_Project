@@ -3,7 +3,7 @@
 
 #include <algorithm>
 
-using namespace Tool;
+USING(Tool)
 
 void CAnimPlayer::Play(const CAnimClip* pClip, bool bRestart)
 {

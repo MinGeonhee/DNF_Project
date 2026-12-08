@@ -1,7 +1,7 @@
 ﻿#include "pch.h"
 #include "CAnimFrameList.h"
 
-using namespace Tool;
+USING(Tool)
 
 namespace
 {

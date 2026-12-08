@@ -30,10 +30,9 @@ extern HINSTANCE	g_hInst;
 constexpr unsigned int TOOL_WINCX = 1600;
 constexpr unsigned int TOOL_WINCY = 900;
 
-namespace Tool
-{
-	// 엔진 씬은 툴 전체에 하나만 쓴다 (TOOL.md 4절 임시 구조)
-	enum class SCENEID				{ TOOL, END };
-	// 충돌 그룹: 툴 오브젝트가 충돌을 쓰게 되면 여기에 추가한다
-	enum class COLLIDER_GROUP_ID	{ DEFAULT, END };
-}
+NS_BEGIN(Tool)
+// 엔진 씬은 툴 전체에 하나만 쓴다 (TOOL.md 4절 임시 구조)
+enum class SCENEID				{ TOOL, END };
+// 충돌 그룹: 툴 오브젝트가 충돌을 쓰게 되면 여기에 추가한다
+enum class COLLIDER_GROUP_ID	{ DEFAULT, END };
+NS_END

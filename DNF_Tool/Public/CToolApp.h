@@ -2,10 +2,9 @@
 
 #include "CBase.h"
 
-namespace Engine
-{
-	class CGameManager;
-}
+NS_BEGIN(Engine)
+FD CGameManager;
+NS_END
 
 NS_BEGIN(Tool)
 

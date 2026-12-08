@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
-using namespace Tool;
+USING(Tool)
 
 namespace
 {

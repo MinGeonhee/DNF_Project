@@ -1,7 +1,7 @@
 ﻿#include "pch.h"
 #include "CAnimEventType.h"
 
-using namespace Tool;
+USING(Tool)
 
 namespace
 {
