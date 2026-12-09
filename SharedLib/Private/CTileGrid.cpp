@@ -7,18 +7,16 @@ NS_BEGIN(Shared)
 // 실패 조건: fTileSize <= 0, iWidth/iHeight <= 0, vecFlags.size() != iWidth * iHeight
 std::optional<CTileGrid> CTileGrid::Create(VEC2 vOrigin, float fTileSize, int32_t iWidth, int32_t iHeight, std::vector<uint8_t> vecFlags, std::string* pOutError)
 {
-	if (pOutError == nullptr)
-		return std::nullopt;
-
-
 	if ( !(fTileSize > 0) || iWidth <= 0 || iHeight <= 0)
 	{
-		*pOutError = { "CTileGrid::Create, Failed! under zero" };
+		if (pOutError)
+			*pOutError = { "CTileGrid::Create, Failed! under zero" };
 		return std::nullopt;
 	}
 	if (vecFlags.size() != (size_t)iWidth * (size_t)iHeight)
 	{
-		*pOutError = { "CTileGrid::Create, Failed! container size was not matched" };
+		if (pOutError)
+			*pOutError = { "CTileGrid::Create, Failed! container size was not matched" };
 		return std::nullopt;
 	}
 
