@@ -22,7 +22,17 @@ namespace Engine
 		D3D11_SAMPLER_DESC         tSamplerSate_Desc{ CD3D11_SAMPLER_DESC(D3D11_DEFAULT) };
 	};
 
-
+	struct DelegateHandle
+	{
+		void*		pOwner = { nullptr };
+		// MulticastDelegate의 static void Unsubscribe_Thunk 주소
+		// 타입별로 담아두기 위함, 타입을 아는 시점에 해당 타입의 Unsubscribe Thunk 주소를 핸들에 바인딩
+		void		(*pfnUnsubscribe)(void*, uint64_t) = { nullptr };
+		uint64_t	iID = { 0 };
+		bool		IsValid() const{
+			return pOwner != nullptr;
+		}
+	};
 #pragma region  Manager Desc
 
 	struct CollisionManager_Desc

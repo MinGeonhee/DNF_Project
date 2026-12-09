@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Header Files">
@@ -7,6 +7,24 @@
     </Filter>
     <Filter Include="00. Default">
       <UniqueIdentifier>{381bbc25-dcc9-4775-a8bd-e9826cd9a422}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Framework">
+      <UniqueIdentifier>{5d2a7c41-8e3b-4f6a-9c1d-2b7e4a9f0c13}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="02. Object">
+      <UniqueIdentifier>{e4c7a1b9-3d52-4f86-b0e2-6a9d1c8f7b34}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="10. Anim">
+      <UniqueIdentifier>{a3f1c2d4-6b7e-4c89-9d0a-1e2f3b4c5d6e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="10. Anim\00. Core">
+      <UniqueIdentifier>{4b8e1d27-9c3a-4f60-a5d2-7e1c0b9f3a68}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="10. Anim\01. Tool">
+      <UniqueIdentifier>{7e2b9d4c-1f5a-4b3e-8c6d-0a9f2e7b5c41}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="13. Packer">
+      <UniqueIdentifier>{b6d3f0a2-7c41-4e9b-a5d8-2f1c9e6b4a73}</UniqueIdentifier>
     </Filter>
     <Filter Include="99. ETC">
       <UniqueIdentifier>{c1e5b4a6-c294-48c8-bd2a-b71c3c8a1a00}</UniqueIdentifier>
@@ -19,30 +37,133 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="framework.h">
-      <Filter>99. ETC\99. Andromeda</Filter>
-    </ClInclude>
-    <ClInclude Include="targetver.h">
-      <Filter>99. ETC\99. Andromeda</Filter>
-    </ClInclude>
     <ClInclude Include="pch.h">
       <Filter>98. pch</Filter>
     </ClInclude>
-    <ClInclude Include="..\Public\DNF_Tool.h">
-      <Filter>00. Default</Filter>
+    <ClInclude Include="..\Public\CAnimFrameList.h">
+      <Filter>10. Anim\00. Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimClip.h">
+      <Filter>10. Anim\00. Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimEvent.h">
+      <Filter>10. Anim\00. Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimEventType.h">
+      <Filter>10. Anim\00. Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimDocument.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimSpriteComponent.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CToolCharacter.h">
+      <Filter>02. Object</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimSpriteSet.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimTrackWidget.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimInspectorWidget.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimTool.h">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CEditHistory.h">
+      <Filter>01. Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAnimPlayer.h">
+      <Filter>10. Anim\00. Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CEmptyTool.h">
+      <Filter>01. Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CToolBase.h">
+      <Filter>01. Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CToolContext.h">
+      <Filter>01. Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CToolShell.h">
+      <Filter>01. Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPackTool.h">
+      <Filter>13. Packer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CSpritePacker.h">
+      <Filter>13. Packer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CToolSpriteRenderer.h">
+      <Filter>01. Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CToolViewport.h">
+      <Filter>01. Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CToolApp.h">
+      <Filter>01. Framework</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
       <Filter>98. pch</Filter>
     </ClCompile>
+    <ClCompile Include="..\Private\CAnimFrameList.cpp">
+      <Filter>10. Anim\00. Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimClip.cpp">
+      <Filter>10. Anim\00. Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimEventType.cpp">
+      <Filter>10. Anim\00. Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimDocument.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimSpriteComponent.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CToolCharacter.cpp">
+      <Filter>02. Object</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimSpriteSet.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimTrackWidget.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimInspectorWidget.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimTool.cpp">
+      <Filter>10. Anim\01. Tool</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAnimPlayer.cpp">
+      <Filter>10. Anim\00. Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\Private\DNF_Tool.cpp">
       <Filter>00. Default</Filter>
     </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <Image Include="small.ico">
-      <Filter>99. ETC\99. Andromeda</Filter>
-    </Image>
+    <ClCompile Include="..\Private\CToolShell.cpp">
+      <Filter>01. Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CPackTool.cpp">
+      <Filter>13. Packer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CSpritePacker.cpp">
+      <Filter>13. Packer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CToolSpriteRenderer.cpp">
+      <Filter>01. Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CToolViewport.cpp">
+      <Filter>01. Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CToolApp.cpp">
+      <Filter>01. Framework</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

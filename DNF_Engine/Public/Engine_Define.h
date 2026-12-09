@@ -36,12 +36,9 @@ using namespace DirectX;
 
 
 //ImGui
-#ifdef _DEBUG
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
-#endif
-
 
 #include <vector>
 #include <list>
@@ -58,6 +55,7 @@ using namespace DirectX;
 
 #include <typeindex>
 #include <type_traits>
+#include <typeindex>
 
 #include <filesystem>
 #include <iostream>

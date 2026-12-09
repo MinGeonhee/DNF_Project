@@ -21,6 +21,12 @@ mono_crash.*
 !**/*.vcxproj.filters
 
 # Build results
+**/Debug/
+**/Release/
+DNF_Client/Bin/
+DNF_Engine/Bin/
+DNF_Server/Bin/
+DNF_Tool/Bin/
 [Dd]ebug/
 [Dd]ebugPublic/
 [Rr]elease/
@@ -31,6 +37,7 @@ x86/
 [Aa][Rr][Mm]/
 [Aa][Rr][Mm]64/
 bld/
+[Bb]in/
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/
@@ -412,10 +419,14 @@ DNF_Engine/Bin/*.lib
 DNF_Engine/Bin/*.exp
 DNF_Client/Bin/DNF_Client.exe
 DNF_Client/Bin/DNF_Engine.dll
+DNF_Tool/Bin/DNF_Tool.exe
+DNF_Tool/Bin/DNF_Engine.dll
 DNF_Server/Bin/
+
+# Docs: 규약·사양·작업 문서는 공유한다. ref(가안·이전 프로젝트 코드, dll 포함)만 로컬에 둔다
+Docs/ref/
 
 
 # Not redistributable: extracted game assets (keep local copies)
 Resource/Character/
 imperialknight_*.txt
-
