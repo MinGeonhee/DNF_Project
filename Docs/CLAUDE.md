@@ -37,7 +37,9 @@
 | `Library` | 외부 라이브러리 | ImGui, DirectXTK, DirectXTex, Effects11, FMOD 등 |
 
 엔진 반영 순서: 엔진을 빌드하면 빌드 후 이벤트로 `UpdateLib.bat`가 실행되어
-dll → `DNF_Client/Bin`, lib → `EngineSDK/Lib`, `Public/*.h` → `EngineSDK/Inc`로 복사된다.
+dll → `DNF_Client/Bin/<구성>`, `DNF_Tool/Bin/<구성>`, lib → `EngineSDK/Lib/<구성>`, `Public/*.h` → `EngineSDK/Inc`로 복사된다.
+출력은 구성별로 나뉜다 (`Bin/Debug`, `Bin/Release`). 셰이더(`Bin/Shader`)와 fmod, D3DCompiler DLL 원본은 `Bin/`에 그대로 두고, bat가 DLL을 구성 폴더로 복사한다.
+exe를 직접 실행할 때는 작업 폴더를 `<프로젝트>/Default`로 둔다 (상대 경로 기준. VS 디버깅은 기본값이 이 폴더다).
 **엔진 헤더를 고쳤다면 엔진을 먼저 빌드해야 Client/Tool에 반영된다.**
 
 ## 3. 작성 권한
@@ -62,7 +64,7 @@ dll → `DNF_Client/Bin`, lib → `EngineSDK/Lib`, `Public/*.h` → `EngineSDK/I
   - 넘을 것 같으면 **시작 전에** 어떤 파일을 왜 고치는지 말하고 승인받는다. 승인 없이 넘기지 않는다.
 - 단계가 끝날 때마다 멈추고 보고한다.
 - 빌드 확인은 Claude Code(MSBuild)와 사용자(Visual Studio) 둘 다 한다.
-- 빌드 구성은 **Debug|x64와 Release|x64 둘 다** 확인한다. 순서는 **Release → Debug** (Bin이 구성 공용이라 마지막 exe가 Debug 엔진 DLL과 맞아야 한다. TOOL.md 6절).
+- 빌드 구성은 **Debug|x64와 Release|x64 둘 다** 확인한다. 출력이 `Bin/<구성>`으로 나뉘어 있어 순서는 상관없다.
 - 빌드 전에 실행 중인 exe(`Get-Process DNF_Tool`)가 없는지 확인한다 (있으면 링크 실패).
 - `.vcxproj`/`.filters`에 새 파일을 등록하는 것도 매번 승인받는다 ("진행해"를 등록 승인으로 해석하지 않는다).
 - 빌드 명령 (PowerShell, 솔루션 루트에서):

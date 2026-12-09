@@ -14,9 +14,6 @@
     <ClCompile Include="..\Private\CCharacter.cpp">
       <Filter>01. Utility\00. GameObject\00. Container\00. Character</Filter>
     </ClCompile>
-    <ClCompile Include="..\Private\CAvatar.cpp">
-      <Filter>01. Utility\00. GameObject\01. Part\00. Avatar</Filter>
-    </ClCompile>
     <ClCompile Include="..\Private\CLoader.cpp">
       <Filter>01. Utility\03. Loading\Loader</Filter>
     </ClCompile>
@@ -42,9 +39,6 @@
     </ClInclude>
     <ClInclude Include="..\Public\CCharacter.h">
       <Filter>01. Utility\00. GameObject\00. Container\00. Character</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Public\CAvatar.h">
-      <Filter>01. Utility\00. GameObject\01. Part\00. Avatar</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\ClientStruct.h">
       <Filter>02. Defines</Filter>
@@ -86,9 +80,6 @@
     </Filter>
     <Filter Include="01. Utility\00. GameObject\01. Part">
       <UniqueIdentifier>{588e0dc0-e38b-4514-86c7-2f187d308aca}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="01. Utility\00. GameObject\01. Part\00. Avatar">
-      <UniqueIdentifier>{407c72ba-0689-416f-b5ec-e28605dc65fc}</UniqueIdentifier>
     </Filter>
     <Filter Include="01. Utility\03. Loading">
       <UniqueIdentifier>{09b1bcf9-394c-49b0-944f-3bea6b6ac4fe}</UniqueIdentifier>

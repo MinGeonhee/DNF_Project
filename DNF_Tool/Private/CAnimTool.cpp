@@ -25,7 +25,7 @@ namespace
 	// Scene 보조선 (렌더러 색은 0~1 실수)
 	const Color				COLOR_CANVAS_LINE	= Color(0.43f, 0.43f, 0.47f, 1.f);
 	const Color				COLOR_PIVOT			= Color(1.f, 0.31f, 0.31f, 1.f);
-	constexpr float			PIVOT_CROSS_SIZE	= 8.f;		// 화면 픽셀
+	constexpr float			PIVOT_CROSS_SIZE	= 24.f;		// 화면 픽셀 (가운데에서 한쪽 끝까지)
 
 	constexpr float			MIN_PREVIEW_ZOOM	= 0.25f;
 	constexpr float			MAX_PREVIEW_ZOOM	= 8.f;
@@ -72,50 +72,87 @@ namespace
 		return true;
 	}
 
-	// 스프라이트 창: 불러오기 + 정보 + Scene 보기 옵션(반전·캔버스·확대).
+	// 스프라이트 창: 파츠 레이어 목록(sprite.json 여러 개) + Scene 보기 옵션(반전, 캔버스, 확대).
 	// 그림은 Scene 창에만 그린다 (CAnimTool::Render_World. 한 기능은 한 창에만, TOOL.md 3절)
-	// bFacingLeft: 캐릭터가 바라보는 방향 ([반전] 체크)
-	void Draw_SpritePanel(CAnimSpriteSet* pSpriteSet, int32_t iSpriteIndex, ANIM_SPRITE_VIEW_UI& tViewUI, bool& bFacingLeft)
+	// 레이어 조작은 요청으로 돌려주고 반영은 툴이 한다. bFacingLeft: 캐릭터가 바라보는 방향 ([반전] 체크)
+	ANIM_SPRITE_LAYER_REQUEST Draw_SpritePanel(const std::vector<ANIM_SPRITE_LAYER>& vecLayers, int32_t iSpriteIndex, ANIM_SPRITE_VIEW_UI& tViewUI, bool& bFacingLeft)
 	{
+		using KIND = ANIM_SPRITE_LAYER_REQUEST::KIND;
+		ANIM_SPRITE_LAYER_REQUEST tRequest;
+
 		// 불러오기: 찾아보기 창으로 고른다 (시트 PNG는 json과 같은 폴더 기준, FORMAT.md 1절)
 		wstring wstrPicked;
-		if (ImGui::Button("열기...") && Open_SpriteJsonDialog(tViewUI.wstrJsonPath, wstrPicked))
+		if (ImGui::Button("레이어 추가...") && Open_SpriteJsonDialog(tViewUI.wstrJsonPath, wstrPicked))
 		{
-			tViewUI.strError.clear();
-			if (pSpriteSet->Load(wstrPicked, &tViewUI.strError))
-				tViewUI.wstrJsonPath = wstrPicked;
-			else
-				tViewUI.strError = "불러오기 실패: " + tViewUI.strError;
+			tRequest.eKind = KIND::ADD;
+			tRequest.wstrJsonPath = wstrPicked;
 		}
-		ImGui::SameLine();
-		ImGui::BeginDisabled(tViewUI.wstrJsonPath.empty());
-		if (ImGui::Button("다시 읽기"))	// 패커로 다시 뽑은 뒤 같은 파일을 새로 읽는다
-		{
-			tViewUI.strError.clear();
-			if (!pSpriteSet->Load(tViewUI.wstrJsonPath, &tViewUI.strError))
-				tViewUI.strError = "불러오기 실패: " + tViewUI.strError;
-		}
-		ImGui::EndDisabled();
-		ImGui::SameLine();
-		if (tViewUI.wstrJsonPath.empty())
-			ImGui::TextDisabled("불러온 파일 없음");
-		else
-		{
-			const std::string strPath = Wide_To_Utf8(tViewUI.wstrJsonPath);
-			ImGui::TextDisabled("%s", Wide_To_Utf8(path(tViewUI.wstrJsonPath).filename().wstring()).c_str());	// C++20 u8string은 char8_t라 쓰지 않는다
-			ImGui::SetItemTooltip("%s", strPath.c_str());
-		}
+		ImGui::SetItemTooltip("sprite.json을 하나씩 추가한다 (몸체, 상의, 바지 ...). 같은 프레임 번호로 겹쳐 그린다");
 		if (!tViewUI.strError.empty())
 			ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "%s", tViewUI.strError.c_str());
 
-		if (!pSpriteSet->Is_Loaded())
+		if (vecLayers.empty())
 		{
-			ImGui::TextDisabled("AnimPacker가 만든 <이름>.sprite.json을 불러오세요 (시트 PNG는 같은 폴더).");
-			return;
+			ImGui::TextDisabled("AnimPacker가 만든 <이름>.sprite.json을 추가하세요 (시트 PNG는 같은 폴더).");
+			return tRequest;
 		}
 
-		ImGui::Text("%s  (%d프레임, 캔버스 %dx%d, 피벗 %d,%d)", pSpriteSet->Get_Name().c_str(), pSpriteSet->Get_FrameCount(),
-			pSpriteSet->Get_CanvasWidth(), pSpriteSet->Get_CanvasHeight(), pSpriteSet->Get_PivotX(), pSpriteSet->Get_PivotY());
+		// 레이어 목록: 위에서부터 그린다 = 아래 줄일수록 앞에 보인다. 0번이 캔버스, 피벗의 기준
+		const CAnimSpriteSet* pBase = vecLayers.front().pSpriteSet;
+		const int32_t iLayerCount = static_cast<int32_t>(vecLayers.size());
+		for (int32_t i = 0; i < iLayerCount; ++i)
+		{
+			const ANIM_SPRITE_LAYER& tLayer = vecLayers[static_cast<size_t>(i)];
+			const CAnimSpriteSet* pSet = tLayer.pSpriteSet;
+			ImGui::PushID(i);
+
+			bool bVisible = tLayer.bVisible;
+			if (ImGui::Checkbox("##Visible", &bVisible))
+				tRequest = { KIND::TOGGLE_VISIBLE, i };
+			ImGui::SameLine();
+			ImGui::BeginDisabled(0 == i);
+			if (ImGui::SmallButton("위"))
+				tRequest = { KIND::MOVE_UP, i };
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			ImGui::BeginDisabled(i + 1 == iLayerCount);
+			if (ImGui::SmallButton("아래"))
+				tRequest = { KIND::MOVE_DOWN, i };
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			if (ImGui::SmallButton("다시 읽기"))	// 패커로 다시 뽑았거나 json을 고친 뒤
+				tRequest = { KIND::RELOAD, i };
+			ImGui::SameLine();
+			if (ImGui::SmallButton("삭제"))
+				tRequest = { KIND::REMOVE, i };
+
+			ImGui::SameLine();
+			ImGui::Text("%s  (%d프레임, 피벗 %d,%d)", pSet->Get_Name().c_str(), pSet->Get_FrameCount(), pSet->Get_PivotX(), pSet->Get_PivotY());
+			ImGui::SetItemTooltip("%s", Wide_To_Utf8(tLayer.wstrJsonPath).c_str());
+
+			// 기준 레이어와 캔버스, 피벗이 다르면 그만큼 어긋나 보인다
+			if (pSet->Get_CanvasWidth() != pBase->Get_CanvasWidth() || pSet->Get_CanvasHeight() != pBase->Get_CanvasHeight() ||
+				pSet->Get_PivotX() != pBase->Get_PivotX() || pSet->Get_PivotY() != pBase->Get_PivotY())
+			{
+				ImGui::SameLine();
+				ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "(!)");
+				ImGui::SetItemTooltip("첫 레이어와 캔버스 또는 피벗이 다르다 (캔버스 %dx%d, 피벗 %d,%d)",
+					pSet->Get_CanvasWidth(), pSet->Get_CanvasHeight(), pSet->Get_PivotX(), pSet->Get_PivotY());
+			}
+			// 지금 프레임을 이 레이어가 못 그리는 이유 (Scene에는 글자를 쓰지 않는다)
+			if (iSpriteIndex >= 0 && tLayer.bVisible)
+			{
+				const char* pReason = pSet->Is_EmptyFrame(iSpriteIndex) ? "빈 프레임" : (iSpriteIndex >= pSet->Get_FrameCount() ? "없는 번호" : nullptr);
+				if (nullptr != pReason)
+				{
+					ImGui::SameLine();
+					ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "%s", pReason);
+				}
+			}
+
+			ImGui::PopID();
+		}
+		ImGui::TextDisabled("위 줄부터 그린다 (아래 줄일수록 앞). 캔버스 %dx%d", pBase->Get_CanvasWidth(), pBase->Get_CanvasHeight());
 
 		// Scene 보기 옵션 (저장하지 않는 미리보기 설정)
 		ImGui::Checkbox("반전", &bFacingLeft);
@@ -128,15 +165,12 @@ namespace
 		ImGui::SliderFloat("확대", &tViewUI.fZoom, MIN_PREVIEW_ZOOM, MAX_PREVIEW_ZOOM, "%.2fx", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SetItemTooltip("Scene 창 위에서 마우스 휠로도 바꿀 수 있다");
 
-		// 지금 그리는 프레임. 못 그리면 이유를 보여 준다 (Scene에는 글자를 쓰지 않는다)
 		if (iSpriteIndex < 0)
 			ImGui::TextDisabled("재생 중인 클립 없음");
-		else if (pSpriteSet->Is_EmptyFrame(iSpriteIndex))
-			ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "스프라이트 %d: 빈 프레임", iSpriteIndex);
-		else if (iSpriteIndex >= pSpriteSet->Get_FrameCount())
-			ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "스프라이트 %d: 시트에 없는 번호", iSpriteIndex);
 		else
 			ImGui::TextDisabled("스프라이트 %d", iSpriteIndex);
+
+		return tRequest;
 	}
 
 	// ===== 패널 (TOOL.md 3절: 패널은 함수, 필요한 상태만 인자로) =====
@@ -263,7 +297,7 @@ namespace
 		ImGui::SetItemTooltip("클립 전체 재생 배율. 프레임 ms는 그대로 두고 재생만 빨라진다");
 
 		ImGui::Separator();
-		// 프레임별 ms·구간 ms·구간 속도는 트랙에서 프레임 구간을 골라 인스펙터에서 편집한다 (한 기능은 한 창에만)
+		// 프레임별 ms, 구간 ms, 구간 속도는 트랙에서 프레임 구간을 골라 인스펙터에서 편집한다 (한 기능은 한 창에만)
 		ImGui::TextDisabled("프레임별 ms: 트랙 프레임 줄에서 구간 선택 → 인스펙터");
 	}
 }
@@ -273,8 +307,8 @@ HRESULT CAnimTool::Initialize(const CToolContext& tContext)
 	m_pViewport = tContext.pViewport;
 	NULLPTR_RETURN_EFAIL(m_pViewport);
 
-	m_pSpriteSet = CAnimSpriteSet::Create(tContext.pDevice, tContext.pContext);
-	NULLPTR_RETURN_EFAIL(m_pSpriteSet);
+	m_pDevice = tContext.pDevice;
+	m_pContext = tContext.pContext;
 
 	m_pRenderer = CToolSpriteRenderer::Create(tContext.pDevice, tContext.pContext, tContext.pGameManager);
 	NULLPTR_RETURN_EFAIL(m_pRenderer);
@@ -285,28 +319,28 @@ HRESULT CAnimTool::Initialize(const CToolContext& tContext)
 	m_pCharacter = CToolCharacter::Spawn(tContext.pGameManager, L"Tool_Anim_Character");
 	NULLPTR_RETURN_EFAIL(m_pCharacter);
 	m_pAnimCom = m_pCharacter->Get_AnimCom();
-	m_pAnimCom->Set_SpriteSet(m_pSpriteSet);
 
 	return S_OK;
 }
 
 void CAnimTool::Render_World()
 {
-	if (!m_pSpriteSet->Is_Loaded())
+	if (m_vecLayers.empty())
 		return;
 
-	// 피벗(캐릭터 위치)을 월드 원점에 두고, 캔버스 가운데가 화면 가운데에 오게 본다
-	const float fPivotX = static_cast<float>(m_pSpriteSet->Get_PivotX());
-	const float fPivotY = static_cast<float>(m_pSpriteSet->Get_PivotY());
-	const float fCanvasW = static_cast<float>(m_pSpriteSet->Get_CanvasWidth());
-	const float fCanvasH = static_cast<float>(m_pSpriteSet->Get_CanvasHeight());
+	// 피벗(캐릭터 위치)을 월드 원점에 두고, 캔버스 가운데가 화면 가운데에 오게 본다. 기준은 0번 레이어
+	const CAnimSpriteSet* pBase = m_vecLayers.front().pSpriteSet;
+	const float fPivotX = static_cast<float>(pBase->Get_PivotX());
+	const float fPivotY = static_cast<float>(pBase->Get_PivotY());
+	const float fCanvasW = static_cast<float>(pBase->Get_CanvasWidth());
+	const float fCanvasH = static_cast<float>(pBase->Get_CanvasHeight());
 	if (FAILED(m_pRenderer->Begin(fCanvasW * 0.5f - fPivotX, fCanvasH * 0.5f - fPivotY, m_tSpriteViewUI.fZoom)))
 		return;
 
 	if (m_tSpriteViewUI.bShowCanvas)
 		m_pRenderer->Draw_Frame(-fPivotX, -fPivotY, fCanvasW, fCanvasH, COLOR_CANVAS_LINE);
 
-	// 캐릭터는 월드 원점에 서 있다. 그릴 수 없는 프레임(클립 없음·빈 프레임·시트 밖)의 이유는 스프라이트 창이 글자로 보여 준다
+	// 캐릭터는 월드 원점에 서 있다. 그릴 수 없는 프레임(클립 없음, 빈 프레임, 시트 밖)의 이유는 스프라이트 창이 글자로 보여 준다
 	m_pCharacter->Render_Sprite(*m_pRenderer);
 
 	if (m_tSpriteViewUI.bShowCanvas)
@@ -341,7 +375,7 @@ void CAnimTool::Draw_Windows()
 	}
 	ImGui::End();
 
-	// 목록에서 추가·삭제했으면 같은 프레임 안에서 바로 맞춘다 (속성 패널이 지운 클립을 읽지 않게)
+	// 목록에서 추가, 삭제했으면 같은 프레임 안에서 바로 맞춘다 (속성 패널이 지운 클립을 읽지 않게)
 	Sync_FromDocument();
 
 	if (ImGui::Begin(WINDOW_PROPERTY))
@@ -353,8 +387,9 @@ void CAnimTool::Draw_Windows()
 	if (ImGui::Begin(WINDOW_SPRITE))
 	{
 		bool bFacingLeft = m_pCharacter->Is_FacingLeft();
-		Draw_SpritePanel(m_pSpriteSet, Get_Player().Get_SpriteIndex(), m_tSpriteViewUI, bFacingLeft);
+		const ANIM_SPRITE_LAYER_REQUEST tLayerRequest = Draw_SpritePanel(m_vecLayers, Get_Player().Get_SpriteIndex(), m_tSpriteViewUI, bFacingLeft);
 		m_pCharacter->Set_FacingLeft(bFacingLeft);
+		Apply_LayerRequest(tLayerRequest);
 	}
 	ImGui::End();
 
@@ -383,7 +418,7 @@ void CAnimTool::Draw_Windows()
 	}
 	ImGui::End();
 
-	// 트랙에서 바꾼 선택·문서를 인스펙터가 같은 프레임에 보게 한다
+	// 트랙에서 바꾼 선택, 문서를 인스펙터가 같은 프레임에 보게 한다
 	Sync_FromDocument();
 
 	if (ImGui::Begin(WINDOW_INSPECTOR))
@@ -442,7 +477,7 @@ void CAnimTool::Build_DefaultLayout(ImGuiID iDockspaceID)
 
 void CAnimTool::Sync_FromDocument()
 {
-	// 지우기·Undo로 선택 번호가 범위를 벗어났으면 붙인다
+	// 지우기, Undo로 선택 번호가 범위를 벗어났으면 붙인다
 	if (m_iSelectedClip >= m_tDocument.Get_ClipCount())
 		m_iSelectedClip = m_tDocument.Get_ClipCount() - 1;
 
@@ -458,7 +493,7 @@ void CAnimTool::Sync_FromDocument()
 		m_pAnimCom->Play_Clip(pClip, true);	// 반복 횟수도 다시 센다
 		m_tEditUI.strNameError.clear();
 
-		// 트랙: 선택·드래그를 버리고 새 클립 길이에 맞춰 확대
+		// 트랙: 선택, 드래그를 버리고 새 클립 길이에 맞춰 확대
 		m_tTrackState.Clear_Selection();
 		m_tTrackState.eDrag = ANIM_TRACK_DRAG::NONE;
 		m_tTrackState.bFitRequested = true;
@@ -479,8 +514,8 @@ void CAnimTool::Sync_FromDocument()
 		iFrameCount = static_cast<int32_t>(tSource.vecFrameMs.size());
 	}
 
-	// 같은 클립이라도 나열 편집·Undo로 프레임 수가 바뀌면 트랙을 다시 맞춘다 (늘어난 프레임이 화면 밖에 숨지 않게).
-	// ms만 바뀐 경우(구간 ms·속도)는 맞추지 않는다: 확대해서 편집하던 화면이 튀지 않게
+	// 같은 클립이라도 나열 편집, Undo로 프레임 수가 바뀌면 트랙을 다시 맞춘다 (늘어난 프레임이 화면 밖에 숨지 않게).
+	// ms만 바뀐 경우(구간 ms, 속도)는 맞추지 않는다: 확대해서 편집하던 화면이 튀지 않게
 	if (iFrameCount != m_iSyncedFrameCount)
 		m_tTrackState.bFitRequested = true;
 	m_iSyncedFrameCount = iFrameCount;
@@ -499,7 +534,7 @@ void CAnimTool::Apply_TrackRequest(const ANIM_TRACK_REQUEST& tRequest)
 	if (!m_tDocument.Is_ValidIndex(m_iSelectedClip))
 		return;
 
-	// 드래그 중 매 프레임 바뀌는 위치·길이는 이벤트마다 Undo 한 단계로 합친다
+	// 드래그 중 매 프레임 바뀌는 위치, 길이는 이벤트마다 Undo 한 단계로 합친다
 	if (tRequest.bSpanChanged)
 	{
 		m_tDocument.Set_EventSpan(m_iSelectedClip, tRequest.iSpanEvent, tRequest.iSpanFrame, tRequest.iSpanLength,
@@ -554,7 +589,7 @@ void CAnimTool::Apply_InspectorRequest(const ANIM_INSPECTOR_REQUEST& tRequest)
 	if (!m_tDocument.Is_ValidIndex(m_iSelectedClip))
 		return;
 
-	// 입력칸마다 병합 키가 달라, 칸 하나를 끄는 동안·타이핑하는 동안의 수정이 Undo 한 단계가 된다
+	// 입력칸마다 병합 키가 달라, 칸 하나를 끄는 동안, 타이핑하는 동안의 수정이 Undo 한 단계가 된다
 	if (tRequest.bNameChanged)
 		m_tDocument.Set_EventName(m_iSelectedClip, tRequest.iEvent, tRequest.strName, tRequest.strMergeKey);
 	if (tRequest.bNumChanged)
@@ -607,6 +642,67 @@ CAnimPlayer& CAnimTool::Get_Player()
 	return m_pAnimCom->Get_Player();
 }
 
+void CAnimTool::Apply_LayerRequest(const ANIM_SPRITE_LAYER_REQUEST& tRequest)
+{
+	using KIND = ANIM_SPRITE_LAYER_REQUEST::KIND;
+	if (KIND::NONE == tRequest.eKind)
+		return;
+
+	const size_t iLayer = static_cast<size_t>(tRequest.iLayer);
+	if (KIND::ADD != tRequest.eKind && iLayer >= m_vecLayers.size())
+		return;
+
+	m_tSpriteViewUI.strError.clear();
+	switch (tRequest.eKind)
+	{
+	case KIND::ADD:
+	{
+		CAnimSpriteSet* pSpriteSet = CAnimSpriteSet::Create(m_pDevice, m_pContext);
+		if (nullptr != pSpriteSet && pSpriteSet->Load(tRequest.wstrJsonPath, &m_tSpriteViewUI.strError))
+		{
+			m_vecLayers.push_back({ pSpriteSet, tRequest.wstrJsonPath, true });
+			m_tSpriteViewUI.wstrJsonPath = tRequest.wstrJsonPath;
+		}
+		else
+		{
+			Safe_Release(pSpriteSet);
+			m_tSpriteViewUI.strError = "불러오기 실패: " + m_tSpriteViewUI.strError;
+		}
+		break;
+	}
+	case KIND::RELOAD:	// 실패하면 기존 내용이 그대로 남는다 (CAnimSpriteSet::Load)
+		if (!m_vecLayers[iLayer].pSpriteSet->Load(m_vecLayers[iLayer].wstrJsonPath, &m_tSpriteViewUI.strError))
+			m_tSpriteViewUI.strError = "불러오기 실패: " + m_tSpriteViewUI.strError;
+		break;
+	case KIND::REMOVE:
+		Safe_Release(m_vecLayers[iLayer].pSpriteSet);
+		m_vecLayers.erase(m_vecLayers.begin() + tRequest.iLayer);
+		break;
+	case KIND::MOVE_UP:
+		if (iLayer > 0)
+			std::swap(m_vecLayers[iLayer], m_vecLayers[iLayer - 1]);
+		break;
+	case KIND::MOVE_DOWN:
+		if (iLayer + 1 < m_vecLayers.size())
+			std::swap(m_vecLayers[iLayer], m_vecLayers[iLayer + 1]);
+		break;
+	case KIND::TOGGLE_VISIBLE:
+		m_vecLayers[iLayer].bVisible = !m_vecLayers[iLayer].bVisible;
+		break;
+	default:
+		break;
+	}
+
+	// 컴포넌트는 포인터를 빌려 쓰므로, 목록이 바뀔 때마다 보이는 레이어를 다시 넘긴다 (지운 레이어를 들고 있지 않게)
+	std::vector<const CAnimSpriteSet*> vecVisible;
+	for (const ANIM_SPRITE_LAYER& tLayer : m_vecLayers)
+	{
+		if (tLayer.bVisible)
+			vecVisible.push_back(tLayer.pSpriteSet);
+	}
+	m_pAnimCom->Set_SpriteSets(std::move(vecVisible));
+}
+
 void CAnimTool::Free()
 {
 	__super::Free();
@@ -614,5 +710,7 @@ void CAnimTool::Free()
 	m_pAnimCom = nullptr;
 	Safe_Release(m_pCharacter);
 	Safe_Release(m_pRenderer);
-	Safe_Release(m_pSpriteSet);
+	for (ANIM_SPRITE_LAYER& tLayer : m_vecLayers)
+		Safe_Release(tLayer.pSpriteSet);
+	m_vecLayers.clear();
 }

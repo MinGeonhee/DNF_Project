@@ -83,8 +83,10 @@ void CToolCharacter::Render_Sprite(CToolSpriteRenderer& tRenderer) const
 	const float fPivotX = vPosition.x;
 	const float fPivotY = vPosition.y - vPosition.z;
 
-	TOOL_SPRITE_DRAW tDraw;
-	if (m_pAnimCom->Build_DrawCmd(fPivotX, fPivotY, m_bFacingLeft, tDraw))
+	// 파츠 레이어를 순서대로 겹쳐 그린다
+	std::vector<TOOL_SPRITE_DRAW> vecDraws;
+	m_pAnimCom->Build_DrawCmds(fPivotX, fPivotY, m_bFacingLeft, vecDraws);
+	for (const TOOL_SPRITE_DRAW& tDraw : vecDraws)
 		tRenderer.Draw_Sprite(tDraw);
 }
 

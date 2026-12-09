@@ -41,7 +41,7 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
-    <OutDir>$(ProjectDir)../Bin\</OutDir>
+    <OutDir>$(ProjectDir)../Bin\$(Configuration)\</OutDir>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -56,7 +56,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>../../EngineSDK/Lib/;../../Library/DirectXTK/Lib/;../../Library/Effect11/;../../Library/DirectTex/Lib/;../../Library/Fmod/</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>../../EngineSDK/Lib/$(Configuration)/;../../Library/DirectXTK/Lib/;../../Library/Effect11/;../../Library/DirectTex/Lib/;../../Library/Fmod/</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -78,7 +78,6 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="..\Public\CAvatar.h" />
     <ClInclude Include="..\Public\CCharacter.h" />
     <ClInclude Include="..\Public\ClientStruct.h" />
     <ClInclude Include="..\Public\CLoader.h" />
@@ -90,7 +89,6 @@
     <ClInclude Include="..\Public\pch.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\Private\CAvatar.cpp" />
     <ClCompile Include="..\Private\CCharacter.cpp" />
     <ClCompile Include="..\Private\CLoader.cpp" />
     <ClCompile Include="..\Private\CLoading.cpp" />

@@ -20,7 +20,7 @@ struct SPRITE_PACK_DESC
 	wstring						wstrOutputDir;
 	int32_t						iPivotX{ 250 };			// 캔버스 안 발밑 위치. 음수면 캔버스 가운데
 	int32_t						iPivotY{ 323 };
-	int32_t						iPageSize{ 2048 };		// 시트 한 장의 가로·세로 최대 크기. 넘치면 다음 장
+	int32_t						iPageSize{ 2048 };		// 시트 한 장의 가로, 세로 최대 크기. 넘치면 다음 장
 	int32_t						iPadding{ 2 };			// 프레임 사이 간격 (점 샘플링 번짐 방지)
 };
 
@@ -38,8 +38,12 @@ public:
 	static constexpr int32_t	MAX_PAGE_SIZE	= 16384;	// D3D11 텍스처 최대 크기
 	static constexpr int32_t	MAX_PADDING		= 64;
 
-	// 입력 폴더마다 패킹한다. 한 IMG가 실패해도 나머지는 계속한다. PNG 읽기·쓰기(WIC)에 COM 초기화가 필요하다
+	// 입력 폴더마다 패킹한다. 한 IMG가 실패해도 나머지는 계속한다. PNG 읽기, 쓰기(WIC)에 COM 초기화가 필요하다
 	static SPRITE_PACK_REPORT	Pack(const SPRITE_PACK_DESC& tDesc);
+
+	// 몸체 IMG 폴더에서 발밑 위치(피벗 후보)를 잰다. x = 캔버스 가로 가운데, y = 가장 앞 번호 프레임의 맨 아래 불투명 픽셀 바로 아래(발끝).
+	// 몸체가 아닌 파츠(상의, 무기)에는 쓰지 않는다 (맨 아래 픽셀이 발이 아니다). 실패하면 strOutError에 이유
+	static bool					Find_FootPivot(const wstring& wstrInputDir, int32_t& iOutX, int32_t& iOutY, std::string& strOutError);
 
 	CSpritePacker() = delete;
 };

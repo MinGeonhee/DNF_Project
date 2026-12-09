@@ -70,7 +70,7 @@ namespace
 
 	// ===== 패널 (TOOL.md 3절: 패널은 함수, 필요한 상태만 인자로) =====
 
-	// 입력 폴더 목록: 추가(여러 개)·선택 삭제·모두 지우기
+	// 입력 폴더 목록: 추가(여러 개), 선택 삭제, 모두 지우기
 	void Draw_InputListPanel(std::vector<wstring>& vecInputDirs, int32_t& iSelected)
 	{
 		ImGui::SeparatorText("입력 (Rabi 출력 IMG 폴더)");
@@ -88,7 +88,7 @@ namespace
 				}
 			}
 		}
-		ImGui::SetItemTooltip("IMG 하나 = 폴더 하나 (sheet.png + sheet_layout.txt 또는 frame_*.png + trim_offsets.txt). Ctrl·Shift로 여러 개");
+		ImGui::SetItemTooltip("IMG 하나 = 폴더 하나 (sheet.png + sheet_layout.txt 또는 frame_*.png + trim_offsets.txt). Ctrl, Shift로 여러 개");
 		ImGui::SameLine();
 		ImGui::BeginDisabled(iSelected < 0 || iSelected >= static_cast<int32_t>(vecInputDirs.size()));
 		if (ImGui::Button("선택 삭제"))
@@ -127,7 +127,8 @@ namespace
 	}
 
 	// 출력 폴더와 패킹 옵션
-	void Draw_OptionPanel(SPRITE_PACK_DESC& tDesc)
+	// wstrPivotSourceDir: [발밑 자동 찾기]가 잴 폴더 (없으면 빈 문자열). strPivotMessage: 그 결과 한 줄
+	void Draw_OptionPanel(SPRITE_PACK_DESC& tDesc, const wstring& wstrPivotSourceDir, std::string& strPivotMessage)
 	{
 		ImGui::SeparatorText("출력");
 
@@ -156,10 +157,34 @@ namespace
 		}
 		ImGui::SetItemTooltip("캔버스 안 발밑 위치 (아처 몸체 250,323). 음수면 캔버스 가운데");
 
+		ImGui::SameLine();
+		ImGui::BeginDisabled(wstrPivotSourceDir.empty());
+		if (ImGui::Button("발밑 자동 찾기"))
+		{
+			int32_t iPivotX = 0, iPivotY = 0;
+			std::string strError;
+			if (CSpritePacker::Find_FootPivot(wstrPivotSourceDir, iPivotX, iPivotY, strError))
+			{
+				tDesc.iPivotX = iPivotX;
+				tDesc.iPivotY = iPivotY;
+				strPivotMessage = Wide_To_Utf8(path(wstrPivotSourceDir).filename().wstring()) + " 기준 " + std::to_string(iPivotX) + "," + std::to_string(iPivotY);
+			}
+			else
+				strPivotMessage = "실패: " + strError;
+		}
+		ImGui::EndDisabled();
+		ImGui::SetItemTooltip("목록에서 고른 폴더(없으면 첫 폴더)의 가장 앞 프레임에서 발끝을 잰다. 가로는 캔버스 가운데.\n"
+			"몸체 IMG로만 잰다 (상의, 무기는 맨 아래가 발이 아님). 발끝 기준이라 지면은 보통 2~3픽셀 위");
+		if (!strPivotMessage.empty())
+		{
+			ImGui::SameLine();
+			ImGui::TextDisabled("%s", strPivotMessage.c_str());
+		}
+
 		ImGui::SetNextItemWidth(fFieldWidth);
 		if (ImGui::InputInt("페이지 크기", &tDesc.iPageSize, 256, 1024))
 			tDesc.iPageSize = std::clamp(tDesc.iPageSize, CSpritePacker::MIN_PAGE_SIZE, CSpritePacker::MAX_PAGE_SIZE);
-		ImGui::SetItemTooltip("시트 한 장의 최대 가로·세로. 넘치면 시트가 여러 장으로 나뉜다 (불러오기는 그대로 동작)");
+		ImGui::SetItemTooltip("시트 한 장의 최대 가로, 세로. 넘치면 시트가 여러 장으로 나뉜다 (불러오기는 그대로 동작)");
 
 		ImGui::SetNextItemWidth(fFieldWidth);
 		if (ImGui::InputInt("간격", &tDesc.iPadding, 1, 1))
@@ -177,7 +202,7 @@ namespace
 		}
 
 		const SPRITE_PACK_REPORT& tReport = tResultUI.tReport;
-		ImGui::Text("성공 %d · 실패 %d", tReport.iSucceeded, tReport.iFailed);
+		ImGui::Text("성공 %d, 실패 %d", tReport.iSucceeded, tReport.iFailed);
 		ImGui::SameLine();
 		ImGui::BeginDisabled(wstrOutputDir.empty());
 		if (ImGui::SmallButton("출력 폴더 열기"))
@@ -202,7 +227,7 @@ namespace
 
 HRESULT CPackTool::Initialize(const CToolContext& tContext)
 {
-	// 폴더 고르기 창(IFileOpenDialog)과 PNG 읽기·쓰기(WIC)는 COM이 필요하다.
+	// 폴더 고르기 창(IFileOpenDialog)과 PNG 읽기, 쓰기(WIC)는 COM이 필요하다.
 	// 이미 다른 모드로 초기화돼 있으면(RPC_E_CHANGED_MODE) 그대로 쓰고, 이 툴이 올린 몫이 없으니 내리지 않는다
 	const HRESULT hResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 	m_bComInitialized = SUCCEEDED(hResult);
@@ -217,7 +242,10 @@ void CPackTool::Draw_Windows()
 	if (ImGui::Begin(WINDOW_SETTING))
 	{
 		Draw_InputListPanel(m_tDesc.vecInputDirs, m_iSelectedInput);
-		Draw_OptionPanel(m_tDesc);
+		// 발밑을 잴 폴더: 목록에서 고른 줄, 없으면 첫 줄
+		const bool bHasSelection = m_iSelectedInput >= 0 && m_iSelectedInput < static_cast<int32_t>(m_tDesc.vecInputDirs.size());
+		const wstring wstrPivotSourceDir = m_tDesc.vecInputDirs.empty() ? wstring() : m_tDesc.vecInputDirs[bHasSelection ? m_iSelectedInput : 0];
+		Draw_OptionPanel(m_tDesc, wstrPivotSourceDir, m_strPivotMessage);
 
 		ImGui::Separator();
 		const bool bCanPack = !m_tDesc.vecInputDirs.empty() && !m_tDesc.wstrOutputDir.empty();

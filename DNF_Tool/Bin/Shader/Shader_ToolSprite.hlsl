@@ -6,7 +6,10 @@
    - 깊이 없이 그린 순서대로 겹친다 (툴 미리보기라 순서는 렌더러를 부르는 쪽이 정한다)
    - 점 샘플링: 확대해도 픽셀이 흐려지지 않게 (ClampSampler = POINT + clamp) */
 
-float4 g_vUVRect = { 0.f, 0.f, 1.f, 1.f };   /* 시트 안 영역 (u0, v0, u1, v1). 좌우 반전은 u0 > u1로 넘긴다 */
+cbuffer g_SpriteBuffer
+{
+    float4 g_vUVRect = { 0.f, 0.f, 1.f, 1.f };   /* 시트 안 영역 (u0, v0, u1, v1). 좌우 반전은 u0 > u1로 넘긴다 */
+};
 
 struct VS_IN
 {

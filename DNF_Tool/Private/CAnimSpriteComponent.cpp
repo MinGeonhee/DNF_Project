@@ -34,12 +34,15 @@ void CAnimSpriteComponent::Play_Clip(const CAnimClip* pClip, bool bRestart)
 	m_iLoopCount = 0;
 }
 
-bool CAnimSpriteComponent::Build_DrawCmd(float fPivotX, float fPivotY, bool bFlip, TOOL_SPRITE_DRAW& tOutDraw) const
+void CAnimSpriteComponent::Build_DrawCmds(float fPivotX, float fPivotY, bool bFlip, std::vector<TOOL_SPRITE_DRAW>& vecOutDraws) const
 {
-	if (nullptr == m_pSpriteSet || !m_pSpriteSet->Is_Loaded())
-		return false;
-
-	return m_pSpriteSet->Build_DrawCmd(m_tPlayer.Get_SpriteIndex(), fPivotX, fPivotY, bFlip, tOutDraw);
+	const int32_t iSpriteIndex = m_tPlayer.Get_SpriteIndex();
+	for (const CAnimSpriteSet* pSpriteSet : m_vecSpriteSets)
+	{
+		TOOL_SPRITE_DRAW tDraw;
+		if (pSpriteSet->Build_DrawCmd(iSpriteIndex, fPivotX, fPivotY, bFlip, tDraw))
+			vecOutDraws.push_back(tDraw);
+	}
 }
 
 CAnimSpriteComponent* CAnimSpriteComponent::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)

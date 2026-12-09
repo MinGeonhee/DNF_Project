@@ -75,6 +75,9 @@ HRESULT CShader::Shader_Initialize(const wstring& strPath, const D3D11_INPUT_ELE
 	}
 
 
+	if (FAILED(Ready_EffectConstantBuffers()))
+		return E_FAIL;
+
 	if (FAILED(Ready_GlobalEffectVariable()))
 		return E_FAIL;
 
@@ -83,6 +86,26 @@ HRESULT CShader::Shader_Initialize(const wstring& strPath, const D3D11_INPUT_ELE
 
 HRESULT CShader::Copy_Initialize(void* pArg)
 {
+	return S_OK;
+}
+
+/* 셰이더 파일 안의 모든 cbuffer를 이름으로 등록한다 (Add_EffectConstantBuffer를 따로 부르지 않아도 된다) */
+HRESULT CShader::Ready_EffectConstantBuffers()
+{
+	D3DX11_EFFECT_DESC tEffectDesc{};
+	if (FAILED(m_pEffectCom->GetDesc(&tEffectDesc)))
+		return E_FAIL;
+
+	for (uint32 i = 0; i < tEffectDesc.ConstantBuffers; ++i)
+	{
+		ID3DX11EffectConstantBuffer* pCB = m_pEffectCom->GetConstantBufferByIndex(i);
+		D3DX11_EFFECT_VARIABLE_DESC tDesc{};
+		if (FAILED(pCB->GetDesc(&tDesc)))
+			return E_FAIL;
+
+		m_umapEffectConstantBuffer.emplace(tDesc.Name, pCB);
+	}
+
 	return S_OK;
 }
 

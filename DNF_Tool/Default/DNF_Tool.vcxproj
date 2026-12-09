@@ -71,10 +71,10 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <OutDir>$(ProjectDir)../Bin\</OutDir>
+    <OutDir>$(ProjectDir)../Bin\$(Configuration)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <OutDir>$(ProjectDir)../Bin\</OutDir>
+    <OutDir>$(ProjectDir)../Bin\$(Configuration)\</OutDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
@@ -122,7 +122,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>../../EngineSDK/Lib/;../../Library/DirectXTK/Lib/;../../Library/Effect11/;../../Library/DirectTex/Lib/;../../Library/Fmod/</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>../../EngineSDK/Lib/$(Configuration)/;../../Library/DirectXTK/Lib/;../../Library/Effect11/;../../Library/DirectTex/Lib/;../../Library/Fmod/</AdditionalLibraryDirectories>
       <AdditionalDependencies>DNF_Engine.lib;D3DCompiler.lib;Effects11d.lib;DirectXTKd.lib;DirectXTex_debug.lib;fmod_vc.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
@@ -144,7 +144,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>../../EngineSDK/Lib/;../../Library/DirectXTK/Lib/;../../Library/Effect11/;../../Library/DirectTex/Lib/;../../Library/Fmod/</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>../../EngineSDK/Lib/$(Configuration)/;../../Library/DirectXTK/Lib/;../../Library/Effect11/;../../Library/DirectTex/Lib/;../../Library/Fmod/</AdditionalLibraryDirectories>
       <AdditionalDependencies>DNF_Engine.lib;D3DCompiler.lib;Effects11.lib;DirectXTK.lib;DirectXTex.lib;fmod_vc.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>

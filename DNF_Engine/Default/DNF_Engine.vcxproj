@@ -71,10 +71,10 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <OutDir>../Bin\</OutDir>
+    <OutDir>../Bin\$(Configuration)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <OutDir>../Bin\</OutDir>
+    <OutDir>../Bin\$(Configuration)\</OutDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
@@ -258,6 +258,7 @@
     <ClInclude Include="..\Public\CShader.h" />
     <ClInclude Include="..\Public\CRenderStateManager.h" />
     <ClInclude Include="..\Public\CNetworkManager.h" />
+    <ClInclude Include="..\Public\CSpriteSheet.h" />
     <ClInclude Include="..\Public\CTexture.h" />
     <ClInclude Include="..\Public\CTimeManger.h" />
     <ClInclude Include="..\Public\CTimer.h" />
@@ -419,6 +420,7 @@
       <ForcedIncludeFiles>
       </ForcedIncludeFiles>
     </ClCompile>
+    <ClCompile Include="..\Private\CSpriteSheet.cpp" />
     <ClCompile Include="..\Private\CTexture.cpp" />
     <ClCompile Include="..\Private\CTimeManger.cpp" />
     <ClCompile Include="..\Private\CTimer.cpp" />
@@ -449,7 +451,7 @@
   </ItemGroup>
   <ItemDefinitionGroup>
     <PostBuildEvent>
-      <Command>call "$(SolutionDir)UpdateLib.bat"</Command>
+      <Command>call "$(SolutionDir)UpdateLib.bat" $(Configuration)</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>

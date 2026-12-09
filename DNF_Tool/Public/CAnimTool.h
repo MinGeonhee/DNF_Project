@@ -16,10 +16,29 @@ FD CAnimPlayer;
 // 스프라이트 창 상태 (불러오기 + Scene 보기 옵션. 저장하지 않는 미리보기 설정)
 struct ANIM_SPRITE_VIEW_UI
 {
-	wstring			wstrJsonPath;			// 마지막으로 성공한 sprite.json 경로 (찾아보기 창의 시작 폴더로도 쓴다)
+	wstring			wstrJsonPath;			// 마지막으로 성공한 sprite.json 경로 (찾아보기 창의 시작 폴더)
 	std::string		strError;				// 불러오기 실패 이유
 	float			fZoom{ 2.f };
-	bool			bShowCanvas{ true };	// 캔버스 테두리·피벗 표시
+	bool			bShowCanvas{ true };	// 캔버스 테두리, 피벗 표시
+};
+
+// 파츠 레이어 하나 = sprite.json 하나 (몸체, 상의, 바지 ...). 목록 앞에 있는 것부터 그린다 (뒤에 깔린다).
+// 화면 확인용이라 저장하지 않는다 (character.json은 직렬화 단계에서 정한다, ANIM_TOOL.md 11절)
+struct ANIM_SPRITE_LAYER
+{
+	CAnimSpriteSet*	pSpriteSet{ nullptr };	// 소유 (CAnimTool이 해제)
+	wstring			wstrJsonPath;			// [다시 읽기]용
+	bool			bVisible{ true };
+};
+
+// 스프라이트 창이 돌려주는 레이어 조작. 반영은 툴이 한다 (패널이 상태를 직접 바꾸지 않는다, TOOL.md 3절)
+struct ANIM_SPRITE_LAYER_REQUEST
+{
+	enum class KIND { NONE, ADD, RELOAD, REMOVE, MOVE_UP, MOVE_DOWN, TOGGLE_VISIBLE };
+
+	KIND			eKind{ KIND::NONE };
+	int32_t			iLayer{ -1 };			// ADD 외
+	wstring			wstrJsonPath;			// ADD
 };
 
 // 클립 속성 패널의 입력칸 상태. ImGui 입력칸은 char 버퍼가 필요해서 문서 원본과 따로 둔다
@@ -59,6 +78,8 @@ private:
 	void					Apply_TrackRequest(const ANIM_TRACK_REQUEST& tRequest);
 	// 인스펙터 위젯이 돌려준 편집을 문서에 반영한다 (구간 적용은 트랙의 선택 구간 기준)
 	void					Apply_InspectorRequest(const ANIM_INSPECTOR_REQUEST& tRequest);
+	// 스프라이트 창이 돌려준 레이어 조작을 반영하고, 캐릭터 컴포넌트에 보이는 레이어 목록을 다시 넘긴다
+	void					Apply_LayerRequest(const ANIM_SPRITE_LAYER_REQUEST& tRequest);
 	// 캐릭터 컴포넌트의 재생기 (스크럽·한 칸 이동 등 편집기 조작용)
 	CAnimPlayer&			Get_Player();
 
@@ -76,7 +97,9 @@ private:
 
 	ANIM_CLIP_EDIT_UI		m_tEditUI;
 
-	CAnimSpriteSet*			m_pSpriteSet{ nullptr };	// 미리보기용 sprite.json + 시트 (소유)
+	ComPtr<Device>			m_pDevice;					// 레이어(sprite.json)를 새로 읽을 때 쓴다
+	ComPtr<DeviceContext>	m_pContext;
+	std::vector<ANIM_SPRITE_LAYER>	m_vecLayers;		// 미리보기용 파츠 레이어. 0번이 캔버스, 피벗의 기준
 	ANIM_SPRITE_VIEW_UI		m_tSpriteViewUI;
 	CToolSpriteRenderer*	m_pRenderer{ nullptr };		// Scene 그리기 (소유. 두 번째 툴이 쓰면 셸로 옮긴다)
 

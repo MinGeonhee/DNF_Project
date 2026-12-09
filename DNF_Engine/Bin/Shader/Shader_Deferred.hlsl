@@ -1,6 +1,11 @@
 #include "../../../Shader/Default.hlsl"
 
-row_major float4x4 g_GlobalInvProjMatrix;
+cbuffer g_DeferredBuffer
+{
+    row_major float4x4 g_GlobalInvProjMatrix;
+    float4 g_vMtrlAmbient = float4(1.f, 1.f, 1.f, 1.f);
+    float4 g_vMtrlSpecular = float4(1.f, 1.f, 1.f, 1.f);
+};
 
 Texture2D g_DiffuseTexture;
 Texture2D g_NormalTexture;
@@ -9,8 +14,6 @@ Texture2D g_DepthTexture;
 Texture2D g_SpecularTexture;
 
 
-float4 g_vMtrlAmbient = float4(1.f, 1.f, 1.f, 1.f);
-float4 g_vMtrlSpecular = float4(1.f, 1.f, 1.f, 1.f);
 
 
 

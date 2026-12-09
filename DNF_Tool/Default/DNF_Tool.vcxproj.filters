@@ -23,9 +23,6 @@
     <Filter Include="10. Anim\01. Tool">
       <UniqueIdentifier>{7e2b9d4c-1f5a-4b3e-8c6d-0a9f2e7b5c41}</UniqueIdentifier>
     </Filter>
-    <Filter Include="13. Packer">
-      <UniqueIdentifier>{b6d3f0a2-7c41-4e9b-a5d8-2f1c9e6b4a73}</UniqueIdentifier>
-    </Filter>
     <Filter Include="99. ETC">
       <UniqueIdentifier>{c1e5b4a6-c294-48c8-bd2a-b71c3c8a1a00}</UniqueIdentifier>
     </Filter>
@@ -34,6 +31,9 @@
     </Filter>
     <Filter Include="98. pch">
       <UniqueIdentifier>{90ab7210-02b6-45c3-ba42-cfdc81521a37}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="10. Anim\13. Packer">
+      <UniqueIdentifier>{b6d3f0a2-7c41-4e9b-a5d8-2f1c9e6b4a73}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -92,10 +92,10 @@
       <Filter>01. Framework</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CPackTool.h">
-      <Filter>13. Packer</Filter>
+      <Filter>10. Anim\13. Packer</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CSpritePacker.h">
-      <Filter>13. Packer</Filter>
+      <Filter>10. Anim\13. Packer</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CToolSpriteRenderer.h">
       <Filter>01. Framework</Filter>
@@ -151,10 +151,10 @@
       <Filter>01. Framework</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CPackTool.cpp">
-      <Filter>13. Packer</Filter>
+      <Filter>10. Anim\13. Packer</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CSpritePacker.cpp">
-      <Filter>13. Packer</Filter>
+      <Filter>10. Anim\13. Packer</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CToolSpriteRenderer.cpp">
       <Filter>01. Framework</Filter>

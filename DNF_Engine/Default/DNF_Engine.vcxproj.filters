@@ -573,6 +573,9 @@
     <ClInclude Include="..\Public\ConstantBufferData.h">
       <Filter>01. Utility\06. ConstantBuffer\01. ConstantBufferData</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CSpriteSheet.h">
+      <Filter>01. Utility\11. Resource\01. Texture</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CTexture.h">
       <Filter>01. Utility\11. Resource\01. Texture</Filter>
     </ClInclude>
@@ -921,6 +924,9 @@
     </ClCompile>
     <ClCompile Include="..\Private\ConstantBufferData.cpp">
       <Filter>01. Utility\06. ConstantBuffer\01. ConstantBufferData</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CSpriteSheet.cpp">
+      <Filter>01. Utility\11. Resource\01. Texture</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CTexture.cpp">
       <Filter>01. Utility\11. Resource\01. Texture</Filter>

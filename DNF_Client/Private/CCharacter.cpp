@@ -1,32 +1,41 @@
 #include "pch.h"
 #include "CCharacter.h"
 #include "CGameManager.h"
-#include "CAvatar.h"
+#include "CTransform.h"
+#include "CSpriteSheet.h"
+#include "CVIBuffer_Rect.h"
+#include "CTexture.h"
+#include "CShader.h"
 
 USING(Client)
 USING(Engine)
 
 namespace
 {
-	constexpr float		SPRITE_SIZE = 500.f;	/* 아바타 그림은 전부 500 x 500 캔버스 */
+	const wchar_t*	SHADER_TAG	= L"Shader_Sprite";
+	const char*		RENDER_PASS	= "Default";
 }
 
 CCharacter::CCharacter(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
-	: CContainerObject(pDevice, pContext)
+	: CGameObject(pDevice, pContext)
 	, m_eCharacterType{CHARACTER_TYPE::END}
 	, m_ePlayerClass{PLAYER_CLASS::END}
 	, m_ePlayerJob{PLAYER_JOB::END}
 	, m_pSpriteAnimCom{nullptr}
+	, m_pShader{nullptr}
+	, m_pVIBuffer{nullptr}
 {
 }
 
 CCharacter::CCharacter(const CCharacter& Proto)
-	: CContainerObject(Proto)
+	: CGameObject(Proto)
 	, m_vecNeedAvatarType(Proto.m_vecNeedAvatarType)
 	, m_eCharacterType{ Proto.m_eCharacterType }
 	, m_ePlayerClass{ Proto.m_ePlayerClass }
 	, m_ePlayerJob{ Proto.m_ePlayerJob }
 	, m_pSpriteAnimCom{nullptr}
+	, m_pShader{nullptr}
+	, m_pVIBuffer{nullptr}
 {
 }
 
@@ -44,6 +53,7 @@ HRESULT CCharacter::Proto_Initialize(void* pProtoArg)
 
 HRESULT CCharacter::Clone_Initialize(void* pArg)
 {
+	/* Transform은 여기서 붙음. 크기는 1로 둘 것 : 조각의 픽셀 크기는 CSpriteSheet::Get_FrameWorld가 곱함 */
 	if (FAILED(__super::Clone_Initialize(pArg)))
 		return E_FAIL;
 
@@ -54,11 +64,10 @@ HRESULT CCharacter::Clone_Initialize(void* pArg)
 	m_ePlayerClass		= pCloneDesc->ePlayerClass;
 	m_ePlayerJob		= pCloneDesc->ePlayerJob;
 
-	/* 재생기를 먼저 만들어야 파츠에 넘겨줄 수 있음 */
 	if (FAILED(CCharacter::Ready_Component(pCloneDesc)))
 		return E_FAIL;
 
-	if (FAILED(CCharacter::Ready_PartObject(pCloneDesc)))
+	if (FAILED(CCharacter::Ready_AvatarLayer(pCloneDesc)))
 		return E_FAIL;
 
 	return S_OK;
@@ -72,63 +81,78 @@ HRESULT CCharacter::Ready_Component(const CLONE_DESC* pCloneDesc)
 		return E_FAIL;
 	m_pSpriteAnimCom = Get_Component<CSpriteAnimation>();
 
+	/* 모든 레이어가 같이 쓰는 사각형과 셰이더 */
+	if (FAILED(Add_Component<CVIBuffer_Rect>(GLOBAL, L"Proto_Component_VIBuffer_Rect", L"Com_VIBuffer", nullptr)))
+		return E_FAIL;
+	m_pVIBuffer = Get_Component<CVIBuffer_Rect>();
+
+	m_pShader = static_cast<CShader*>(m_pGameManager->ResourceManager_Get_Resource(SHADER_TAG, RESOURCE_TYPE::SHADER, true));
+	NULLPTR_RETURN_EFAIL(m_pShader);
+
 	return S_OK;
 }
 
-HRESULT CCharacter::Ready_PartObject(const CLONE_DESC* pCloneDesc)
+HRESULT CCharacter::Ready_AvatarLayer(const CLONE_DESC* pCloneDesc)
 {
 	NULLPTR_RETURN_EFAIL(pCloneDesc);
 
-	/* 이 직업이 쓰는 부위 중, 지금 입고 있는 것만 파츠로 만듦 */
+	/* 이 직업이 쓰는 부위 중, 지금 입고 있는 것만 레이어로 붙임 */
 	for (CHARACTER_AVATAR_TYPE eType : m_vecNeedAvatarType)
 	{
 		auto iter = pCloneDesc->mapAvatarLayerData.find(eType);
 		if (iter == pCloneDesc->mapAvatarLayerData.end()) continue;
 
-		CAvatar::CLONE_DESC tAvatarDesc{};
-		tAvatarDesc.PartObjectDesc_pContainerObject = this;
-		tAvatarDesc.tScale			= { SPRITE_SIZE, SPRITE_SIZE, 1.f };
-		tAvatarDesc.eAvatarType		= eType;
-		tAvatarDesc.vecAvatarLayerData	= iter->second;
-		tAvatarDesc.pSpriteAnimCom	= m_pSpriteAnimCom;
+		for (const auto& [wstrProtoName, iDepth] : iter->second)
+		{
+			/* 같은 타입을 여러 개 붙이므로 이름만 다르게. 붙인 순서 = Get_Component의 Index */
+			const uint32 iIndex = Cast_Uint(m_vecLayer.size());
+			if (FAILED(Add_Component<CSpriteSheet>(GLOBAL, wstrProtoName, L"Com_SpriteSheet_" + to_wstring(iIndex), nullptr)))
+				return E_FAIL;
 
-		CPartObject* pPart{ nullptr };
-		if (FAILED(Add_PartObject(GLOBAL, L"Proto_GameObject_Avatar", L"Part_Avatar_" + to_wstring(Cast_Uint(eType)), &tAvatarDesc, &pPart)))
-			return E_FAIL;
-		Safe_Release(pPart);	/* 파츠는 컨테이너의 map이 들고 있음. 여기서 받은 것은 바로 놓음 */
+			m_vecLayer.push_back({ Get_Component<CSpriteSheet>(iIndex), iDepth, eType });
+		}
 	}
+
+	/* 깊이가 작은 것부터 그려야 뒤에 깔림. 깊이가 같으면 넣은 순서 유지 */
+	std::stable_sort(m_vecLayer.begin(), m_vecLayer.end(),
+		[](const LAYER& tA, const LAYER& tB) { return tA.iDepth < tB.iDepth; });
 
 	return S_OK;
 }
 
-void CCharacter::Pre_Update(float DT)
-{
-	__super::Pre_Update(DT);
-}
-
 void CCharacter::Update(float DT)
 {
-	/* 재생기를 먼저 넘겨야 파츠들이 이번 프레임 번호를 봄 */
+	/* 재생기를 먼저 넘겨야 Render가 이번 프레임 번호를 봄 */
 	m_pSpriteAnimCom->Update(DT);
 
 	__super::Update(DT);
 }
 
-void CCharacter::Late_Update(float DT)
-{
-	__super::Late_Update(DT);
-}
-
 HRESULT CCharacter::Add_RenderGroup()
 {
-	/* CContainerObject::Add_RenderGroup은 본문이 주석이라 여기서 직접 등록. 파츠는 이 객체의 Render에서 같이 그려짐 */
 	return m_pGameManager->RenderManager_Add_RenderGroup(RENDER_GROUP::NONLIGHT, this);
 }
 
 HRESULT CCharacter::Render(FD CCameraObjectBase* pRenderCam)
 {
-	/* TODO : 지금은 파츠를 map 순서(이름순)대로 그림. 레이어별 그리기 순서 정렬은 장비 파츠를 만들 때 여기에 */
-	return __super::Render(pRenderCam);
+	const uint32	iFrame		= m_pSpriteAnimCom->Get_Frame();
+	const Float4x4&	matWorld	= Get_Component<CTransform>()->Get_matWorld();
+
+	for (const LAYER& tLayer : m_vecLayer)
+	{
+		/* 빈 프레임 : 이 레이어는 이번에 그리지 않음 */
+		const SPRITE_FRAME* pFrame = tLayer.pSheet->Get_Frame(iFrame);
+		if (nullptr == pFrame) continue;
+
+		if (FAILED(m_pShader->Set_GPU_Transform(tLayer.pSheet->Get_FrameWorld(*pFrame, matWorld))))						return E_FAIL;
+		if (FAILED(m_pShader->Set_GPU_ConstantBuffer("g_SpriteBuffer", &pFrame->vUVRect, sizeof(Float4))))				return E_FAIL;
+		if (FAILED(m_pShader->Set_GPU_Texture(tLayer.pSheet->Get_Texture()->GetShaderResourceView(pFrame->iSheet))))	return E_FAIL;
+		if (FAILED(m_pShader->Apply_Pass(RENDER_PASS)))																	return E_FAIL;
+		if (FAILED(m_pVIBuffer->Bind_Resource()))																		return E_FAIL;
+		if (FAILED(m_pVIBuffer->Draw()))																				return E_FAIL;
+	}
+
+	return S_OK;
 }
 
 void CCharacter::Add_ColliderGroup()
@@ -173,4 +197,6 @@ void CCharacter::Free()
 {
 	__super::Free();
 
+	/* 레이어의 시트는 컴포넌트라 __super::Free가 놓음. 셰이더만 복사본을 받았으므로 직접 놓음 */
+	Safe_Release(m_pShader);
 }

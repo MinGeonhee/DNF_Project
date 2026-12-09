@@ -12,7 +12,7 @@ USING(Tool)
 
 namespace
 {
-	using ordered_json = nlohmann::ordered_json;	// 키 순서 유지 (사람이 diff·검토하기 쉽게)
+	using ordered_json = nlohmann::ordered_json;	// 키 순서 유지 (사람이 diff, 검토하기 쉽게)
 
 	// ===== 공용 =====
 
@@ -45,7 +45,7 @@ namespace
 		DirectX::ScratchImage tConverted;
 		if (DXGI_FORMAT_R8G8B8A8_UNORM != pImage->format)
 		{
-			// 팔레트·회색조 PNG 등
+			// 팔레트, 회색조 PNG 등
 			if (FAILED(DirectX::Convert(*pImage, DXGI_FORMAT_R8G8B8A8_UNORM, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, tConverted)))
 				return false;
 			pImage = tConverted.GetImage(0, 0, 0);
@@ -176,6 +176,14 @@ namespace
 			if (!iIndex)
 				continue;
 			std::map<std::string, std::string> mapValues = Parse_KeyValues(strLine);
+
+			// 빈 프레임: Rabi가 자리(x, y, size)만 적고 left/top을 쓰지 않는다 ("(빈 프레임, 이미지 없음)").
+			// 프레임으로 넣지 않고 번호만 센다 → sprite.json에서 null (FORMAT.md 1절), 읽는 쪽은 그 프레임을 그리지 않는다
+			if (0 == mapValues.count("left") && 0 == mapValues.count("top"))
+			{
+				tImg.iMaxIndex = (std::max)(tImg.iMaxIndex, *iIndex);
+				continue;
+			}
 
 			SOURCE_FRAME tFrame;
 			tFrame.iIndex = *iIndex;
@@ -338,10 +346,15 @@ namespace
 
 	// ===== 출력 =====
 
-	// sprite.json: 사람이 diff·검토하기 쉽게 frames는 한 줄에 하나씩 (외부 AnimPacker와 같은 글자 모양)
+	// sprite.json: 사람이 diff, 검토하기 쉽게 frames는 한 줄에 하나씩 (외부 AnimPacker와 같은 글자 모양)
 	std::string Make_SpriteJson(const SOURCE_IMG& tImg, int32_t iPivotX, int32_t iPivotY,
-		const std::vector<std::string>& vecSheetFiles, const std::vector<PLACED_FRAME>& vecPlaced)
+		const std::vector<std::string>& vecSheetFiles, const std::vector<PACK_IMAGE>& vecSheets, const std::vector<PLACED_FRAME>& vecPlaced)
 	{
+		// 시트 픽셀 크기: 읽는 쪽이 PNG를 열지 않고 src → UV를 계산할 수 있게 같이 적는다
+		ordered_json tSheetSizes = ordered_json::array();
+		for (const PACK_IMAGE& tSheet : vecSheets)
+			tSheetSizes.push_back({ tSheet.iWidth, tSheet.iHeight });
+
 		std::vector<ordered_json> vecFrames(static_cast<size_t>(tImg.iMaxIndex + 1), nullptr);	// 빈 번호는 null
 		for (const PLACED_FRAME& tPlaced : vecPlaced)
 		{
@@ -358,6 +371,7 @@ namespace
 		strText += "\t\"canvas\": " + ordered_json({ tImg.iCanvasWidth, tImg.iCanvasHeight }).dump() + ",\n";
 		strText += "\t\"pivot\": " + ordered_json({ iPivotX, iPivotY }).dump() + ",\n";
 		strText += "\t\"sheets\": " + ordered_json(vecSheetFiles).dump() + ",\n";
+		strText += "\t\"sheetSizes\": " + tSheetSizes.dump() + ",\n";
 		strText += "\t\"frames\": [\n";
 		for (size_t i = 0; i < vecFrames.size(); ++i)
 			strText += "\t\t" + vecFrames[i].dump() + (i + 1 < vecFrames.size() ? ",\n" : "\n");
@@ -426,7 +440,7 @@ namespace
 			vecSheetFiles.push_back(strFile);
 		}
 
-		const std::string strJson = Make_SpriteJson(tImg, iPivotX, iPivotY, vecSheetFiles, vecPlaced);
+		const std::string strJson = Make_SpriteJson(tImg, iPivotX, iPivotY, vecSheetFiles, vecSheets, vecPlaced);
 		const std::string strJsonFile = tImg.strName + ".sprite.json";
 		std::ofstream tOut(tOutDir / path(std::u8string(strJsonFile.begin(), strJsonFile.end())), std::ios::binary);
 		tOut << strJson;
@@ -475,4 +489,30 @@ SPRITE_PACK_REPORT CSpritePacker::Pack(const SPRITE_PACK_DESC& tDesc)
 		tReport.vecLines.push_back(std::move(strLine));
 	}
 	return tReport;
+}
+
+bool CSpritePacker::Find_FootPivot(const wstring& wstrInputDir, int32_t& iOutX, int32_t& iOutY, std::string& strOutError)
+{
+	// ponytail: 프레임 하나만 필요하지만 Load_Input으로 IMG 전체를 읽는다. 느리면 첫 프레임만 읽도록 나눈다
+	SOURCE_IMG tImg;
+	if (!Load_Input(path(wstrInputDir), tImg, strOutError))
+		return false;
+
+	constexpr uint8_t MIN_ALPHA = 32;	// 흐린 가장자리, 그림자는 발로 보지 않는다
+	const SOURCE_FRAME& tFrame = tImg.mapFrames.begin()->second;
+	for (int32_t iRow = tFrame.iHeight - 1; iRow >= 0; --iRow)
+	{
+		const uint8_t* pRow = &tFrame.pSource->vecRGBA[(static_cast<size_t>(tFrame.iSrcY + iRow) * tFrame.pSource->iWidth + tFrame.iSrcX) * 4];
+		for (int32_t iCol = 0; iCol < tFrame.iWidth; ++iCol)
+		{
+			if (pRow[iCol * 4 + 3] <= MIN_ALPHA)
+				continue;
+			iOutX = (tImg.iCanvasWidth > 0 ? tImg.iCanvasWidth : 500) / 2;	// 캔버스 정보가 없으면 Pack_One과 같은 기본값
+			iOutY = tFrame.iTop + iRow + 1;
+			return true;
+		}
+	}
+
+	strOutError = "가장 앞 프레임(frame_" + std::to_string(tFrame.iIndex) + ")이 비어 있음";
+	return false;
 }

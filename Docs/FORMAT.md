@@ -1,6 +1,6 @@
 # 애니메이션 데이터 형식 (v2)
 
-엔진·툴·서버가 읽는 형식은 이 문서의 세 가지뿐이다. Rabi 같은 외부 툴의 출력은 패커만 읽는다.
+엔진, 툴, 서버가 읽는 형식은 이 문서의 세 가지뿐이다. Rabi 같은 외부 툴의 출력은 패커만 읽는다.
 
 ```
 [Rabi 출력] sheet.png + sheet_layout.txt  또는  frame_*.png + trim_offsets.txt
@@ -21,6 +21,7 @@
   "canvas": [500, 500],
   "pivot":  [250, 323],
   "sheets": ["ac_body0000_0.png"],
+  "sheetSizes": [[2048, 512]],
   "frames": [
     { "sheet": 0, "src": [2, 2, 33, 97], "origin": [231, 226] },
     null
@@ -32,6 +33,8 @@
 |---|---|
 | `canvas` | 원작 캔버스 크기. 모든 파츠가 같은 캔버스를 쓴다 |
 | `pivot` | 캔버스 안에서 캐릭터 발밑 위치. 그릴 때 이 점이 캐릭터 위치에 온다 |
+| `sheets` | 시트 PNG 파일 이름. 번호순 (`<이름>_0.png`, `<이름>_1.png` ...) |
+| `sheetSizes` | 각 시트의 픽셀 크기 `[w, h]`. `src`를 UV로 바꿀 때 쓴다 (PNG를 열지 않아도 됨). 없는 옛 파일은 다시 패킹한다 |
 | `frames[i]` | **원작 프레임 번호 i** 의 정보. 빈 프레임은 `null` |
 | `src` | 시트 안 영역 `[x, y, w, h]` |
 | `origin` | 원래 캔버스에서의 왼쪽 위 위치 `[left, top]` |
@@ -45,7 +48,7 @@ dstY = (posY - posZ) + (origin.y - pivot.y)        // y: 깊이, z: 높이
 
 ## 2. `<캐릭터>.anim.json` — 동작 표 (직접 작성, 캐릭터당 1개)
 
-파츠(몸체·상의·무기 …)는 프레임 구성이 같으므로 이 표 하나를 같이 쓴다.
+파츠(몸체, 상의, 무기 …)는 프레임 구성이 같으므로 이 표 하나를 같이 쓴다.
 
 ```json
 {
@@ -101,7 +104,7 @@ dstY = (posY - posZ) + (origin.y - pivot.y)        // y: 깊이, z: 높이
 | `superarmor` | — | 경직 무시 구간 |
 | `move` | vx, vz | 프레임마다 앞/위 이동량(px) |
 
-새 종류는 `tools/AnimEditor/EventTypes.cpp` 표에 한 줄 추가하면 편집기 트랙·상세 편집에 바로 나온다.
+새 종류는 `tools/AnimEditor/EventTypes.cpp` 표에 한 줄 추가하면 편집기 트랙, 상세 편집에 바로 나온다.
 
 ## 3. `<캐릭터>.character.json` — 레이어 구성
 

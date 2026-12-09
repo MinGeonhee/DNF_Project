@@ -61,15 +61,19 @@ HRESULT CToolSpriteRenderer::Draw_Sprite(const TOOL_SPRITE_DRAW& tDraw)
 {
 	NULLPTR_RETURN_EFAIL(tDraw.pSRV);
 
-	const Float4 vUVRect(tDraw.fU0, tDraw.fV0, tDraw.fU1, tDraw.fV1);
-	if (FAILED(m_pShader->Set_GPU_Vector(vUVRect, VAR_UV_RECT)))
+	if (FAILED(m_pShader->Set_GPU_Vector(tDraw.vUVRect, VAR_UV_RECT)))
 		return E_FAIL;
 	if (FAILED(m_pShader->Set_GPU_Texture(tDraw.pSRV)))
 		return E_FAIL;
 	if (FAILED(m_pShader->Set_GPU_Color(Color(1.f, 1.f, 1.f, tDraw.fAlpha))))
 		return E_FAIL;
 
-	return Draw_Quad(tDraw.fX, tDraw.fY, tDraw.fWidth, tDraw.fHeight, PASS_SPRITE);
+	// 크기와 위치는 엔진 CSpriteSheet가 계산한 월드를 그대로 쓴다
+	if (FAILED(m_pShader->Set_GPU_Transform(tDraw.matWorld)))	return E_FAIL;
+	if (FAILED(m_pShader->Apply_Pass(PASS_SPRITE)))				return E_FAIL;
+	if (FAILED(m_pVIBuffer->Bind_Resource()))					return E_FAIL;
+
+	return m_pVIBuffer->Draw();
 }
 
 HRESULT CToolSpriteRenderer::Draw_Rect(float fX, float fY, float fWidth, float fHeight, const Color& vColor)
@@ -92,12 +96,12 @@ HRESULT CToolSpriteRenderer::Draw_Frame(float fX, float fY, float fWidth, float 
 
 HRESULT CToolSpriteRenderer::Draw_Cross(float fX, float fY, float fScreenSize, const Color& vColor)
 {
-	// 피벗 픽셀(fX, fY ~ +1)을 가운데로 가로·세로 막대
-	const float fLine = 1.f / m_fZoom;
+	// (fX, fY)를 가운데로 가로, 세로 막대. 두께는 화면 3픽셀
+	const float fLine = 3.f / m_fZoom;
 	const float fHalf = fScreenSize / m_fZoom;
-	if (FAILED(Draw_Rect(fX - fHalf, fY, fHalf * 2.f + fLine, fLine, vColor)))
+	if (FAILED(Draw_Rect(fX - fHalf, fY - fLine * 0.5f, fHalf * 2.f, fLine, vColor)))
 		return E_FAIL;
-	return Draw_Rect(fX, fY - fHalf, fLine, fHalf * 2.f + fLine, vColor);
+	return Draw_Rect(fX - fLine * 0.5f, fY - fHalf, fLine, fHalf * 2.f, vColor);
 }
 
 HRESULT CToolSpriteRenderer::Draw_Quad(float fX, float fY, float fWidth, float fHeight, const char* pPass)
