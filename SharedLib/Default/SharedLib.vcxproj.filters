@@ -1,0 +1,63 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="00. Default">
+      <UniqueIdentifier>{3bdc5e68-9739-489e-8ee2-0130c058002d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="99. ETC">
+      <UniqueIdentifier>{e173f41d-6d1b-489d-bd9e-ba66d11d1648}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="98. pch">
+      <UniqueIdentifier>{c06a3ebf-63a5-4c89-8a0e-a18270bff55c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utill">
+      <UniqueIdentifier>{c564fbf1-c0eb-4c43-8ef0-1ccab61a3af6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utill\TileGrid">
+      <UniqueIdentifier>{c8a7f9ce-5473-4072-bbc1-9218a46e779c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utill\Collision">
+      <UniqueIdentifier>{e5ec6fc5-1395-44bb-a3d7-f260ccbb18d6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="98. pch\Macro">
+      <UniqueIdentifier>{60c39945-3fc4-43f6-b17a-8e66b985c9e1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="98. pch\Math">
+      <UniqueIdentifier>{14c56fa7-88c0-44c4-917e-951ffec60e11}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="framework.h">
+      <Filter>99. ETC</Filter>
+    </ClInclude>
+    <ClInclude Include="pch.h">
+      <Filter>98. pch</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Collision.h">
+      <Filter>01. Utill\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CTileGrid.h">
+      <Filter>01. Utill\TileGrid</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\SharedMath.h">
+      <Filter>98. pch\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\SharedLib_Macro.h">
+      <Filter>98. pch\Macro</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="pch.cpp">
+      <Filter>98. pch</Filter>
+    </ClCompile>
+    <ClCompile Include="SharedLib.cpp">
+      <Filter>00. Default</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\Collision.cpp">
+      <Filter>01. Utill\Collision</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CTileGrid.cpp">
+      <Filter>01. Utill\TileGrid</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

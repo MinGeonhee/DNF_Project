@@ -15,6 +15,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ServerLib", "ServerLib\Defa
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DNF_Tool", "DNF_Tool\Default\DNF_Tool.vcxproj", "{1E24FFBA-2B41-47BA-B839-6575CB34D1A4}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SharedLib", "SharedLib\Default\SharedLib.vcxproj", "{492648BA-F1D6-46FC-BBC0-21169745F526}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -41,6 +43,10 @@ Global
 		{1E24FFBA-2B41-47BA-B839-6575CB34D1A4}.Debug|x64.Build.0 = Debug|x64
 		{1E24FFBA-2B41-47BA-B839-6575CB34D1A4}.Release|x64.ActiveCfg = Release|x64
 		{1E24FFBA-2B41-47BA-B839-6575CB34D1A4}.Release|x64.Build.0 = Release|x64
+		{492648BA-F1D6-46FC-BBC0-21169745F526}.Debug|x64.ActiveCfg = Debug|x64
+		{492648BA-F1D6-46FC-BBC0-21169745F526}.Debug|x64.Build.0 = Debug|x64
+		{492648BA-F1D6-46FC-BBC0-21169745F526}.Release|x64.ActiveCfg = Release|x64
+		{492648BA-F1D6-46FC-BBC0-21169745F526}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
