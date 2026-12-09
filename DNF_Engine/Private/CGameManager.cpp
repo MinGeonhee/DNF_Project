@@ -30,7 +30,7 @@ CGameManager::CGameManager()
 	,  m_pInputManager(nullptr) , m_pRenderManger(nullptr) , m_pCameraManager(nullptr) , m_pRenderStateManager(nullptr)
 	, m_pScreenShotManager(nullptr) , m_pPipeLine(nullptr) , m_iTotalSceneNum{}, m_iTotalRenderGroupNum{}, m_iDefaultWinSizeX{}, m_iDefaultWinSizeY{}
 	, m_pLightManager(nullptr),m_isDebugMode{false} , m_pResourceManager(nullptr) , m_pCellManager(nullptr) , m_pPlayerManager(nullptr), m_pCollisionManager(nullptr)
-	, m_pUIManager(nullptr), m_pFontManager(nullptr) , m_pRenderTargetManager(nullptr)
+	, m_pUIManager(nullptr), m_pFontManager(nullptr) , m_pRenderTargetManager(nullptr), m_pEventBus(nullptr)
 {
 }
 
@@ -46,6 +46,10 @@ HRESULT CGameManager::Initialize_Engine(const Engine_Desc& tEngineDesc, ComPtr<D
 	m_iDefaultWinSizeX = tEngineDesc.tGraphicDevice_Desc.iWinSizeX;
 	m_iDefaultWinSizeY = tEngineDesc.tGraphicDevice_Desc.iWinSizeY;
 	m_iTotalSceneNum = tEngineDesc.tGameObjectManager_Desc.iTotalSceneNum;
+
+	// EventBus
+	m_pEventBus = CEventBus::Create();
+	NULLPTR_RETURN_EFAIL(m_pEventBus);
 
 	//Time Manager
 	m_pTimerManager = CTimeManger::Create();
@@ -1189,7 +1193,7 @@ void CGameManager::Release_Manager()
 	Safe_Release(m_pPipeLine);
 	Safe_Release(m_pInputManager);
 	Safe_Release(m_pGraphicDevice);
-
+	Safe_Release(m_pEventBus);
 
 	CGameManager::GetInstance()->DestroyInstance();
 }
