@@ -53,7 +53,7 @@ private:
 
 public:
 	static CToolCharacter*		Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
-	virtual Engine::CGameObject*	Clone(void* pArg) override;
+	virtual Engine::CGameObject*Clone(void* pArg) override;
 	virtual void				Free() override;
 };
 

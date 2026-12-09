@@ -42,8 +42,9 @@ HRESULT CToolCharacter::Clone_Initialize(void* pArg)
 	if (FAILED(__super::Clone_Initialize(pArg)))
 		return E_FAIL;
 
-	if (FAILED(Add_Component(GLOBAL, CAnimSpriteComponent::PROTO_KEY, COM_ANIM_SPRITE, nullptr, Cast_AddCom(m_pAnimCom))))
+	if (FAILED(Add_Component<CAnimSpriteComponent>(GLOBAL, CAnimSpriteComponent::PROTO_KEY, COM_ANIM_SPRITE, nullptr)))
 		return E_FAIL;
+	m_pAnimCom = Get_Component<CAnimSpriteComponent>();	// 소유는 컴포넌트 목록 (참조를 올리지 않는다)
 
 	return S_OK;
 }
@@ -78,7 +79,7 @@ void CToolCharacter::Update(float fTimeDelta)
 void CToolCharacter::Render_Sprite(CToolSpriteRenderer& tRenderer) const
 {
 	// 화면 피벗 = (x, y - z): 높이(점프)만큼 위로 그린다
-	const Float4 vPosition = m_pTransformCom->Get_State_ToStore(STATE::POSITION);
+	const Float4 vPosition = Get_Component<CTransform>()->Get_State_ToStore(STATE::POSITION);
 	const float fPivotX = vPosition.x;
 	const float fPivotY = vPosition.y - vPosition.z;
 
@@ -90,7 +91,7 @@ void CToolCharacter::Render_Sprite(CToolSpriteRenderer& tRenderer) const
 CToolCharacter* CToolCharacter::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 {
 	CToolCharacter* pInstance = new CToolCharacter(pDevice, pContext);
-	if (FAILED(pInstance->Proto_Initialize()))
+	if (FAILED(pInstance->Proto_Initialize(nullptr)))
 	{
 		Safe_Release(pInstance);
 		return nullptr;
@@ -111,7 +112,5 @@ Engine::CGameObject* CToolCharacter::Clone(void* pArg)
 
 void CToolCharacter::Free()
 {
-	__super::Free();	// 컴포넌트 목록·Transform 해제
-
-	Safe_Release(m_pAnimCom);	// Add_Component가 멤버 몫으로 올린 참조
+	__super::Free();	// 컴포넌트 목록, Transform 해제 (m_pAnimCom도 여기서 해제된다)
 }

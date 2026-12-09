@@ -45,7 +45,7 @@ bool CAnimSpriteComponent::Build_DrawCmd(float fPivotX, float fPivotY, bool bFli
 CAnimSpriteComponent* CAnimSpriteComponent::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 {
 	CAnimSpriteComponent* pInstance = new CAnimSpriteComponent(pDevice, pContext);
-	if (FAILED(pInstance->Proto_Initialize()))
+	if (FAILED(pInstance->Proto_Initialize(nullptr)))
 	{
 		Safe_Release(pInstance);
 		return nullptr;
