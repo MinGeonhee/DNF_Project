@@ -168,6 +168,16 @@ public:
     HRESULT         PrototypeManager_Add_Prototype(PROTOTYPE_TYPE eAddProtoType, uint32 iAddProtoSceneID, const wstring& strAddProtoKey, CBase* pPrototype);
     HRESULT         PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE eProtoType, const wstring& strAddProtoKey, CBase* pPrototype);
 
+#pragma region EventBus
+    template<typename Tag, typename Func>
+    CSubscription       EventBus_Subscribe(Func&& func);
+    template<typename Tag, typename T, typename C, typename... Args>
+    CSubscription       EventBus_Subscribe(T* pObj, void (C::* memFunc)(Args...));
+    template<typename Tag, typename T, typename C, typename... Args>
+    CSubscription       EventBus_Subscribe(T* pObj, void (C::* memFunc)(Args...) const);
+    template<typename Tag, typename... Arg>
+    void                EventBus_Broadcast(Arg&&... args);
+#pragma endregion
 
 
 
@@ -443,6 +453,7 @@ private:
     CCellManager*               m_pCellManager;
     CLightManager*              m_pLightManager;
     CFontManager*               m_pFontManager;
+    CEventBus*                  m_pEventBus;
 private:
     uint32                      m_iDefaultWinSizeX;
     uint32                      m_iDefaultWinSizeY;	
@@ -459,3 +470,24 @@ public:
 
 NS_END
 
+template<typename Tag, typename Func>
+inline CSubscription CGameManager::EventBus_Subscribe(Func&& func)
+{
+    return m_pEventBus->Add_Lambda<Tag>(std::forward<Func>(func));
+}
+
+template<typename Tag, typename T, typename C, typename ...Args>
+inline CSubscription CGameManager::EventBus_Subscribe(T* pObj, void(C::* memFunc)(Args...))
+{
+    return m_pEventBus->Add_MemFunc<Tag>(pObj, memFunc);
+}
+template<typename Tag, typename T, typename C, typename... Args>
+inline CSubscription CGameManager::EventBus_Subscribe(T* pObj, void (C::* memFunc)(Args...) const)
+{
+    return m_pEventBus->Add_MemFunc<Tag>(pObj, memFunc);
+}
+template<typename Tag, typename ...Arg>
+inline void CGameManager::EventBus_Broadcast(Arg && ...args)
+{
+    m_pEventBus->Broadcast<Tag>(std::forward<Arg>(args)...);
+}
