@@ -44,4 +44,62 @@ void CSimulationState::Build_TestGrid()
 	m_strGridError.clear();
 	m_optGrid = Shared::CTileGrid::Create(Shared::VEC2{ 0.f, 0.f }, TEST_TILE_SIZE, TEST_GRID_WIDTH, TEST_GRID_HEIGHT,
 										  std::move(vecFlags), &m_strGridError);
+
+	Run_Query();	// 격자가 바뀌었으니 격자를 쓰는 모드의 결과도 다시 구한다
+}
+
+void CSimulationState::Set_Mode(SIMULATION_MODE eMode)
+{
+	if (eMode == m_eMode)
+		return;
+
+	m_eMode = eMode;
+	Run_Query();
+}
+
+void CSimulationState::Set_Input(const SIMULATION_QUERY_INPUT& tInput)
+{
+	m_tInput = tInput;
+	Run_Query();
+}
+
+void CSimulationState::Run_Query()
+{
+	m_tResult = SIMULATION_QUERY_RESULT{};
+
+	const Shared::VEC2 vDelta{ m_tInput.vEnd.fX - m_tInput.vStart.fX, m_tInput.vEnd.fY - m_tInput.vStart.fY };
+	const Shared::AABB2 tMover = Make_Box(m_tInput.vStart, m_tInput.vMoverSize);
+	const Shared::AABB2 tObstacle = Make_Box(m_tInput.vObstacleCenter, m_tInput.vObstacleSize);
+
+	switch (m_eMode)
+	{
+	case SIMULATION_MODE::RAY_BOX:
+		m_tResult.optHit = Shared::Raycast_Box(m_tInput.vStart, vDelta, tObstacle);
+		m_tResult.bRan = true;
+		break;
+
+	case SIMULATION_MODE::SWEEP_BOX:
+		m_tResult.optHit = Shared::Sweep_Box(tMover, vDelta, tObstacle);
+		m_tResult.bRan = true;
+		break;
+
+	case SIMULATION_MODE::SWEEP_GRID:
+		if (m_optGrid.has_value())
+		{
+			m_tResult.optHit = Shared::Sweep_Grid(tMover, vDelta, *m_optGrid);
+			m_tResult.bRan = true;
+		}
+		break;
+
+	case SIMULATION_MODE::MOVE_SLIDE:
+		if (m_optGrid.has_value())
+		{
+			m_tResult.tMove = Shared::Move_WithSlide(tMover, vDelta, *m_optGrid);
+			m_tResult.bRan = true;
+		}
+		break;
+
+	default:
+		break;
+	}
 }

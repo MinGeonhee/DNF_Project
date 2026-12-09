@@ -24,7 +24,7 @@ struct SIMULATION_VIEW
 	}
 };
 
-// 이번 프레임의 마우스 위치 (Scene 창을 그린 뒤 한 번 구해 오버레이·패널이 같이 읽는다)
+// 이번 프레임의 마우스 위치 (Scene 창을 그린 뒤 한 번 구해 입력·오버레이·패널이 같이 읽는다)
 struct SIMULATION_MOUSE
 {
 	bool			bInScene{ false };		// 이미지 위인가 (레터박스·Scene 밖이면 false)
@@ -33,7 +33,7 @@ struct SIMULATION_MOUSE
 };
 
 // Simulation 탭: SharedLib(맵 충돌 등)의 함수를 호출하고 결과를 Scene 창 위에 그린다 ("클라 역할").
-// 계산·SharedLib 호출은 CSimulationState만 한다. 이 클래스는 상태를 읽어 그리기만 한다.
+// 계산·SharedLib 호출은 CSimulationState만 한다. 이 클래스는 입력을 상태에 넘기고, 상태를 읽어 그리기만 한다.
 class CSimulationTool final : public CToolBase
 {
 private:
@@ -49,14 +49,28 @@ public:
 private:
 	// 격자 전체가 화면에 들어오게 보기를 맞춘다. 격자가 없으면 배율 1, 원점 (0, 0)
 	void					Fit_ViewToGrid();
+	// Scene 위 마우스: 왼쪽 클릭·드래그 = 시작점(박스 위치), 오른쪽 = 끝점
+	void					Handle_SceneInput(const SIMULATION_MOUSE& tMouse);
+
 	// Scene 이미지 위에 디버그 도형을 그린다 (창을 같은 이름으로 다시 열어 이어 그린다)
 	void					Draw_SceneOverlay(const SIMULATION_MOUSE& tMouse);
+	void					Draw_Grid(ImDrawList* pDrawList, const SIMULATION_MOUSE& tMouse) const;
+	void					Draw_RayBox(ImDrawList* pDrawList) const;
+	void					Draw_SweepQuery(ImDrawList* pDrawList) const;	// 박스 스윕·격자 스윕 공용
+	void					Draw_MoveSlide(ImDrawList* pDrawList) const;
+
 	void					Draw_PanelWindow(const SIMULATION_MOUSE& tMouse);
+	void					Draw_QueryPanel();
+	void					Draw_ResultPanel() const;
+
+	// 월드 → 화면. 이번 프레임에 Scene 이미지가 있을 때만 부른다 (없으면 (0, 0))
+	ImVec2					World_To_Screen(const Shared::VEC2& vWorld) const;
 
 private:
 	CToolViewport*			m_pViewport{ nullptr };			// 셸 소유, 빌려 씀
 	CSimulationState		m_tState;
 	SIMULATION_VIEW			m_tView;
+	int32					m_iDragButton{ -1 };			// Scene에서 누르기 시작한 마우스 버튼 (없으면 -1)
 
 public:
 	static CSimulationTool*	Create() { return new CSimulationTool(); }
