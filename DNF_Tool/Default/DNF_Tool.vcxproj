@@ -114,7 +114,7 @@
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/;../../SharedLib/Public/;</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/execution-charset:utf-8 %(AdditionalOptions)</AdditionalOptions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
@@ -136,7 +136,7 @@
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/;../../SharedLib/Public/;</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/execution-charset:utf-8 %(AdditionalOptions)</AdditionalOptions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
@@ -198,6 +198,11 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\SharedLib\Default\SharedLib.vcxproj">
+      <Project>{492648ba-f1d6-46fc-bbc0-21169745f526}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

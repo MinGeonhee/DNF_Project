@@ -50,7 +50,7 @@
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../Public\;../../EngineSDK/Inc;../../ServerLib/Public/;../../Protocol/;../../Library/ImGui/Header/;../../Library/SimpleMath/;../../Library/DirectTex/Include/;../../Library/DirectXTK/Include/;../../SharedLib/Public/;</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
     <Link>
@@ -105,6 +105,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\ServerLib\Default\ServerLib.vcxproj">
       <Project>{1fd4aa7b-43a7-42fe-ac75-6cc15b508a3b}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\SharedLib\Default\SharedLib.vcxproj">
+      <Project>{492648ba-f1d6-46fc-bbc0-21169745f526}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

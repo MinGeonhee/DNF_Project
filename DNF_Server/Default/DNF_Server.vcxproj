@@ -44,7 +44,7 @@
       <SDLCheck>true</SDLCheck>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>../../ServerLib/Public/;../../Protocol/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>../../ServerLib/Public/;../../Protocol/;../../SharedLib/Public/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -76,6 +76,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\ServerLib\Default\ServerLib.vcxproj">
       <Project>{1fd4aa7b-43a7-42fe-ac75-6cc15b508a3b}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\SharedLib\Default\SharedLib.vcxproj">
+      <Project>{492648ba-f1d6-46fc-bbc0-21169745f526}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
