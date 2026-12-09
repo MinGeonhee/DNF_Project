@@ -5,6 +5,7 @@
 #include "CEmptyTool.h"
 #include "CAnimTool.h"
 #include "CPackTool.h"
+#include "CSimulationTool.h"
 
 USING(Tool)
 USING(Engine)
@@ -54,6 +55,7 @@ HRESULT CToolApp::Initialize()
 	if (FAILED(m_pToolShell->Register_Tool<CPackTool>()))				return E_FAIL;
 	if (FAILED(m_pToolShell->Register_Tool<CEmptyTool>("Effect")))		return E_FAIL;
 	if (FAILED(m_pToolShell->Register_Tool<CEmptyTool>("Map")))			return E_FAIL;
+	if (FAILED(m_pToolShell->Register_Tool<CSimulationTool>()))		return E_FAIL;
 
 	return S_OK;
 }

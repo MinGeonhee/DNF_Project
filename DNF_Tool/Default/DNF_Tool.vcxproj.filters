@@ -22,6 +22,9 @@
     <Filter Include="13. Packer">
       <UniqueIdentifier>{b6d3f0a2-7c41-4e9b-a5d8-2f1c9e6b4a73}</UniqueIdentifier>
     </Filter>
+    <Filter Include="14. Simulation">
+      <UniqueIdentifier>{c2feb59f-c90c-4331-a520-c319ff57a20c}</UniqueIdentifier>
+    </Filter>
     <Filter Include="99. ETC">
       <UniqueIdentifier>{c1e5b4a6-c294-48c8-bd2a-b71c3c8a1a00}</UniqueIdentifier>
     </Filter>
@@ -93,6 +96,9 @@
     <ClInclude Include="..\Public\CSpritePacker.h">
       <Filter>13. Packer</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CSimulationTool.h">
+      <Filter>14. Simulation</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CToolSpriteRenderer.h">
       <Filter>01. Framework</Filter>
     </ClInclude>
@@ -151,6 +157,9 @@
     </ClCompile>
     <ClCompile Include="..\Private\CSpritePacker.cpp">
       <Filter>13. Packer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CSimulationTool.cpp">
+      <Filter>14. Simulation</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CToolSpriteRenderer.cpp">
       <Filter>01. Framework</Filter>

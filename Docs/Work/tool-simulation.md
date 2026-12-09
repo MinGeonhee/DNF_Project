@@ -10,7 +10,7 @@
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| 1 | `CSimulationTool` 골격 (탭 등록, `Scene##Simulation` 창, 빈 패널). SharedLib 헤더 include·함수 호출 한 번으로 링크 확인 | 대기 |
+| 1 | `CSimulationTool` 골격 (탭 등록, `Scene##Simulation` 창, 빈 패널). SharedLib 헤더 include·함수 호출 한 번으로 링크 확인 | 완료 (2026-12-09, Release·Debug 빌드·링크·실행 확인) |
 | 2 | 테스트 격자 표시: 칸 색(이동 가능/막힘), 마우스 아래 칸 좌표·월드 좌표 표시 | 대기 |
 | 3 | 모드별 질의 시각화: 레이 대 박스 / 박스 스윕 / 격자 스윕 / 이동과 슬라이드 | 대기 |
 | 4 | Dummy 박스 연속 이동: 키 입력으로 매 틱 `Move_WithSlide` 호출, 벽 따라 미끄러짐 확인 | 대기 |
@@ -51,6 +51,7 @@
 
 | # | 시나리오 | 기대 결과 | 결과 |
 |---|---|---|---|
+| 0 | (1단계) Simulation 탭으로 전환 | 맨 오른쪽에 Simulation 탭. Scene 창과 "시뮬레이션" 패널이 보이고, 패널에 "SharedLib 연결됨", "링크 확인 (Raycast_Box): 닿지 않음" (빈 구현). 다른 탭 갔다 와도 그대로 | 사용자 확인 필요 |
 | 1 | Simulation 탭으로 전환 | 테스트 격자가 보이고, 막힌 칸이 구분된다. 다른 탭 갔다 와도 상태 유지 | 사용자 확인 필요 |
 | 2 | 마우스를 격자 위로 움직임 | 패널에 칸 좌표·월드 좌표. 왼쪽 위 칸이 (0, 0), 아래로 갈수록 y 증가 | 사용자 확인 필요 |
 | 3 | SharedLib 함수가 비어 있는 상태로 각 모드 실행 | 크래시 없이 "닿지 않음"으로 표시 | 사용자 확인 필요 |
@@ -78,5 +79,7 @@
 ## 메모
 
 - SharedLib 참조는 사용자가 이미 추가했다. 1단계에서 DNF_Tool.vcxproj를 다시 고치지 않는다. 새 파일 등록(`.vcxproj`/`.filters`)은 여전히 승인 대상이다 (CLAUDE.md 5절).
-- (확인 필요) DNF_Server·DNF_Client vcxproj의 `LanguageStandard`가 아직 `stdcpp17`이다 (CLAUDE.md 9절은 C++20). SharedLib 헤더는 지금 C++17 범위라 빌드는 되지만, C++20 기능을 헤더에 쓰기 전에 맞춰야 한다. 사용자 처리.
+- 1단계 링크 확인 호출(`CSimulationTool::Initialize`의 `Raycast_Box` 한 번)은 2단계에서 시뮬 상태로 대체한다.
+- 툴 `.cpp`는 `USING(Engine)`을 쓰고 엔진에도 `RAY_HIT`가 있으므로, 툴 코드에서는 `USING(Shared)`를 하지 않고 `Shared::`를 붙인다.
+- SharedLib 요청 (사용자 작성, 3단계 격자 스윕 표시에 필요): `Sweep_Grid` 결과에 닿은 칸(`CELL_COORD`), 검사 칸 범위를 구하는 `CTileGrid` 함수 (툴과 `Sweep_Grid`가 같은 경계 규칙을 쓰도록). 없으면 칸 강조·범위 표시만 비워 둔다.
 - 이 탭은 이후 보스 시뮬로 커진다: 틱 제어(재생·정지·한 틱 진행), Dummy 입력, 패턴 강제 실행, 히트박스 표시, 애니메이션 재생(AnimCore). 애니메이션 선택은 패턴 데이터가 정하고, 툴·클라는 이벤트를 받아 재생만 한다.
