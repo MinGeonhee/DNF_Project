@@ -7,10 +7,10 @@ NS_BEGIN(Engine)
 class CBounding_Sphere final: public CBounding
 {
 public:
-	typedef struct Bounding_Sphere_Desc : public CBounding::BOUDING_DESC
+	typedef struct Make_Desc : public CBounding::MAKE_DESC
 	{
 		float fRadius{0.5f};
-	}BOUNDING_SPHERE_DESC;
+	}MAKE_DESC;
 private:
 	explicit CBounding_Sphere(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	virtual ~CBounding_Sphere() {}

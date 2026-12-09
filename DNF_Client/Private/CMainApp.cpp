@@ -2,7 +2,8 @@
 #include "CMainApp.h"
 #include "CGameManager.h"
 #include "Packet.h"
-#include "CTestWorld.h"
+#include "CLoading.h"
+#include "CTitle_Scene.h"
 
 USING(Client)
 USING(Engine)
@@ -41,8 +42,13 @@ HRESULT CMainApp::Initialize()
 	/* server off = keep running offline (values are sent once a connection exists) */
 	m_pGameManager->Net_Connect(Net::DEFAULT_SERVER_IP, Proto::SERVER_PORT);
 
-	m_pTestWorld = CTestWorld::Create(m_pDevice, m_pContext);
-	NULLPTR_RETURN_EFAIL(m_pTestWorld);
+	/* Scene Register 등록 */
+	if (FAILED(Ready_RegisterSceneFactory()))
+		return E_FAIL;
+
+	/* 로딩 씬을 거쳐서 Title 로 들어감 */
+	if (FAILED(Ready_Scene(SCENEID::TITLE)))
+		return E_FAIL;
 
 	return S_OK;
 }
@@ -52,7 +58,6 @@ void CMainApp::Update(float DT)
 	m_pGameManager->Pre_Update_Engine(DT);
 
 	m_pGameManager->Update_Engine(DT);
-	m_pTestWorld->Update(DT);
 	m_pGameManager->Late_Update_Engine(DT);
 	m_pGameManager->Add_RenderGroup();
 }
@@ -63,9 +68,37 @@ HRESULT CMainApp::Render()
 
 	m_pGameManager->Draw();
 
-	m_pTestWorld->Render();
-
 	m_pGameManager->EndFrame();
+
+	return S_OK;
+}
+
+HRESULT CMainApp::Ready_RegisterSceneFactory()
+{
+	if (FAILED(m_pGameManager->SceneManager_Register_SceneFactory(Cast_Int(SCENEID::LOADING),
+		[=](const CreateScene_Desc& tCreateScene_Desc) -> CScene* { return CLoading::Create(tCreateScene_Desc, m_pDevice, m_pContext); }
+	)))
+		return E_FAIL;
+
+	if (FAILED(m_pGameManager->SceneManager_Register_SceneFactory(Cast_Int(SCENEID::TITLE),
+		[=](const CreateScene_Desc& tCreateScene_Desc) -> CScene* { return CTitle_Scene::Create(tCreateScene_Desc, m_pDevice, m_pContext); }
+	)))
+		return E_FAIL;
+
+	return S_OK;
+}
+
+HRESULT CMainApp::Ready_Scene(SCENEID eType)
+{
+	CreateScene_Desc tDesc{};
+	tDesc.eIsPop = SCENE_ISPOP::NO;
+	tDesc.iMakeSceneNum = Cast_Uint(SCENEID::LOADING);
+	tDesc.isNeedSceneOverLay = false;
+	tDesc.iNextSceneNum_ForLoading = Cast_Uint(eType);
+	tDesc.iNextSceneNum_NeedOverLay_ForLoading = false;
+	tDesc.wstrNextScene_SceneDataPath = L"";
+
+	m_pGameManager->SceneManager_RequestChangeScene(tDesc);
 
 	return S_OK;
 }
@@ -86,8 +119,6 @@ CMainApp* CMainApp::Create()
 void CMainApp::Free()
 {
 	__super::Free();
-
-	Safe_Release(m_pTestWorld);
 
 	m_pGameManager->Release_Manager();
 

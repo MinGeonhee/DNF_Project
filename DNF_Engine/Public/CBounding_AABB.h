@@ -6,10 +6,10 @@ NS_BEGIN(Engine)
 class CBounding_AABB final: public CBounding
 {
 public:
-	typedef struct Bounding_AABB_Desc : public CBounding::BOUDING_DESC
+	typedef struct Make_Desc : public CBounding::MAKE_DESC
 	{
 		Float3 vLocalExtents{ 1.f,1.f,1.f };
-	}BOUNDING_AABB_DESC;
+	}MAKE_DESC;
 private:
 	CBounding_AABB(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	virtual ~CBounding_AABB() {}

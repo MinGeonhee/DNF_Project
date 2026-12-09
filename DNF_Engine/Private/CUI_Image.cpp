@@ -22,9 +22,9 @@ CUI_Image::~CUI_Image()
 {
 }
 
-HRESULT	CUI_Image::Proto_Initialize()
+HRESULT	CUI_Image::Proto_Initialize(void* pProtoArg)
 {
-	if (FAILED(__super::Proto_Initialize()))
+	if (FAILED(__super::Proto_Initialize(pProtoArg)))
 		return E_FAIL;
 
 
@@ -40,7 +40,7 @@ HRESULT CUI_Image::Clone_Initialize(void* pArg)
 	if (FAILED(__super::Clone_Initialize(pArg)))
 		return E_FAIL;
 
-	UI_IMAGE_DESC* pDesc = static_cast<UI_IMAGE_DESC*>(pArg);
+	CLONE_DESC* pDesc = static_cast<CLONE_DESC*>(pArg);
 
 
 	m_iTextureIndex = pDesc->iTextureIndex;
@@ -117,11 +117,11 @@ HRESULT CUI_Image::Render(CCanvas* pCanvas)
 }
 
 
-CUI_Image* CUI_Image::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CUI_Image* CUI_Image::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg)
 {
 	CUI_Image* pImage = new CUI_Image(pDevice, pContext);
 
-	if (FAILED(pImage->Proto_Initialize()))
+	if (FAILED(pImage->Proto_Initialize(pProtoArg)))
 	{
 		Safe_Release(pImage);
 		MSG_BOX("UI_Image is failed to Create");

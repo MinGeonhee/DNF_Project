@@ -277,7 +277,7 @@ CCameraObjectBase* CCameraManager::Get_Camera(const wstring& strKey, UPDATE_MODE
 	return Find_Camera(strKey,eUpdateMode);
 }
 
-HRESULT CCameraManager::MakeDefaultCamera(const CDefaultCameraObject::DefaultCameraObject_Dest* pDefaultCameraDest)
+HRESULT CCameraManager::MakeDefaultCamera(const CDefaultCameraObject::Make_Desc* pDefaultCameraDest)
 {
 	CDefaultCameraObject* pDefaultCamera = CDefaultCameraObject::Create(m_pDevice, m_pDeviceContext , (void*)pDefaultCameraDest);
 	
@@ -288,7 +288,7 @@ HRESULT CCameraManager::MakeDefaultCamera(const CDefaultCameraObject::DefaultCam
 	return S_OK;
 }
 
-HRESULT CCameraManager::MakeDefaultUICamera(const CUICameraObject::UICameraObject_Desc* pUICameraDest)
+HRESULT CCameraManager::MakeDefaultUICamera(const CUICameraObject::Make_Desc* pUICameraDest)
 {
 	CUICameraObject* pUICamera = CUICameraObject::Create(m_pDevice, m_pDeviceContext, (void*)pUICameraDest);
 

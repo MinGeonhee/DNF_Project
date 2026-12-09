@@ -12,7 +12,7 @@ CVIBuffer_Particle_Rect::CVIBuffer_Particle_Rect(const CVIBuffer_Particle_Rect& 
 
 }
 
-HRESULT	CVIBuffer_Particle_Rect::Proto_Initialize(const VIBUFFER_PARTICLE_RECT_DESC* pInitialDesc)
+HRESULT	CVIBuffer_Particle_Rect::Proto_Initialize(const PROTO_DESC* pInitialDesc)
 {
 	m_iStrideVertex = sizeof(VTXPOSTEX);
 	m_iCountVertex = 4;					
@@ -159,7 +159,7 @@ HRESULT	CVIBuffer_Particle_Rect::Clone_Initialize(void* pArg)
 
 /* Particle 버퍼를 미리 생성가능하게끔?된거같은데 */
 
-CVIBuffer_Particle_Rect* CVIBuffer_Particle_Rect::Create(const VIBUFFER_PARTICLE_RECT_DESC* pInitialDesc,ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CVIBuffer_Particle_Rect* CVIBuffer_Particle_Rect::Create(const PROTO_DESC* pInitialDesc,ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 {
     CVIBuffer_Particle_Rect* pParticleRect = new CVIBuffer_Particle_Rect(pDevice, pContext);
 

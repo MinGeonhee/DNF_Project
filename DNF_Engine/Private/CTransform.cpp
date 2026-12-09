@@ -22,7 +22,7 @@ CTransform::~CTransform()
 {
 }
 
-HRESULT CTransform::Proto_Initialize()
+HRESULT CTransform::Proto_Initialize(void* pProtoArg)
 {
     return S_OK;
 }
@@ -861,11 +861,11 @@ void CTransform::Set_UIPosition(const D3D11_VIEWPORT& tViewPortDesc, const UI_RA
 
 
 
-CTransform* CTransform::Create(ComPtr<Device> pDevice , ComPtr<DeviceContext> pContext)
+CTransform* CTransform::Create(ComPtr<Device> pDevice , ComPtr<DeviceContext> pContext, void* pProtoArg)
 {
     CTransform* pTransform = new CTransform(pDevice, pContext);
 
-    if (FAILED(pTransform->Proto_Initialize()))
+    if (FAILED(pTransform->Proto_Initialize(pProtoArg)))
     {
         Safe_Release(pTransform);
         MSG_BOX("Transform is Failed to Create ");
@@ -996,8 +996,6 @@ Matrix CTransform::Get_WorldMatrixInverse() CONST
 {
     return XMMatrixInverse(nullptr ,XMLoadFloat4x4(&m_tWorldMatrix)); 
 }
-
-
 
 void CTransform::Free()
 {

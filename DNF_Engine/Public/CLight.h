@@ -12,16 +12,16 @@ class ENGINE_DLL CLight :public CBase
 {
 
 public:
-	typedef struct Light_Desc
+	typedef struct Make_Desc
 	{
 		LIGHT_TYPE				eLightType;
 		Light_Buffer_Data	tLightBufferData;
-	}LIGHT_DESC;
+	}MAKE_DESC;
 public:
 	explicit		CLight(ComPtr<Device> pDevice, ComPtr<DeviceContext> pDeviceContext);
 	virtual		~CLight() {}
 private:
-	HRESULT									Light_Initialize(const LIGHT_DESC& tDesc);
+	HRESULT									Light_Initialize(const MAKE_DESC& tDesc);
 public:
 	const LIGHT_TYPE&						Get_LightType()const { return m_eLightType; }
 	const Light_Buffer_Data&				Get_LightBuffer_Data() { return m_tLightBufferData; }
@@ -52,7 +52,7 @@ public:
 	ComPtr<Device>							m_pDevice;
 	ComPtr<DeviceContext>						m_pDeviceContext;
 public:
-	static CLight* Create(const LIGHT_DESC& tDesc,ComPtr<Device> pDevice , ComPtr<DeviceContext> pContext);
+	static CLight* Create(const MAKE_DESC& tDesc,ComPtr<Device> pDevice , ComPtr<DeviceContext> pContext);
 	virtual void Free()override;
 };
 

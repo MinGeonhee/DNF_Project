@@ -21,13 +21,13 @@ CUITransform::CUITransform(const CUITransform& Proto)
 {
 }
 
-HRESULT	CUITransform::Proto_Initialize()
+HRESULT	CUITransform::Proto_Initialize(void* pProtoArg)
 {
 	return S_OK;
 }
 HRESULT	CUITransform::Clone_Initialize(void* pArg)
 {
-	CUITransform::UITRANSFORM_DESC* pDesc =static_cast<CUITransform::UITRANSFORM_DESC*>(pArg);
+	CUITransform::CLONE_DESC* pDesc =static_cast<CUITransform::CLONE_DESC*>(pArg);
 	m_vAnchor	= pDesc->vAnchor;
 	m_vPosition	= pDesc->vPosition;
 	m_vSize		= pDesc->vSize;
@@ -124,10 +124,10 @@ bool CUITransform::Move(const fVector4_1& vDir, float fDelta)
 }
 
 
-CUITransform* CUITransform::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CUITransform* CUITransform::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg)
 {
 	CUITransform* pTransform = new CUITransform(pDevice, pContext);
-	if (FAILED(pTransform->CUITransform::Proto_Initialize()))
+	if (FAILED(pTransform->CUITransform::Proto_Initialize(pProtoArg)))
 	{
 		Safe_Release(pTransform);
 		MSG_BOX(" UI Transform is failed to Create ");

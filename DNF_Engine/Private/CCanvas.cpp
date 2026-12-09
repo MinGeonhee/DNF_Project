@@ -11,10 +11,10 @@ CCanvas::CCanvas(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 }
 
 
-HRESULT CCanvas::Initialize(const Canvas_Desc* pDesc)
+HRESULT CCanvas::Initialize(const Make_Desc* pDesc)
 {  
     
-    CUITransform::UITransform_Desc tDesc{};
+    CUITransform::Clone_Desc tDesc{};
 
     m_tCanvasViewPort.TopLeftX = pDesc->vCanvasStartPos.x;
     m_tCanvasViewPort.TopLeftY = pDesc->vCanvasStartPos.y;
@@ -124,7 +124,7 @@ HRESULT	 CCanvas::Render()
     return S_OK;
 }
 
-CCanvas* CCanvas::Create(const Canvas_Desc* pDesc, ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CCanvas* CCanvas::Create(const Make_Desc* pDesc, ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 {
     CCanvas* pCanvas = new CCanvas(pDevice, pContext);
 

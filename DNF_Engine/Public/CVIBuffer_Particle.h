@@ -6,7 +6,7 @@ NS_BEGIN(Engine)
 class ENGINE_DLL CVIBuffer_Particle abstract : public CVIBuffer
 {
 protected:
-	typedef struct VIBuffer_Particle_Desc
+	typedef struct Proto_Desc
 	{
 		uint32		iNumInstance		= {};
 		Float2		vSize				= {};
@@ -21,7 +21,7 @@ protected:
 		bool		isTextureAnimLoop	= { false };
 		Float2		vTextureAnimSpeed   = {};
 
-	}VIBUFFER_PARTICLE_DESC;
+	}PROTO_DESC;
 protected:
 	explicit CVIBuffer_Particle(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	explicit CVIBuffer_Particle(const CVIBuffer_Particle& Proto);

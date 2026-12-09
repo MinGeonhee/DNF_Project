@@ -28,7 +28,7 @@ HRESULT CCameraObjectBase::Camera_Initialize(void* pArg)
         return E_FAIL;
 
     /* 카메라 오브젝트 Creaet 할때 필요한 Desc가 있다면 나중에 설정 해보도록 하자 */
-    CameraObject_Desc* pDesc = static_cast<CameraObject_Desc*>(pArg);
+    Make_Desc* pDesc = static_cast<Make_Desc*>(pArg);
 
     /* Depth 세팅 */
     m_eCameraUpdateDepth = pDesc->CameraObjectBase_eCameraUpdateDepth;
@@ -64,12 +64,6 @@ HRESULT CCameraObjectBase::Camera_Initialize(void* pArg)
     if (FAILED(CCameraObjectBase::Ready_Component(pArg)))
         return E_FAIL;
 
-
-    return S_OK;
-}
-
-HRESULT CCameraObjectBase::Ready_Component(void* pArg)
-{
     return S_OK;
 }
 
@@ -139,7 +133,7 @@ HRESULT CCameraObjectBase::Set_PipeLineTransform()
 {
     if (m_eProjectionType == PROJECTION_TYPE::PERSPECTIVE)
     {
-        m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, m_pTransformCom->Get_WorldMatrixInverse());
+        m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, Get_Component<CTransform>()->Get_WorldMatrixInverse());
         m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::PROJ, XMMatrixPerspectiveFovLH(XMConvertToRadians(m_tInfo.fFov), m_tInfo.tViewPortDesc.Width / m_tInfo.tViewPortDesc.Height, m_tInfo.fNear, m_tInfo.fFar));
 
     }
@@ -154,7 +148,7 @@ HRESULT CCameraObjectBase::Set_PipeLineTransform()
 
 Float4 CCameraObjectBase::Get_CameraRenderAreaXY_MinMax()
 {
-    Float4 vPos = m_pTransformCom->Get_State_ToStore(STATE::POSITION);
+    Float4 vPos = Get_Component<CTransform>()->Get_State_ToStore(STATE::POSITION);
 
     return Float4( vPos.x - m_vRenderAreaXZ.x * 0.5f , vPos.x + m_vRenderAreaXZ.x * 0.5f, vPos.z - m_vRenderAreaXZ.y * 0.5f, vPos.z + m_vRenderAreaXZ.y * 0.5f);
 }
@@ -163,7 +157,7 @@ HRESULT CCameraObjectBase::Update_CameraMatrix()
 {
     if (m_eProjectionType == PROJECTION_TYPE::PERSPECTIVE)
     {
-        m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, m_pTransformCom->Get_WorldMatrixInverse());
+        m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, Get_Component<CTransform>()->Get_WorldMatrixInverse());
         m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::PROJ, XMMatrixPerspectiveFovLH(XMConvertToRadians(m_tInfo.fFov), m_tInfo.tViewPortDesc.Width / m_tInfo.tViewPortDesc.Height, m_tInfo.fNear, m_tInfo.fFar));
 
     }

@@ -16,9 +16,9 @@ CPartObject::CPartObject(const CPartObject& Proto)
     m_isPartObject = true;
 }
 
-HRESULT CPartObject::Proto_Initialize()
+HRESULT CPartObject::Proto_Initialize(void* pProtoArg)
 {
-    if (FAILED(__super::Proto_Initialize()))
+    if (FAILED(__super::Proto_Initialize(pProtoArg)))
         return E_FAIL;
 
     return S_OK;
@@ -29,10 +29,9 @@ HRESULT CPartObject::Clone_Initialize(void* pArg)
     if (FAILED(__super::Clone_Initialize(pArg)))
         return E_FAIL;
 
-    PARTOBJECT_DESC* pDesc = static_cast<PARTOBJECT_DESC*>(pArg);
-    m_pMasterContainerObject = pDesc->PartObjectDesc_pMasterContainerObject;
-    /* Master World Ptr */
-    m_pMasterWorldMatrix = m_pMasterContainerObject->GetTransform()->Get_matWorldPtr();
+    CLONE_DESC* pDesc = static_cast<CLONE_DESC*>(pArg);
+    m_pMasterContainerObject = pDesc->PartObjectDesc_pContainerObject;
+    m_pMasterWorldMatrix = m_pMasterContainerObject->Get_Component<CTransform>()->Get_matWorldPtr();
 
     if (FAILED(CPartObject::Ready_Component(pArg)))
         return E_FAIL;
@@ -74,15 +73,13 @@ HRESULT CPartObject::Render(FD CCameraObjectBase* pRenderCam)
 
 bool CPartObject::Get_IsInCamArea(const Float4& vRenderCamAreaXZ)
 {
-    return m_pMasterContainerObject->GetTransform()->Get_IsInCamArea(vRenderCamAreaXZ);
+    return m_pMasterContainerObject->Get_Component<CTransform>()->Get_IsInCamArea(vRenderCamAreaXZ);
 }
 
 void CPartObject::SetUp_CombinedWorldMatrix(const XMatrix_1& ParentWorldMatrix)
 {
-    XMStoreFloat4x4(&m_matCombinedWorld, m_pTransformCom->Get_matWorld_ToCal() * ParentWorldMatrix);
+    XMStoreFloat4x4(&m_matCombinedWorld, Get_Component<CTransform>()->Get_matWorld_ToCal() * ParentWorldMatrix);
 }
-
-
 
 void CPartObject::Free()
 {

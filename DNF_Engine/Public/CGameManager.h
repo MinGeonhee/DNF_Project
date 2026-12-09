@@ -272,7 +272,7 @@ public:
 
 #pragma region CameraManager
 public:
-    HRESULT                         CameraManager_MakeDefaultCamera(CONST CDefaultCameraObject::DefaultCameraObject_Dest* pDesc);
+    HRESULT                         CameraManager_MakeDefaultCamera(CONST CDefaultCameraObject::Make_Desc* pDesc);
     HRESULT							CameraManager_Add_Camera(const wstring& wstrKey, UPDATE_MODE eUpdateMode, CCameraObjectBase* pCamera);
     HRESULT                         CameraManager_Remove_Camera(const wstring& wstrKey, UPDATE_MODE eUpdateMode);
     CCameraObjectBase*              CameraManager_Get_Camera(CONST wstring& wstrKey, UPDATE_MODE eUpdateMode);
@@ -280,7 +280,7 @@ public:
     const array<unordered_map<wstring, CCameraObjectBase*>, Cast_Uint(UPDATE_MODE::END) >& CameraManager_Get_CameraList();
 
     CCameraObjectBase*              CameraManager_Get_CurRenderingCamera();
-    HRESULT                         CameraManager_MakeDefaultUICamera(const CUICameraObject::UICameraObject_Desc* pUICameraDest);
+    HRESULT                         CameraManager_MakeDefaultUICamera(const CUICameraObject::Make_Desc* pUICameraDest);
     HRESULT                         CameraManager_Render();
 
 
@@ -294,7 +294,7 @@ public:
     const LIGHT_GROUP_BUF*          LightManager_Get_LightGroupBuffer();
     CLight*                         LightManager_Get_Light(LIGHT_TYPE eType, uint32 iIndex);
     const LIGHT_BUF_DATA&           LightManager_Get_LightBufferData(LIGHT_TYPE eType, uint32 iIndex);
-    HRESULT							LightManager_Add_Light(const CLight::Light_Desc& tDesc);
+    HRESULT							LightManager_Add_Light(const CLight::Make_Desc& tDesc);
     HRESULT							LightManager_Render_Light(CShader* pSader, CVIBuffer_Rect* pVIBuffer, CCameraObjectBase* pRenderCam);
     list<CLight*>					LightManager_Get_LightList(LIGHT_TYPE eType);
     HRESULT							LightManager_Clear_Light();

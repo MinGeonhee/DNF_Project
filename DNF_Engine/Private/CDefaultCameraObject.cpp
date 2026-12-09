@@ -26,7 +26,7 @@ HRESULT CDefaultCameraObject::Camera_Initialize(void* pArg)
         return E_FAIL;
 
     /* 카메라 오브젝트 Creaet 할때 필요한 Desc가 있다면 나중에 설정 해보도록 하자 */
-    DefaultCameraObject_Dest* pDefaultCameraObjectDesc = static_cast<DefaultCameraObject_Dest*>(pArg);
+    Make_Desc* pDefaultCameraObjectDesc = static_cast<Make_Desc*>(pArg);
 
     m_eCameraType   =   pDefaultCameraObjectDesc->eCameraType;
     m_eMoveType     =   pDefaultCameraObjectDesc->eMoveType;
@@ -83,11 +83,11 @@ void CDefaultCameraObject::ImGuiUpdate()
 
     if (m_eCameraType == CAMERA_TYPE::FREE && ImGui::TreeNode("Free Camera Control"))
     {
-        Float4 vPosition = m_pTransformCom->Get_State_ToStore(STATE::POSITION);
+        Float4 vPosition = Get_Component<CTransform>()->Get_State_ToStore(STATE::POSITION);
         if (ImGui::DragFloat3("Position", &vPosition.x, 0.1f))
-            m_pTransformCom->Set_State(STATE::POSITION, vPosition);
+            Get_Component<CTransform>()->Set_State(STATE::POSITION, vPosition);
 
-        const Float3 vAccEuler = m_pTransformCom->Get_AccEuler();
+        const Float3 vAccEuler = Get_Component<CTransform>()->Get_AccEuler();
         Float3 vRotationDegree{
             XMConvertToDegrees(vAccEuler.x),
             XMConvertToDegrees(vAccEuler.y),
@@ -95,7 +95,7 @@ void CDefaultCameraObject::ImGuiUpdate()
         };
         if (ImGui::DragFloat3("Rotation", &vRotationDegree.x, 0.5f, -360.f, 360.f, "%.1f deg"))
         {
-            m_pTransformCom->Rotation_Default(
+            Get_Component<CTransform>()->Rotation_Default(
                 XMConvertToRadians(vRotationDegree.x),
                 XMConvertToRadians(vRotationDegree.y),
                 XMConvertToRadians(vRotationDegree.z));
@@ -105,8 +105,8 @@ void CDefaultCameraObject::ImGuiUpdate()
 		ImGui::DragFloat("Rotation Step", &fRotationStepDegree, 0.5f, 0.5f, 90.f, "%.1f deg");
 		const auto RotateCamera = [this](float fPitchDegree, float fYawDegree, float fRollDegree)
 		{
-			const Float3 vCurrentEuler = m_pTransformCom->Get_AccEuler();
-			m_pTransformCom->Rotation_Default(
+			const Float3 vCurrentEuler = Get_Component<CTransform>()->Get_AccEuler();
+			Get_Component<CTransform>()->Rotation_Default(
 				vCurrentEuler.x + XMConvertToRadians(fPitchDegree),
 				vCurrentEuler.y + XMConvertToRadians(fYawDegree),
 				vCurrentEuler.z + XMConvertToRadians(fRollDegree));
@@ -122,13 +122,13 @@ void CDefaultCameraObject::ImGuiUpdate()
 		ImGui::SameLine();
 		if (ImGui::Button("Roll Right")) RotateCamera(0.f, 0.f, fRotationStepDegree);
 
-        float fMoveSpeed = m_pTransformCom->Get_SpeedPerSec();
+        float fMoveSpeed = Get_Component<CTransform>()->Get_SpeedPerSec();
         if (ImGui::DragFloat("Move Speed", &fMoveSpeed, 0.1f, 0.1f, 100.f))
-            m_pTransformCom->Set_SpeedPerSec(fMoveSpeed);
+            Get_Component<CTransform>()->Set_SpeedPerSec(fMoveSpeed);
 
-        float fRotationSpeedDegree = XMConvertToDegrees(m_pTransformCom->Get_RotationPerSec());
+        float fRotationSpeedDegree = XMConvertToDegrees(Get_Component<CTransform>()->Get_RotationPerSec());
         if (ImGui::DragFloat("Rotation Speed", &fRotationSpeedDegree, 1.f, 1.f, 360.f, "%.1f deg/s"))
-            m_pTransformCom->Set_RotationPerSec(XMConvertToRadians(fRotationSpeedDegree));
+            Get_Component<CTransform>()->Set_RotationPerSec(XMConvertToRadians(fRotationSpeedDegree));
 
         ImGui::SeparatorText("Zoom");
         ImGui::SliderFloat("FOV", &m_tInfo.fFov, 1.f, 179.f, "%.1f deg");
@@ -151,9 +151,9 @@ void CDefaultCameraObject::ImGuiUpdate()
 
         const auto MoveCamera = [this](STATE eDirection, float fSign)
         {
-            const Vector4 vNextPosition = m_pTransformCom->Get_State_ToCal(STATE::POSITION)
-                + XMVector3Normalize(m_pTransformCom->Get_State_ToCal(eDirection)) * fDollyStep * fSign;
-            m_pTransformCom->Set_State(STATE::POSITION, vNextPosition);
+            const Vector4 vNextPosition = Get_Component<CTransform>()->Get_State_ToCal(STATE::POSITION)
+                + XMVector3Normalize(Get_Component<CTransform>()->Get_State_ToCal(eDirection)) * fDollyStep * fSign;
+            Get_Component<CTransform>()->Set_State(STATE::POSITION, vNextPosition);
         };
 
         if (ImGui::Button("Forward")) MoveCamera(STATE::LOOK, 1.f);
@@ -232,7 +232,7 @@ HRESULT CDefaultCameraObject::Set_PipeLineTransform()
     case Engine::CAMERA_TYPE::THIRDPERSON:
         if (m_eProjectionType == PROJECTION_TYPE::PERSPECTIVE)
         {
-            m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, XMMatrixLookToLH(m_pTransformCom->Get_State_ToCal(STATE::POSITION),XMLoadFloat3(&m_tDefualtLookVec),Get_Up_Defualt()));
+            m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, XMMatrixLookToLH(Get_Component<CTransform>()->Get_State_ToCal(STATE::POSITION),XMLoadFloat3(&m_tDefualtLookVec),Get_Up_Defualt()));
             m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::PROJ, XMMatrixPerspectiveFovLH(XMConvertToRadians(m_tInfo.fFov), m_tInfo.tViewPortDesc.Width / m_tInfo.tViewPortDesc.Height, m_tInfo.fNear, m_tInfo.fFar));
 
         }
@@ -245,7 +245,7 @@ HRESULT CDefaultCameraObject::Set_PipeLineTransform()
     case Engine::CAMERA_TYPE::FREE:
         if (m_eProjectionType == PROJECTION_TYPE::PERSPECTIVE)
         {
-            m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, m_pTransformCom->Get_WorldMatrixInverse());
+            m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, Get_Component<CTransform>()->Get_WorldMatrixInverse());
             m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::PROJ, XMMatrixPerspectiveFovLH(XMConvertToRadians(m_tInfo.fFov), m_tInfo.tViewPortDesc.Width / m_tInfo.tViewPortDesc.Height, m_tInfo.fNear , m_tInfo.fFar));
 
         }
@@ -346,17 +346,17 @@ void CDefaultCameraObject::Free_KeyUpdaate(float DT)
         return;
 
     if (m_pGameManager->InputManager_GetButtonPress(KEY_TYPE::W))
-        m_pTransformCom->Go_Straight(DT);
+        Get_Component<CTransform>()->Go_Straight(DT);
     if (m_pGameManager->InputManager_GetButtonPress(KEY_TYPE::S))
-        m_pTransformCom->Go_Back(DT);
+        Get_Component<CTransform>()->Go_Back(DT);
     if (m_pGameManager->InputManager_GetButtonPress(KEY_TYPE::A))
-        m_pTransformCom->Go_Left(DT);
+        Get_Component<CTransform>()->Go_Left(DT);
     if (m_pGameManager->InputManager_GetButtonPress(KEY_TYPE::D))
-        m_pTransformCom->Go_Right(DT);
+        Get_Component<CTransform>()->Go_Right(DT);
     if (m_pGameManager->InputManager_GetButtonPress(KEY_TYPE::Q))
-        m_pTransformCom->Go_Down(DT);
+        Get_Component<CTransform>()->Go_Down(DT);
     if (m_pGameManager->InputManager_GetButtonPress(KEY_TYPE::E))
-        m_pTransformCom->Go_Up(DT);
+        Get_Component<CTransform>()->Go_Up(DT);
     //if (m_pGameManager->InputManager_GetButtonPress(KEY_TYPE::F1))
     //    m_isFixedMouse = !m_isFixedMouse;
 }
@@ -377,9 +377,9 @@ void CDefaultCameraObject::ThirdPerson_Update(float DT)
 
     /* 타겟이 있을 때*/
     if (m_eMoveType == MOVE_TYPE::SMOOTH)
-        m_pTransformCom->ChaseSmoothTarget_Offset(m_pTargetObject->GetTransform()->Get_State_ToCal(STATE::POSITION), m_tOffsetFromTarget, DT * 4, 0.1f);
+        Get_Component<CTransform>()->ChaseSmoothTarget_Offset(m_pTargetObject->Get_Component<CTransform>()->Get_State_ToCal(STATE::POSITION), m_tOffsetFromTarget, DT * 4, 0.1f);
     else if (m_eMoveType == MOVE_TYPE::NORMAL)
-        m_pTransformCom->Set_State(STATE::POSITION, m_pTargetObject->GetTransform()->Get_State_ToCal(STATE::POSITION) + XMLoadFloat3(&m_tOffsetFromTarget));
+        Get_Component<CTransform>()->Set_State(STATE::POSITION, m_pTargetObject->Get_Component<CTransform>()->Get_State_ToCal(STATE::POSITION) + XMLoadFloat3(&m_tOffsetFromTarget));
 }
 void CDefaultCameraObject::Free_Update(float DT)
 {
@@ -393,7 +393,7 @@ void CDefaultCameraObject::Free_Update(float DT)
 	if (m_pGameManager->InputManager_GetButtonPress(KEY_TYPE::RBUTTON))
 	{
 		constexpr float fMouseSensitivity = 0.0025f;
-		m_pTransformCom->Rotation_AccRadian(
+		Get_Component<CTransform>()->Rotation_AccRadian(
 			static_cast<float>(iMouseDeltaY) * fMouseSensitivity,
 			static_cast<float>(iMouseDeltaX) * fMouseSensitivity,
 			0.f);
@@ -402,9 +402,9 @@ void CDefaultCameraObject::Free_Update(float DT)
 	if (iMouseWheel != 0)
 	{
 		const float fWheelDirection = iMouseWheel > 0 ? 1.f : -1.f;
-		const Vector4 vNextPosition = m_pTransformCom->Get_State_ToCal(STATE::POSITION)
-			+ XMVector3Normalize(m_pTransformCom->Get_State_ToCal(STATE::LOOK)) * fWheelDirection * 2.f;
-		m_pTransformCom->Set_State(STATE::POSITION, vNextPosition);
+		const Vector4 vNextPosition = Get_Component<CTransform>()->Get_State_ToCal(STATE::POSITION)
+			+ XMVector3Normalize(Get_Component<CTransform>()->Get_State_ToCal(STATE::LOOK)) * fWheelDirection * 2.f;
+		Get_Component<CTransform>()->Set_State(STATE::POSITION, vNextPosition);
 	}
 }
 void CDefaultCameraObject::Fixed_Update(float DT)
@@ -419,11 +419,11 @@ void CDefaultCameraObject::Set_DefaultLookVec()
     if (m_pTargetObject == nullptr) return;
 
 
-    m_pTransformCom->Set_State(STATE::POSITION, m_pTargetObject->GetTransform()->Get_State_ToCal(STATE::POSITION) + XMLoadFloat3(&m_tOffsetFromTarget));
+    Get_Component<CTransform>()->Set_State(STATE::POSITION, m_pTargetObject->Get_Component<CTransform>()->Get_State_ToCal(STATE::POSITION) + XMLoadFloat3(&m_tOffsetFromTarget));
 
     /*  처음에 지정된 플레이어를 향해 설정된 방향 벡터는 그대로일것이다 0 5 5 에서 플레이어를 바라보던 그 방향벡터는 그대로. */
-    Vector4 MyPos = m_pTransformCom->Get_State_ToCal(STATE::POSITION);
-    Vector4 TargetPos = m_pTargetObject->GetTransform()->Get_State_ToCal(STATE::POSITION);
+    Vector4 MyPos = Get_Component<CTransform>()->Get_State_ToCal(STATE::POSITION);
+    Vector4 TargetPos = m_pTargetObject->Get_Component<CTransform>()->Get_State_ToCal(STATE::POSITION);
 
     XMStoreFloat3(&m_tDefualtLookVec, XMVector3Normalize(TargetPos - MyPos));
 }

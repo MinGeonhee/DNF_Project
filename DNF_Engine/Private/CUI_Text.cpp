@@ -12,7 +12,7 @@ CUI_Text::CUI_Text(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 {
 }
 
-HRESULT CUI_Text::Initialize(UI_TEXT_DESC* pDesc)
+HRESULT CUI_Text::Initialize(MAKE_DESC* pDesc)
 {
     if (FAILED(__super::Initialize(pDesc)))
         return E_FAIL;
@@ -34,9 +34,9 @@ HRESULT CUI_Text::Initialize(UI_TEXT_DESC* pDesc)
     return S_OK;
 }
 
-HRESULT	CUI_Text::Ready_Component(UI_TEXT_DESC* pDesc)
+HRESULT	CUI_Text::Ready_Component(MAKE_DESC* pDesc)
 {
-    CUI_Animation::UI_ANIAMTION_DESC tUIAnimDesc{};
+    CUI_Animation::CLONE_DESC tUIAnimDesc{};
     tUIAnimDesc.pOwnerUIImageCom     = nullptr;
     tUIAnimDesc.pOwnerUITransform    = m_pUITransformCom;
 
@@ -90,7 +90,7 @@ HRESULT CUI_Text::Render(CCanvas* pCanvas)
     return S_OK;
 }
 
-CUI_Text* CUI_Text::Create(UI_TEXT_DESC* pDesc, ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CUI_Text* CUI_Text::Create(MAKE_DESC* pDesc, ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 {
     CUI_Text* pText = new CUI_Text(pDevice, pContext);
 

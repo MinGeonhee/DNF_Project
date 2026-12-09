@@ -16,7 +16,7 @@ public:
     void                    Set_Owner(CBase* pOwner);
     CBase*                  Get_Owner() const { return m_pOwner; }
 protected:
-    virtual HRESULT         Proto_Initialize();
+    virtual HRESULT         Proto_Initialize(void* pProtoArg);
     virtual HRESULT         Clone_Initialize(void* pArg);
 public:
     virtual void            Pre_Update(float DT);
@@ -26,6 +26,10 @@ public:
 public:
     bool                    Get_IsActive() { return m_isActive; }
     void                    Set_IsActive(bool isActive) { m_isActive = isActive; }
+
+    uint32                  Get_UpdateOrder() const { return m_iUpdateOrder; }
+    void                    Set_UpdateOrder(uint32 iOrder) { m_iUpdateOrder = iOrder; }
+ 
 #ifdef _DEBUG
     virtual void            ImGuiUpdate();
 #endif // _DEBUG
@@ -34,6 +38,7 @@ protected:
     ComPtr<Device>          m_pDevice;
     ComPtr<DeviceContext>   m_pDeviceContext;
 protected:
+    uint32                  m_iUpdateOrder{};
      CBase*                 m_pOwner;
      MAKE_TYPE              m_eMakeType;
 public:

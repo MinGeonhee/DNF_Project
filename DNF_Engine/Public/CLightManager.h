@@ -24,7 +24,7 @@ public:
 	HRESULT								Initialize();
 public:
 	const LIGHT_GROUP_BUF*				Get_LightGroupBuffer();
-	HRESULT								Add_Light( const CLight::Light_Desc& tDesc);
+	HRESULT								Add_Light( const CLight::Make_Desc& tDesc);
 	HRESULT								Add_Light(CLight* pLight);
 	const Light_Buffer_Data&			Get_LightBufferData(LIGHT_TYPE eType , uint32 iIndex);
 	CLight*								Get_Light(LIGHT_TYPE eType, uint32 iIndex);

@@ -10,7 +10,7 @@ CVIBuffer_ColliderBox::~CVIBuffer_ColliderBox()
 {
 }
 
-HRESULT CVIBuffer_ColliderBox::Proto_Initialize()
+HRESULT CVIBuffer_ColliderBox::Proto_Initialize(void* pProtoArg)
 {
 	/* 그냥 쉐이더 가 들고있는 콜라이더 근데이게 그 중점 구조체를 넘겨줘야하니까...*/
 	/* 그치 Point라는 존 나 이상한 VIBuffer를 만들어버린거거든 */
@@ -111,11 +111,11 @@ HRESULT CVIBuffer_ColliderBox::Clone_Initialize(void* pArg)
     return S_OK;
 }
 
-CVIBuffer_ColliderBox* CVIBuffer_ColliderBox::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CVIBuffer_ColliderBox* CVIBuffer_ColliderBox::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg)
 {
 	CVIBuffer_ColliderBox* pVIBuffer_Collider = new CVIBuffer_ColliderBox(pDevice, pContext);
 
-	if (FAILED(pVIBuffer_Collider->Proto_Initialize()))
+	if (FAILED(pVIBuffer_Collider->Proto_Initialize(pProtoArg)))
 	{
 		Safe_Release(pVIBuffer_Collider);
 		MSG_BOX("VIBuffer is failed to Create ");

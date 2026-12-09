@@ -19,7 +19,7 @@ CCameraComponent::CCameraComponent(const CCameraComponent& Prototype)
 {
 }
 
-HRESULT CCameraComponent::Proto_Initialize()
+HRESULT CCameraComponent::Proto_Initialize(void* pProtoArg)
 {
     return S_OK;
 }
@@ -198,11 +198,11 @@ HRESULT CCameraComponent::Make_MyProjMatrix_To_Identity()
     return S_OK;
 }
 
-CCameraComponent* CCameraComponent::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pDeviceContect)
+CCameraComponent* CCameraComponent::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pDeviceContect, void* pProtoArg)
 {
     CCameraComponent* pCameraComponent = new CCameraComponent(pDevice, pDeviceContect);
 
-    if (FAILED(pCameraComponent->Proto_Initialize()))
+    if (FAILED(pCameraComponent->Proto_Initialize(pProtoArg)))
     {
         
         (pCameraComponent);

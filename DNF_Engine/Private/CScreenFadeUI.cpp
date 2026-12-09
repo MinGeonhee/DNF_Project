@@ -16,7 +16,7 @@ HRESULT	CScreenFadeUI::Initialize()
     float OriginWinSizeY = static_cast<float>(m_pGameManager->Get_DefaultWinSizeY());
 
     /* BackGroundLayer UIObject 생성 */
-    CUIObject::UIOBJECT_DESC tUIObjectDesc{};
+    CUIObject::MAKE_DESC tUIObjectDesc{};
     tUIObjectDesc.wstrName = L"ScreenFadeUI";
     tUIObjectDesc.eUIDepth = UI_DEPTH::DEPTH_1;
     tUIObjectDesc.vSize = { OriginWinSizeX,  OriginWinSizeY };
@@ -32,7 +32,7 @@ HRESULT	CScreenFadeUI::Initialize()
 
 HRESULT	CScreenFadeUI::Ready_Component()
 {
-    CUI_Image::UI_IMAGE_DESC tUIImageDesc{};
+    CUI_Image::CLONE_DESC tUIImageDesc{};
     tUIImageDesc.wstrFindTextureKey = L"ScreenFade";
 
     if (FAILED(CUIObject::Add_UIComponent(GLOBAL, L"Proto_UIComponent_UIImage", L"UICom_Image", &tUIImageDesc, reinterpret_cast<CUIComponent**>(&m_pUIImageCom))))
@@ -40,7 +40,7 @@ HRESULT	CScreenFadeUI::Ready_Component()
 
 
     /* 뒤에 이미지를 FadeIn 시키기위한 Animation */
-    CUI_Animation::UI_Aniamtion_Desc tUIAnimationDesc{};
+    CUI_Animation::Clone_Desc tUIAnimationDesc{};
     tUIAnimationDesc.pOwnerUITransform = m_pUITransformCom;
     tUIAnimationDesc.pOwnerUIImageCom = m_pUIImageCom;
 

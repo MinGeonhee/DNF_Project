@@ -38,7 +38,7 @@ CCollider::CCollider(const CCollider& Prototype)
 
 }
 
-HRESULT CCollider::Proto_Initialize()
+HRESULT CCollider::Proto_Initialize(void* pProtoArg)
 {
 
 #ifdef _DEBUG
@@ -222,11 +222,11 @@ HRESULT	CCollider::Render(FD CCameraObjectBase* pRenderCam)
 }
 
 
-CCollider* CCollider::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CCollider* CCollider::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg)
 {
 	CCollider* pCollider = new CCollider(pDevice, pContext);
 
-	if (FAILED(pCollider->Proto_Initialize()))
+	if (FAILED(pCollider->Proto_Initialize(pProtoArg)))
 	{
 		Safe_Release(pCollider);
 		MSG_BOX("Collider is failed to Create");
@@ -256,7 +256,7 @@ HRESULT CCollider::Load_ColliderData(const wstring& wstrFindKey)
 	if (!json.contains(strName))
 	{
 		/* 없다며면 구 콜라이더로 기본생성해주자 */
-		CBounding_Sphere::BOUNDING_SPHERE_DESC pDesc{};
+		CBounding_Sphere::MAKE_DESC pDesc{};
 		m_eColliderType = COLLIDER_TYPE::SPHERE;
 		pDesc.fRadius = 0.5f;
 		pDesc.vLocalCenter = { 0.f ,0.f ,0.f };
@@ -284,7 +284,7 @@ HRESULT CCollider::Load_ColliderData(const wstring& wstrFindKey)
 		{
 		case Engine::COLLIDER_TYPE::SPHERE:
 		{
-			CBounding_Sphere::BOUNDING_SPHERE_DESC tSphereDesc{};
+			CBounding_Sphere::MAKE_DESC tSphereDesc{};
 			tSphereDesc.vLocalCenter.x = Collider_Data["Center"]["X"].get<float>();
 			tSphereDesc.vLocalCenter.y = Collider_Data["Center"]["Y"].get<float>();
 			tSphereDesc.vLocalCenter.z = Collider_Data["Center"]["Z"].get<float>();
@@ -294,7 +294,7 @@ HRESULT CCollider::Load_ColliderData(const wstring& wstrFindKey)
 			break;
 		case Engine::COLLIDER_TYPE::AABB:
 		{
-			CBounding_AABB::BOUNDING_AABB_DESC tAABBDesc{};
+			CBounding_AABB::MAKE_DESC tAABBDesc{};
 			tAABBDesc.vLocalCenter.x = Collider_Data["Center"]["X"].get<float>();
 			tAABBDesc.vLocalCenter.y = Collider_Data["Center"]["Y"].get<float>();
 			tAABBDesc.vLocalCenter.z = Collider_Data["Center"]["Z"].get<float>();
@@ -308,7 +308,7 @@ HRESULT CCollider::Load_ColliderData(const wstring& wstrFindKey)
 			break;
 		case Engine::COLLIDER_TYPE::OBB:
 		{
-			CBounding_OBB::BOUNDING_OBB_DESC tOBBDesc{};
+			CBounding_OBB::MAKE_DESC tOBBDesc{};
 			tOBBDesc.vLocalCenter.x = Collider_Data["Center"]["X"].get<float>();
 			tOBBDesc.vLocalCenter.y = Collider_Data["Center"]["Y"].get<float>();
 			tOBBDesc.vLocalCenter.z = Collider_Data["Center"]["Z"].get<float>();
@@ -401,7 +401,7 @@ void CCollider::ImGuiUpdate()
 	{
 		if (m_pBounding->ImGuiUpdate())
 		{
-			static_cast<CGameObject*>(m_pOwner)->Collider_Update(static_cast<CGameObject*>(m_pOwner)->GetTransform()->Get_matWorldPtr());
+			static_cast<CGameObject*>(m_pOwner)->Collider_Update(static_cast<CGameObject*>(m_pOwner)->Get_Component<CTransform>()->Get_matWorldPtr());
 		}
 		ImGui::TreePop();
 	}
@@ -445,20 +445,20 @@ HRESULT CCollider::Change_Bounding(COLLIDER_TYPE eChangeType)
 	{
 	case Engine::COLLIDER_TYPE::SPHERE:
 	{
-		CBounding_Sphere::BOUNDING_SPHERE_DESC tSphereDesc{};
+		CBounding_Sphere::MAKE_DESC tSphereDesc{};
 		m_pBounding = CBounding_Sphere::Create(&tSphereDesc , m_pDevice, m_pDeviceContext);
 		break;
 	}
 	case Engine::COLLIDER_TYPE::AABB:
 	{
-		CBounding_AABB::BOUNDING_AABB_DESC tAABBDesc{};
+		CBounding_AABB::MAKE_DESC tAABBDesc{};
 		m_pBounding = CBounding_AABB::Create(&tAABBDesc, m_pDevice, m_pDeviceContext);
 		break;
 	}
 		break;
 	case Engine::COLLIDER_TYPE::OBB:
 	{
-		CBounding_OBB::BOUNDING_OBB_DESC tOBBDesc{};
+		CBounding_OBB::MAKE_DESC tOBBDesc{};
 		m_pBounding = CBounding_OBB::Create(&tOBBDesc, m_pDevice, m_pDeviceContext);
 		break;
 	}

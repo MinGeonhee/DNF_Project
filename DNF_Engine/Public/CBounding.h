@@ -6,10 +6,10 @@ NS_BEGIN(Engine)
 class CBounding abstract : public CBase
 {
 public:
-	typedef struct Bounding_Desc : public COLLIDERCOM_DESC
+	typedef struct Make_Desc : public COLLIDERCOM_DESC
 	{
 		Float3		vLocalCenter{0.f,0.f,0.f};
-	}BOUDING_DESC;
+	}MAKE_DESC;
 protected:
 	explicit CBounding(ComPtr<Device> pDevice , ComPtr<DeviceContext> pContext);
 	virtual ~CBounding();

@@ -14,19 +14,19 @@ NS_BEGIN(Engine)
 class ENGINE_DLL CCanvas final : public CBase
 {
 public:
-	typedef struct Canvas_Desc final
+	typedef struct Make_Desc final
 	{
 		wstring wstrShaderKey{};
 		/* 도화지 전체 크기를 지정해준다 */
 		Float2	vCanvasSize		{ 1.f,1.f };
 		Float2	vCanvasStartPos { 0.f,0.f };
-	}Canvas_DESC;
+	}MAKE_DESC;
 
 public:
 	explicit CCanvas(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	virtual ~CCanvas() {}
 private:
-	HRESULT			Initialize(const Canvas_Desc* pDesc);
+	HRESULT			Initialize(const Make_Desc* pDesc);
 	HRESULT			Ready_Component(void* pDesc);
 public:
 	void			Pre_Update(float DT);
@@ -65,7 +65,7 @@ private:
 	ComPtr<Device>							m_pDevice;
 	ComPtr<DeviceContext>					m_pDeviceContext;
 public:
-	static	CCanvas*		Create(const Canvas_Desc* pDesc,ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
+	static	CCanvas*		Create(const Make_Desc* pDesc,ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	virtual void			Free() override;
 };
 

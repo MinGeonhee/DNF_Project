@@ -48,7 +48,7 @@ CGameObject* CPlayerManager::Compute_CheckRange(const fVector4_1& vCheckPos , fl
     /* 이미 정해진 타겟이 있다면 */
     if (pCurTargetPlayer)
     {
-        float Length = XMVectorGetX(XMVector3LengthSq((pCurTargetPlayer->GetTransform()->Get_State_ToCal(Engine::STATE::POSITION) - vCheckPos)));
+        float Length = XMVectorGetX(XMVector3LengthSq((pCurTargetPlayer->Get_Component<CTransform>()->Get_State_ToCal(Engine::STATE::POSITION) - vCheckPos)));
 
         if (fRange > Length)
             return pCurTargetPlayer;
@@ -62,7 +62,7 @@ CGameObject* CPlayerManager::Compute_CheckRange(const fVector4_1& vCheckPos , fl
     {
         CGameObject* pCheckPlayer = Player.second;
 
-        float Length = XMVectorGetX(XMVector3LengthSq((pCheckPlayer->GetTransform()->Get_State_ToCal(Engine::STATE::POSITION) - vCheckPos)));
+        float Length = XMVectorGetX(XMVector3LengthSq((pCheckPlayer->Get_Component<CTransform>()->Get_State_ToCal(Engine::STATE::POSITION) - vCheckPos)));
 
         if ( Length < MinDistance )
         {

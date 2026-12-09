@@ -18,7 +18,7 @@ CBounding_OBB::CBounding_OBB(ComPtr<Device> pDevice, ComPtr<DeviceContext> pCont
 
 HRESULT CBounding_OBB::Initialize(void* pArg)
 {
-    CBounding_OBB::BOUNDING_OBB_DESC* pDesc = static_cast<CBounding_OBB::BOUNDING_OBB_DESC*>(pArg);
+    CBounding_OBB::MAKE_DESC* pDesc = static_cast<CBounding_OBB::MAKE_DESC*>(pArg);
 
 #ifdef _DEBUG
     m_vRotation = pDesc->vLocalRotation;

@@ -7,12 +7,14 @@
 
 CComponent::CComponent(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 	: m_pOwner(nullptr) , m_eMakeType(MAKE_TYPE::PROTOTYPE) , m_pDevice(pDevice) , m_pDeviceContext(pContext) , m_isActive(true)
+	, m_iUpdateOrder{0}
 {
 }
 
 CComponent::CComponent(const CComponent& Prototype)
 	: m_pOwner(Prototype.m_pOwner) , m_eMakeType(MAKE_TYPE::CLONE)
 	, m_pDevice(Prototype.m_pDevice), m_pDeviceContext(Prototype.m_pDeviceContext) , m_isActive(Prototype.m_isActive)
+	, m_iUpdateOrder{Prototype.m_iUpdateOrder}
 {
 }
 
@@ -28,7 +30,7 @@ void CComponent::Set_Owner(CBase* pOwner)
 }
 
 
-HRESULT CComponent::Proto_Initialize()
+HRESULT CComponent::Proto_Initialize(void* pProtoArg)
 {
 	return S_OK;
 }

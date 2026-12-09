@@ -15,9 +15,9 @@ CContainerObject::CContainerObject(const CContainerObject& Proto)
     m_isPartObject = false;
 }
 
-HRESULT CContainerObject::Proto_Initialize()
+HRESULT CContainerObject::Proto_Initialize(void* pProtoArg)
 {
-    if (FAILED(__super::Proto_Initialize()))
+    if (FAILED(__super::Proto_Initialize(pProtoArg)))
         return E_FAIL;
 
     return S_OK;
@@ -35,15 +35,6 @@ HRESULT CContainerObject::Clone_Initialize(void* pArg)
     return S_OK;
 }
 
-HRESULT CContainerObject::Ready_Component(void* pArg)
-{
-    return S_OK;
-}
-
-HRESULT CContainerObject::Ready_PartObject()
-{
-    return S_OK;
-}
 
 void CContainerObject::Pre_Update(float DT)
 {
@@ -108,8 +99,6 @@ void CContainerObject::Set_Dead()
         if (PartObject.second)
             PartObject.second->Set_Dead();
 }
-
-
 
 HRESULT CContainerObject::Add_PartObject(uint32 iFindSceneID, const wstring& wstrFindProtoKey, const wstring& wstrAddKey, void* pArg, CPartObject** ppPartObject)
 {

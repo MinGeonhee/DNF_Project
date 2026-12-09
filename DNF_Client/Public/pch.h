@@ -16,6 +16,7 @@
 
 #include "Engine_Define.h"
 #include "ClientEnum.h"
+#include "ClientStruct.h"
 
 extern HWND			g_hWnd;
 extern HINSTANCE	g_hInst;

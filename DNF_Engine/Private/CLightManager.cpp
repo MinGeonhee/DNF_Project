@@ -92,7 +92,7 @@ HRESULT CLightManager::Set_GPU_LightGroupBuffer(CCameraObjectBase* pRenderCam)
 }
 
 
-HRESULT CLightManager::Add_Light(const CLight::Light_Desc& tDesc)
+HRESULT CLightManager::Add_Light(const CLight::Make_Desc& tDesc)
 {
     CLight* pLight = CLight::Create(tDesc, m_pDevice, m_pDeviceContext);
 

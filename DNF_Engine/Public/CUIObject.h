@@ -18,12 +18,12 @@ using UI_Func = std::function<void()>;
 class ENGINE_DLL CUIObject : public CBase
 {
 public:
-	typedef struct UIObject_Desc : public CUITransform::UITRANSFORM_DESC
+	typedef struct Make_Desc : public CUITransform::CLONE_DESC
 	{
 		wstring		wstrName;
 		UI_Func		funcEvent {nullptr};
 		UI_DEPTH	eUIDepth  = UI_DEPTH::END;
-	}UIOBJECT_DESC;
+	}MAKE_DESC;
 protected:
 	explicit CUIObject(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	virtual ~CUIObject() = default;

@@ -134,8 +134,8 @@ void CCollider_Sphere::ImGuiUpdate(const wstring& wstrName)
 
 
         if (isClick)
-            if (m_pOwner && m_pOwner->GetTransform())
-                Update_Collider(m_pOwner->GetTransform()->Get_matWorld());
+            if (m_pOwner && m_pOwner->Get_Component<CTransform>())
+                Update_Collider(m_pOwner->Get_Component<CTransform>()->Get_matWorld());
     }
 }
 #endif
@@ -148,8 +148,8 @@ void CCollider_Sphere::Set_Scale(const Float3& tScale)
 
     m_tScale = {r,r,r};
 
-    if (m_pOwner && m_pOwner->GetTransform())
-        this->Update_Collider(m_pOwner->GetTransform()->Get_matWorld());
+    if (m_pOwner && m_pOwner->Get_Component<CTransform>())
+        this->Update_Collider(m_pOwner->Get_Component<CTransform>()->Get_matWorld());
 }
 
 

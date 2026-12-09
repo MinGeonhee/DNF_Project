@@ -56,6 +56,7 @@ using namespace DirectX;
 #include <ctime>
 #include <set>
 
+#include <typeindex>
 #include <type_traits>
 
 #include <filesystem>

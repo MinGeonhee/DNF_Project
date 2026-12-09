@@ -6,12 +6,12 @@ NS_BEGIN(Engine)
 class ENGINE_DLL CUICameraObject final:    public CCameraObjectBase
 {
 public:
-	typedef struct UICameraObject_Desc final : public CCameraObjectBase::CameraObject_Desc
+	typedef struct Make_Desc final : public CCameraObjectBase::Make_Desc
 	{
 		/* UI는 직교투영을 사용해아하는 렌더그룹만 렌더하게 된다.. */
 		vector<uint32>					vecRenderGroupID;
 		UPDATE_MODE						eUpdateMode = UPDATE_MODE::STATIC;
-	} UICAM_DESC;
+	}MAKE_DESC;
 
 protected:
 	explicit				CUICameraObject(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
@@ -21,11 +21,11 @@ protected:
 	HRESULT					Add_Component(void* pArg);
 public:
 public:
-	void						Setting_UICamera();
+	void					Setting_UICamera();
 public:
-	virtual void				Pre_Update(float DT)	override;
-	virtual void				Update(float DT)		override;
-	virtual void				Late_Update(float DT)	override;
+	virtual void			Pre_Update(float DT)	override;
+	virtual void			Update(float DT)		override;
+	virtual void			Late_Update(float DT)	override;
 public:
 	vector<uint32>				m_vecRenderGroupID;
 public:

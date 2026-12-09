@@ -30,7 +30,7 @@ HRESULT CUIManager::Ready_DefaultCanvas()
 	float SizeX = static_cast<float>(m_pGameManager->Get_DefaultWinSizeX());
 	float SizeY = static_cast<float>(m_pGameManager->Get_DefaultWinSizeY());
 
-	CCanvas::Canvas_DESC tDesc{};
+	CCanvas::MAKE_DESC tDesc{};
 	tDesc.vCanvasSize = { SizeX , SizeY };
 	tDesc.vCanvasStartPos = {0.f,0.f};
 	tDesc.wstrShaderKey = Shader_EngineUI;

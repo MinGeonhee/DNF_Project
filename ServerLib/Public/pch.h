@@ -10,6 +10,7 @@
 
 #include <memory>
 
+#include <typeindex>
 #include <unordered_map>
 #include <map>
 #include <vector>

@@ -12,7 +12,7 @@ CBounding_Sphere::CBounding_Sphere(ComPtr<Device> pDevice, ComPtr<DeviceContext>
 
 HRESULT	CBounding_Sphere::Initialize(void* pArg)
 {
-	CBounding_Sphere::BOUNDING_SPHERE_DESC* pDesc = static_cast<CBounding_Sphere::BOUNDING_SPHERE_DESC*>(pArg);
+	CBounding_Sphere::MAKE_DESC* pDesc = static_cast<CBounding_Sphere::MAKE_DESC*>(pArg);
 
 
 	m_pLocalBoundingSphere = new BoundingSphere(pDesc->vLocalCenter,pDesc->fRadius);

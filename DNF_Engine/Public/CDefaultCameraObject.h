@@ -17,7 +17,7 @@ class ENGINE_DLL CDefaultCameraObject final: public CCameraObjectBase
 	friend CCameraObjectInfoWindow;
 public:
 	/* final인 Desc 에는 이름 소속을 붙일 필요가 없어보이긴해 */
-	struct DefaultCameraObject_Dest : public CCameraObjectBase::CameraObject_Desc
+	typedef struct Make_Desc : public CCameraObjectBase::Make_Desc
 	{
 		/* 움직임 타입 , 카메라 타입  */
 		MOVE_TYPE					eMoveType = MOVE_TYPE::END;
@@ -26,7 +26,7 @@ public:
 
 		Float3						tOffsetFromTarget{};
 		CGameObject*				pActor{ nullptr };
-	};
+	}MAKE_DESC;
 protected:
 	explicit						CDefaultCameraObject(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	virtual							~CDefaultCameraObject() {}
@@ -57,7 +57,7 @@ private:
 	HRESULT							Setting_FixedType();
 public:
 	virtual void					Pre_Update(float DT)	override;
-	virtual void					Update(float DT)			override;
+	virtual void					Update(float DT)		override;
 	virtual void					Late_Update(float DT)	override;
 	virtual HRESULT					Add_RenderGroup()		override;
 public:

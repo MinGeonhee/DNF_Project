@@ -14,15 +14,15 @@ NS_BEGIN(Engine)
 class ENGINE_DLL CNavigation final : public CComponent
 {
 public:
-	typedef struct NavigationCom_Desc
+	typedef struct Clone_Desc
 	{
 		const Float4x4* pParentMatrix	{nullptr};
 		wstring			wstrNavigationKey{};
 		int32			iCurMyCellIndex{ FIELD_CELL_INDEX };
-	}NAVIGATIONCOM_DESC;
+	}CLONE_DESC;
 
 public:
-	HRESULT	 ChangeCells(const NavigationCom_Desc& tNavDesc);
+	HRESULT	 ChangeCells(const Clone_Desc& tNavDesc);
 	Vector4	 GetCellCenterPos(int32 iCellIndex);
 	Vector4	 GetCurCellCenterPos();
 	int32	 ComputeCellIndex(const fVector4_1& vPos);
@@ -31,7 +31,7 @@ private:
 	explicit CNavigation(const CNavigation& Proto);
 	virtual ~CNavigation() {}
 protected:
-	HRESULT				Proto_Initialize();
+	HRESULT				Proto_Initialize(void* pProtoArg) override;
 	virtual HRESULT		Clone_Initialize(void* pArg)override;
 	HRESULT				SetUp_NeighborIndex();
 	virtual HRESULT		Render(CCameraObjectBase* pRenderCam)override;
@@ -69,7 +69,7 @@ public:
 	bool				m_isRender;
 #endif // _DEBUG
 public:
-	static	CNavigation* Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
+	static	CNavigation* Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg = nullptr);
 	virtual CComponent*  Clone(void* pArg);
 	virtual	void Free()override;
 };

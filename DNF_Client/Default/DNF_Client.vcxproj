@@ -78,14 +78,23 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="..\Public\CAvatar.h" />
     <ClInclude Include="..\Public\CCharacter.h" />
+    <ClInclude Include="..\Public\ClientStruct.h" />
+    <ClInclude Include="..\Public\CLoader.h" />
+    <ClInclude Include="..\Public\CLoading.h" />
+    <ClInclude Include="..\Public\CTitle_Scene.h" />
     <ClInclude Include="..\Public\CMainApp.h" />
     <ClInclude Include="..\Public\CTestWorld.h" />
     <ClInclude Include="..\Public\ClientEnum.h" />
     <ClInclude Include="..\Public\pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\Private\CAvatar.cpp" />
     <ClCompile Include="..\Private\CCharacter.cpp" />
+    <ClCompile Include="..\Private\CLoader.cpp" />
+    <ClCompile Include="..\Private\CLoading.cpp" />
+    <ClCompile Include="..\Private\CTitle_Scene.cpp" />
     <ClCompile Include="..\Private\CMainApp.cpp" />
     <ClCompile Include="..\Private\CTestWorld.cpp" />
     <ClCompile Include="..\Private\pch.cpp">

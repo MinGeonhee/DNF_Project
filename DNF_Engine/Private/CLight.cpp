@@ -8,7 +8,7 @@ CLight::CLight(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 {
 }
 
-HRESULT CLight::Light_Initialize(const LIGHT_DESC& tDesc)
+HRESULT CLight::Light_Initialize(const MAKE_DESC& tDesc)
 {
 	m_tLightBufferData = tDesc.tLightBufferData;
 	m_eLightType = tDesc.eLightType;
@@ -40,7 +40,7 @@ bool CLight::Is_CameraInRange(const Float4& vRenderCamAreaXZ)
 
 }
 
-CLight* CLight::Create(const LIGHT_DESC& tDesc, ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CLight* CLight::Create(const MAKE_DESC& tDesc, ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 {
 	CLight* pLight = new CLight(pDevice, pContext);
 

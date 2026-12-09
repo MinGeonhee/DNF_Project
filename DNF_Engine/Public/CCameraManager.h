@@ -37,8 +37,8 @@ private:
 
 #pragma endregion
 public:
-	HRESULT							MakeDefaultCamera(CONST CDefaultCameraObject::DefaultCameraObject_Dest* pDefaultCameraDest);
-	HRESULT							MakeDefaultUICamera(CONST CUICameraObject::UICameraObject_Desc* pUICameraDest);
+	HRESULT							MakeDefaultCamera(CONST CDefaultCameraObject::Make_Desc* pDefaultCameraDest);
+	HRESULT							MakeDefaultUICamera(CONST CUICameraObject::Make_Desc* pUICameraDest);
 public: 
 	HRESULT							Add_Camera(const wstring& wstrKey,UPDATE_MODE eUpdateMode ,CCameraObjectBase* pCamera);
 	HRESULT							Remove_Camera(const wstring& wstrKey, UPDATE_MODE eUpdateMode);

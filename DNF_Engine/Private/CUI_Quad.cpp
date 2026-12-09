@@ -10,7 +10,7 @@ CUI_Quad::CUI_Quad(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 {
 }
 
-HRESULT CUI_Quad::Initialize(UI_QUAD_DESC* pDesc)
+HRESULT CUI_Quad::Initialize(MAKE_DESC* pDesc)
 {
     if (FAILED(__super::Initialize(pDesc)))
         return E_FAIL;
@@ -37,18 +37,18 @@ int32 CUI_Quad::Get_TextureIndex() const
     return m_pUIImageCom->Get_TextrueIndex();
 }
 
-HRESULT CUI_Quad::Ready_Component(UI_QUAD_DESC* pDesc)
+HRESULT CUI_Quad::Ready_Component(MAKE_DESC* pDesc)
 {
     CUIComponent* pUICom{ nullptr };
 
-    CUI_Image::UI_IMAGE_DESC tUIImageDesc{};
+    CUI_Image::CLONE_DESC tUIImageDesc{};
     tUIImageDesc.wstrFindTextureKey = pDesc->wstrTextureKey;
     tUIImageDesc.iTextureIndex = pDesc->iTextureIndex;
 
     if (FAILED(CUIObject::Add_UIComponent(GLOBAL, L"Proto_UIComponent_UIImage", L"Com_UIImage", &tUIImageDesc, reinterpret_cast<CUIComponent**>(&m_pUIImageCom))))
         return E_FAIL;
 
-    CUI_Animation::UI_ANIAMTION_DESC tUIAnimDesc{};
+    CUI_Animation::CLONE_DESC tUIAnimDesc{};
     tUIAnimDesc.pOwnerUIImageCom = m_pUIImageCom;
     tUIAnimDesc.pOwnerUITransform = m_pUITransformCom;
     
@@ -87,7 +87,7 @@ HRESULT CUI_Quad::Render(CCanvas* pCanvas)
     return S_OK;
 }
 
-CUI_Quad* CUI_Quad::Create(UI_QUAD_DESC* pDesc, ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CUI_Quad* CUI_Quad::Create(MAKE_DESC* pDesc, ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 {
     CUI_Quad* pUI = new CUI_Quad(pDevice, pContext);
 

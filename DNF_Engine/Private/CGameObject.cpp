@@ -11,9 +11,11 @@
 #include "CUIObject.h"
 
 CGameObject::CGameObject(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
-    : m_pDevice(pDevice), m_pDeviceContext(pContext), m_strName{}, m_pGameManager(CGameManager::GetInstance()), m_mapComponent{} , m_pTransformCom(nullptr)
+    : m_pDevice(pDevice), m_pDeviceContext(pContext), m_strName{}, m_pGameManager(CGameManager::GetInstance()), m_mapComponent{}
     , m_pTargetObject(nullptr), m_eMakeType(MAKE_TYPE::PROTOTYPE), m_vecColliderCom{}, m_isExpectedDelete{ false }, m_iIndex{ NONINDEX }, m_iEventIndex{ No_EventIndex }
     , m_isRenderCulling(true), m_isDead(false) , m_pCollisionObject(nullptr) , m_iMainType(-1) , m_isPartObject(false)
+    , m_vecComponentUpdater{}
+    , m_umapComponentStorage{}
 {
     Safe_AddRef(m_pGameManager);
 
@@ -24,7 +26,7 @@ CGameObject::CGameObject(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 
 CGameObject::CGameObject(const CGameObject& pGameObject)
     : m_pDevice(pGameObject.m_pDevice), m_pDeviceContext(pGameObject.m_pDeviceContext), m_pGameManager(pGameObject.m_pGameManager)
-    , m_pTransformCom(nullptr), m_pTargetObject(pGameObject.m_pTargetObject), m_eMakeType(MAKE_TYPE::CLONE), m_vecColliderCom{}
+    , m_pTargetObject(pGameObject.m_pTargetObject), m_eMakeType(MAKE_TYPE::CLONE), m_vecColliderCom{}
     , m_iIndex(pGameObject.m_iIndex), m_isExpectedDelete(pGameObject.m_isExpectedDelete), m_iEventIndex{ pGameObject.m_iEventIndex }
     , m_isRenderCulling(pGameObject.m_isRenderCulling), m_isDead(pGameObject.m_isDead), m_pCollisionObject(pGameObject.m_pCollisionObject)
     , m_iMainType(pGameObject.m_iMainType) , m_isPartObject(pGameObject.m_isPartObject)
@@ -43,7 +45,7 @@ CGameObject::~CGameObject()
 
 
 
-HRESULT CGameObject::Proto_Initialize()
+HRESULT CGameObject::Proto_Initialize(void* pProtoArg)
 {
     return S_OK;
 }
@@ -69,31 +71,37 @@ HRESULT CGameObject::Clone_Initialize(void* pArg)
 
 HRESULT CGameObject::Ready_Component(void* pArg)
 {
-    if (FAILED(CGameObject::Add_Component(GLOBAL, L"Proto_Component_Transform", L"Com_Transform", pArg, Cast_AddCom(m_pTransformCom))))
+    if (FAILED(Add_Component<CTransform>(GLOBAL, L"Proto_Component_Transform", L"Com_Transform", pArg)))
         return E_FAIL;
 
     return S_OK;
 }
 
-
-HRESULT CGameObject::Add_Component(uint32 iFindSceneID, CONST std::wstring& wstrFindProtoName, CONST std::wstring& wstrAddName ,void* pArg, FD CComponent** ppOut)
+CComponent* CGameObject::Clone_Component(uint32 iFindSceneID, const std::wstring& wstrFindProtoName, void* pArg)
 {
     CComponent* pCom{ nullptr };
 
-    if (iFindSceneID == GLOBAL)
-        pCom = static_cast<CComponent*>(m_pGameManager->PrototypeManager_Clone_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, wstrFindProtoName, pArg));
-    else
-        pCom = static_cast<CComponent*>(m_pGameManager->PrototypeManager_Clone_Prototype(PROTOTYPE_TYPE::COMPONENT, iFindSceneID , wstrFindProtoName,pArg));
+    iFindSceneID == GLOBAL ?
+        pCom = static_cast<CComponent*>(m_pGameManager->PrototypeManager_Clone_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, wstrFindProtoName, pArg)) :
+        pCom = static_cast<CComponent*>(m_pGameManager->PrototypeManager_Clone_Prototype(PROTOTYPE_TYPE::COMPONENT, iFindSceneID, wstrFindProtoName, pArg));
 
-    NULLPTR_RETURN_EFAIL(pCom);
+    return pCom;
+}
 
-    m_mapComponent.emplace(wstrAddName,pCom);
+void CGameObject::Register_Component(CComponent* pCom, type_index tType, const std::wstring& wstrAddName)
+{
     pCom->Set_Owner(this);
 
-    *ppOut = pCom;
-    Safe_AddRef(pCom);
-    return S_OK;
+    /* 탐색용 저장 (소유 X) */
+    m_umapComponentStorage[tType].push_back(pCom);
+    m_mapComponent.emplace(wstrAddName, pCom);
+
+    /* 업데이트용 저장 오름차순 (소유 O, Free에서 여기만 Release) */
+    auto iter = std::upper_bound(m_vecComponentUpdater.begin(), m_vecComponentUpdater.end(), pCom,
+        [](const CComponent* a, const CComponent* b) { return a->Get_UpdateOrder() < b->Get_UpdateOrder(); });
+    m_vecComponentUpdater.insert(iter, pCom);
 }
+
 
 
 void CGameObject::Pre_Update(float DT)
@@ -195,19 +203,10 @@ HRESULT CGameObject::Debug_ColliderAddRender()
 #endif // _DEBUG
 
 
-void CGameObject::Collider_Update(const Float4x4* matWorld)
-{
-    if (!m_pTransformCom) return;
-
-    for (auto& Collider : m_vecColliderCom)
-        if (Collider)
-            Collider->Update_World(matWorld);
-}
-
 
 bool CGameObject::Get_IsInCamArea(const Float4& vRenderCamAreaXZ)
 {
-    return m_pTransformCom->Get_IsInCamArea(vRenderCamAreaXZ);
+    return Get_Component<CTransform>()->Get_IsInCamArea(vRenderCamAreaXZ);
 }
 
 void CGameObject::Set_Dead()
@@ -219,7 +218,7 @@ void CGameObject::Set_Dead()
             CCollider->Set_IsActive(false);
 
     CGameObject::Set_UpdatePhaseAllActive(false);
-    m_pTransformCom->Set_State(Engine::STATE::POSITION, XMVectorSet(static_cast<float>(ANDROMEDA), static_cast<float>(ANDROMEDA), static_cast<float>(ANDROMEDA), 1.f));
+    Get_Component<CTransform>()->Set_State(Engine::STATE::POSITION, XMVectorSet(static_cast<float>(ANDROMEDA), static_cast<float>(ANDROMEDA), static_cast<float>(ANDROMEDA), 1.f));
 }
 
 void CGameObject::Respawn(const Float4& vRespawnPos)
@@ -229,18 +228,16 @@ void CGameObject::Respawn(const Float4& vRespawnPos)
         if (CCollider)
             CCollider->Set_IsActive(true);
 
-    m_pTransformCom->Set_State(Engine::STATE::POSITION, vRespawnPos );
+    Get_Component<CTransform>()->Set_State(Engine::STATE::POSITION, vRespawnPos );
     this->Set_UpdatePhaseAllActive(true);
 }
 
 
 
 
-const float CGameObject::Get_Z() const
+float CGameObject::Get_Z()
 {
-    NULLPTR_RETURN_FLOAT(m_pTransformCom);
-
-    return m_pTransformCom->Get_State_ToStore(STATE::POSITION).z;
+    return Get_Component<CTransform>()->Get_State_ToStore(STATE::POSITION).z;
 }
 
 bool CGameObject::Get_IsColliderActive(uint32 iIndex) const
@@ -257,16 +254,21 @@ void CGameObject::Set_ColliderActive(bool isActive,uint32 iIndex)
         m_vecColliderCom[iIndex]->Set_IsActive(isActive);
 }
 
-
-
 void CGameObject::Semi_Update()
 {
-    if (m_pTransformCom)
+    if (CTransform* pTransform = Get_Component<CTransform>())
     {
         for (auto& Collider : m_vecColliderCom)
             if (Collider)
-                Collider->Update_World(m_pTransformCom->Get_matWorldPtr());
+                Collider->Update_World(pTransform->Get_matWorldPtr());
     }
+}
+
+void CGameObject::Collider_Update(const Float4x4* matWorld)
+{
+    for (auto& Collider : m_vecColliderCom)
+        if (Collider)
+            Collider->Update_World(matWorld);
 }
 
 void CGameObject::Set_AllColliderActive(bool isActive)
@@ -276,18 +278,15 @@ void CGameObject::Set_AllColliderActive(bool isActive)
             Collider->Set_IsActive(isActive);
 }
 
-
-
 void CGameObject::Free()
 {
     __super::Free();
 
-    for (auto& pComponent : m_mapComponent)
-        Safe_Release(pComponent.second);
+    for (auto& pComponent : m_vecComponentUpdater)
+        Safe_Release(pComponent);
 
     for (auto& Collider : m_vecColliderCom)
         Safe_Release(Collider);
 
-    Safe_Release(m_pTransformCom);
     Safe_Release(m_pGameManager);
 }

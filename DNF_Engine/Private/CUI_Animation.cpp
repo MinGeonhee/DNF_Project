@@ -26,9 +26,9 @@ CUI_Animation::~CUI_Animation()
 {
 }
 
-HRESULT	CUI_Animation::Proto_Initialize()
+HRESULT	CUI_Animation::Proto_Initialize(void* pProtoArg)
 {
-	if (FAILED(__super::Proto_Initialize()))
+	if (FAILED(__super::Proto_Initialize(pProtoArg)))
 		return E_FAIL;
 
 	return S_OK;
@@ -36,7 +36,7 @@ HRESULT	CUI_Animation::Proto_Initialize()
 
 HRESULT CUI_Animation::Clone_Initialize(void* pArg)
 {
-	CUI_Animation::UI_ANIAMTION_DESC* pDesc = static_cast<CUI_Animation::UI_ANIAMTION_DESC*>(pArg);
+	CUI_Animation::CLONE_DESC* pDesc = static_cast<CUI_Animation::CLONE_DESC*>(pArg);
 	
 	m_pOwnerUIImageCom  = pDesc->pOwnerUIImageCom;
 	m_pOwnerUITransform = pDesc->pOwnerUITransform;
@@ -314,11 +314,11 @@ void CUI_Animation::MoveTarget(const Float2& vTargetPos, float fTime ,bool isSmo
 	return;
 }
 
-CUI_Animation* CUI_Animation::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CUI_Animation* CUI_Animation::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg)
 {
 	CUI_Animation* pUIAnimation = new CUI_Animation(pDevice, pContext);
 
-	if (FAILED(pUIAnimation->Proto_Initialize()))
+	if (FAILED(pUIAnimation->Proto_Initialize(pProtoArg)))
 	{
 		Safe_Release(pUIAnimation);
 		MSG_BOX("UI Animation  is failed to Create");

@@ -21,7 +21,7 @@ protected:
     explicit CCameraComponent(const CCameraComponent& Prototype);
     virtual ~CCameraComponent() {}
 private:
-    virtual HRESULT         Proto_Initialize() override;
+    virtual HRESULT         Proto_Initialize(void* pProtoArg) override;
     virtual HRESULT         Clone_Initialize(void* pArg) override;
 #ifdef _DEBUG
 
@@ -78,7 +78,7 @@ protected:
     /* matrix =>  View / Proj / View * Proj */
     CAM_BUF_DATA            m_tCameraBufferData;
 public:
-    static                  CCameraComponent* Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pDeviceContect);
+    static                  CCameraComponent* Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pDeviceContect, void* pProtoArg = nullptr);
     // CComponent을(를) 통해 상속됨
     CComponent*             Clone(void* pArg) override;
     virtual void            Free() override;

@@ -18,7 +18,7 @@ public:
 	/* 아마 기본적으로 Render Target View / Depth Stencil View  는 Graphic Device에서 가져오게 될 예정 */
 	/* 흠... */
 
-	struct CameraObject_Desc : public GameObject_Desc
+	typedef struct Make_Desc : public GameObject_Desc
 	{
 		/* 카메라를 사용해서 어디에다가 그릴지는 카메라 감독의 마음 */
 		ComPtr<RTV>								CameraObjectBase_pRTVCom{nullptr};
@@ -48,7 +48,7 @@ public:
 		float									CameraObjectBase_fFar{ 0.f };
 
 		Float2									CameraObjectBase_RenderAreaXZ{ 0.f,0.f };
-	};
+	}MAKE_DESC;
 
 public:
 	CONST D3D11_VIEWPORT&						Get_CamViewPort() { return m_tInfo.tViewPortDesc; }
@@ -56,11 +56,8 @@ protected:
 	explicit									CCameraObjectBase(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	virtual										~CCameraObjectBase() {}
 protected:
-
 	/* 카메라 초기화 진행 함수 */
 	virtual HRESULT								Camera_Initialize(void* pArg);
-	HRESULT										Ready_Component(void* pArg) override;
-
 public:
 	/* GPU 에 세팅할 RTV / ViewPort 함수  */
 	HRESULT										Set_GPU_ViewPort();

@@ -12,7 +12,7 @@ CVIBuffer_Particle_Point::CVIBuffer_Particle_Point(const CVIBuffer_Particle_Poin
 
 }
 
-HRESULT	CVIBuffer_Particle_Point::Proto_Initialize(const VIBUFFER_PARTICLE_POINT_DESC* pInitialDesc)
+HRESULT	CVIBuffer_Particle_Point::Proto_Initialize(const PROTO_DESC* pInitialDesc)
 {
 	m_iStrideVertex = sizeof(VTXPOS);
 	m_iCountVertex = 1;					
@@ -157,7 +157,7 @@ HRESULT	CVIBuffer_Particle_Point::Draw()
 
 
 
-CVIBuffer_Particle_Point* CVIBuffer_Particle_Point::Create(const VIBUFFER_PARTICLE_POINT_DESC* pInitialDesc,ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CVIBuffer_Particle_Point* CVIBuffer_Particle_Point::Create(const PROTO_DESC* pInitialDesc,ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 {
     CVIBuffer_Particle_Point* pParticlePoint = new CVIBuffer_Particle_Point(pDevice, pContext);
 

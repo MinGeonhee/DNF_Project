@@ -99,6 +99,16 @@ namespace Engine
 	};
 
 
+	struct Clip
+	{
+		std::wstring			wstrName{};
+		std::vector<uint32_t>	vecFrames{};
+		float					fFPS{};
+		bool					isLoop{ true };
+	};
+	using CLIP = Clip;
+
+
 	struct AccumulatedRotation
 	{
 		float pitch = 0.0f; // X축 회전 (상하)

@@ -33,7 +33,7 @@ protected:
 	explicit			CTransform(const CTransform& Prototype);
 	virtual				~CTransform();
 private:
-	HRESULT				Proto_Initialize()						override;
+	HRESULT				Proto_Initialize(void* pProtoArg)						override;
 	HRESULT				Clone_Initialize(void* pArg)			override;
 public:
 
@@ -212,7 +212,7 @@ private:
 
 
 public:
-	static CTransform*	Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
+	static CTransform*	Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg = nullptr);
 	CComponent*			Clone(void* pArg)	override;
 	void				Free() override;
 };

@@ -25,7 +25,7 @@ CNavigation::CNavigation(const CNavigation& Proto)
 {
 }
 
-HRESULT CNavigation::Proto_Initialize()
+HRESULT CNavigation::Proto_Initialize(void* pProtoArg)
 {
 	/* ProtoType 생성은 Cell만 들고있는다 */
 	return S_OK;
@@ -33,7 +33,7 @@ HRESULT CNavigation::Proto_Initialize()
 
 HRESULT CNavigation::Clone_Initialize(void* pArg)
 {
-	NavigationCom_Desc* pDesc = static_cast<NavigationCom_Desc*>(pArg);
+	Clone_Desc* pDesc = static_cast<Clone_Desc*>(pArg);
 
 	m_pParentMatrix = pDesc->pParentMatrix;
 	m_iOwnerCellIndex = pDesc->iCurMyCellIndex;
@@ -77,7 +77,7 @@ HRESULT	CNavigation::Render()
 }
 #endif
 
-HRESULT CNavigation::ChangeCells(const NavigationCom_Desc& tNavDesc)
+HRESULT CNavigation::ChangeCells(const Clone_Desc& tNavDesc)
 {
 	m_vecCell = CGameManager::GetInstance()->CellManager_Get_Cells(tNavDesc.wstrNavigationKey);
 	if (m_vecCell.empty()) return E_FAIL;
@@ -123,11 +123,11 @@ int32 CNavigation::ComputeCellIndex(const fVector4_1& vPos)
 
 
 
-CNavigation* CNavigation::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CNavigation* CNavigation::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg)
 {
 	CNavigation* pNavigation = new CNavigation(pDevice, pContext);
 
-	if (FAILED(pNavigation->Proto_Initialize()))
+	if (FAILED(pNavigation->Proto_Initialize(pProtoArg)))
 	{
 		Safe_Release(pNavigation);
 

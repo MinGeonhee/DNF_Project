@@ -1,25 +1,43 @@
-#include "CCharacter.h"
 #include "pch.h"
 #include "CCharacter.h"
 #include "CGameManager.h"
+#include "CAvatar.h"
 
 USING(Client)
 USING(Engine)
 
+namespace
+{
+	constexpr float		SPRITE_SIZE = 500.f;	/* 아바타 그림은 전부 500 x 500 캔버스 */
+}
+
 CCharacter::CCharacter(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 	: CContainerObject(pDevice, pContext)
+	, m_eCharacterType{CHARACTER_TYPE::END}
+	, m_ePlayerClass{PLAYER_CLASS::END}
+	, m_ePlayerJob{PLAYER_JOB::END}
+	, m_pSpriteAnimCom{nullptr}
 {
 }
 
 CCharacter::CCharacter(const CCharacter& Proto)
 	: CContainerObject(Proto)
+	, m_vecNeedAvatarType(Proto.m_vecNeedAvatarType)
+	, m_eCharacterType{ Proto.m_eCharacterType }
+	, m_ePlayerClass{ Proto.m_ePlayerClass }
+	, m_ePlayerJob{ Proto.m_ePlayerJob }
+	, m_pSpriteAnimCom{nullptr}
 {
 }
 
-HRESULT CCharacter::Proto_Initialize()
+HRESULT CCharacter::Proto_Initialize(void* pProtoArg)
 {
-	if (FAILED(__super::Proto_Initialize()))
+	if (FAILED(Super::Proto_Initialize(pProtoArg)))
 		return E_FAIL;
+
+	/* 프로토 인자가 없으면 아바타 부위 없이 만들어짐 */
+	if (PROTO_DESC* pProtoDesc = static_cast<PROTO_DESC*>(pProtoArg))
+		m_vecNeedAvatarType = pProtoDesc->vecNeedAvatarType;
 
 	return S_OK;
 }
@@ -29,15 +47,56 @@ HRESULT CCharacter::Clone_Initialize(void* pArg)
 	if (FAILED(__super::Clone_Initialize(pArg)))
 		return E_FAIL;
 
-	if (FAILED(CCharacter::Ready_Component(pArg)))
+	CLONE_DESC* pCloneDesc = static_cast<CLONE_DESC*>(pArg);
+	NULLPTR_RETURN_EFAIL(pCloneDesc);
+
+	m_eCharacterType	= pCloneDesc->eCharacterType;
+	m_ePlayerClass		= pCloneDesc->ePlayerClass;
+	m_ePlayerJob		= pCloneDesc->ePlayerJob;
+
+	/* 재생기를 먼저 만들어야 파츠에 넘겨줄 수 있음 */
+	if (FAILED(CCharacter::Ready_Component(pCloneDesc)))
+		return E_FAIL;
+
+	if (FAILED(CCharacter::Ready_PartObject(pCloneDesc)))
 		return E_FAIL;
 
 	return S_OK;
 }
 
-HRESULT CCharacter::Ready_Component(void* pArg)
+HRESULT CCharacter::Ready_Component(const CLONE_DESC* pCloneDesc)
 {
-	/* TODO : Collider 등 캐릭터 본체가 직접 가지는 컴포넌트 */
+	/* 재생기. 클립 표는 프로토타입 것을 같이 읽음 */
+	CSpriteAnimation::CLONE_DESC tSpriteAnimDesc{  };
+	if (FAILED(Add_Component<CSpriteAnimation>(GLOBAL, L"Proto_Component_SpriteAnim", L"Com_SpriteAnim", &tSpriteAnimDesc)))
+		return E_FAIL;
+	m_pSpriteAnimCom = Get_Component<CSpriteAnimation>();
+
+	return S_OK;
+}
+
+HRESULT CCharacter::Ready_PartObject(const CLONE_DESC* pCloneDesc)
+{
+	NULLPTR_RETURN_EFAIL(pCloneDesc);
+
+	/* 이 직업이 쓰는 부위 중, 지금 입고 있는 것만 파츠로 만듦 */
+	for (CHARACTER_AVATAR_TYPE eType : m_vecNeedAvatarType)
+	{
+		auto iter = pCloneDesc->mapAvatarLayerData.find(eType);
+		if (iter == pCloneDesc->mapAvatarLayerData.end()) continue;
+
+		CAvatar::CLONE_DESC tAvatarDesc{};
+		tAvatarDesc.PartObjectDesc_pContainerObject = this;
+		tAvatarDesc.tScale			= { SPRITE_SIZE, SPRITE_SIZE, 1.f };
+		tAvatarDesc.eAvatarType		= eType;
+		tAvatarDesc.vecAvatarLayerData	= iter->second;
+		tAvatarDesc.pSpriteAnimCom	= m_pSpriteAnimCom;
+
+		CPartObject* pPart{ nullptr };
+		if (FAILED(Add_PartObject(GLOBAL, L"Proto_GameObject_Avatar", L"Part_Avatar_" + to_wstring(Cast_Uint(eType)), &tAvatarDesc, &pPart)))
+			return E_FAIL;
+		Safe_Release(pPart);	/* 파츠는 컨테이너의 map이 들고 있음. 여기서 받은 것은 바로 놓음 */
+	}
 
 	return S_OK;
 }
@@ -49,6 +108,9 @@ void CCharacter::Pre_Update(float DT)
 
 void CCharacter::Update(float DT)
 {
+	/* 재생기를 먼저 넘겨야 파츠들이 이번 프레임 번호를 봄 */
+	m_pSpriteAnimCom->Update(DT);
+
 	__super::Update(DT);
 }
 
@@ -74,11 +136,16 @@ void CCharacter::Add_ColliderGroup()
 	/* TODO : Collider를 붙이면 COLLIDER_GROUP_ID::Player 그룹에 등록 */
 }
 
-CCharacter* CCharacter::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+bool CCharacter::Play_Clip(const wstring& wstrName)
+{
+	return m_pSpriteAnimCom->Play_Clip(wstrName);
+}
+
+CCharacter* CCharacter::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg)
 {
 	CCharacter* pInstance = new CCharacter(pDevice, pContext);
 
-	if (FAILED(pInstance->Proto_Initialize()))
+	if (FAILED(pInstance->Proto_Initialize(pProtoArg)))
 	{
 		MSG_BOX("CCharacter is failed to Create");
 		Safe_Release(pInstance);
@@ -105,4 +172,5 @@ CGameObject* CCharacter::Clone(void* pArg)
 void CCharacter::Free()
 {
 	__super::Free();
+
 }

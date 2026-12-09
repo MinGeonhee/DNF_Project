@@ -82,8 +82,8 @@ void CCollider_Box::ImGuiUpdate(const wstring& Name)
 
 
         if (isClick)
-            if(m_pOwner && m_pOwner->GetTransform())
-                Update_Collider(m_pOwner->GetTransform()->Get_matWorld());
+            if(m_pOwner && m_pOwner->Get_Component<CTransform>())
+                Update_Collider(m_pOwner->Get_Component<CTransform>()->Get_matWorld());
 
         ImGui::TreePop();
     }

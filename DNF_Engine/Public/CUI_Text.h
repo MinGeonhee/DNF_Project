@@ -21,19 +21,19 @@ NS_BEGIN(Engine)
 class ENGINE_DLL CUI_Text final : public CUIObject
 {
 public:
-	typedef struct UI_Text_Desc : public CUIObject::UIOBJECT_DESC
+	typedef struct Make_Desc : public CUIObject::MAKE_DESC
 	{
 		FONT_RENDER_TYPE eFontRenderType{FONT_RENDER_TYPE::DEFUALT};
 		Color			 vColor{};
 		std::wstring	 wstrFindFontKey{};
 		std::wstring	 wstrText{};
-	}UI_TEXT_DESC;
+	}MAKE_DESC;
 private:
 	CUI_Text(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	virtual ~CUI_Text() {}
 private:
-	HRESULT	Initialize(UI_TEXT_DESC* pDesc);
-	HRESULT	Ready_Component(UI_TEXT_DESC* pDesc);
+	HRESULT	Initialize(MAKE_DESC* pDesc);
+	HRESULT	Ready_Component(MAKE_DESC* pDesc);
 public:
 	virtual void			Pre_Update(CCanvas* pCanvas, float DT)		override;
 	virtual void			Update(CCanvas* pCanvas, float DT)			override;
@@ -55,7 +55,7 @@ public:
 	CFont*					m_pFont;
 	wstring					m_wstrText;
 public:
-	static CUI_Text* Create(UI_TEXT_DESC* pDesc,ComPtr<Device> pDevice,ComPtr<DeviceContext> pContext);
+	static CUI_Text* Create(MAKE_DESC* pDesc,ComPtr<Device> pDevice,ComPtr<DeviceContext> pContext);
 	virtual void Free() override;
 };
 

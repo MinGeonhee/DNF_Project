@@ -15,7 +15,7 @@ CUIComponent::~CUIComponent()
 }
 
 
-HRESULT	CUIComponent::Proto_Initialize()
+HRESULT	CUIComponent::Proto_Initialize(void* pProtoArg)
 {
 	return S_OK;
 }

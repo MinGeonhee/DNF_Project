@@ -11,20 +11,20 @@ NS_BEGIN(Engine)
 class ENGINE_DLL CUITransform final : public CUIComponent
 {
 public:
-	typedef struct UITransform_Desc
+	typedef struct Clone_Desc
 	{
 		Float2  vSize			{0.f,0.f};				/* 내 UI의 크기 */
 		Float2	vPosition		{0.f,0.f};				/* 내 Local상의 위치값 */
 		Float2  vAnchor			{0.5f,0.5f};			/* 부모 UI 기준한 내 위치 비율 */
 
 		CUITransform*			pParentUITransform{ nullptr };
-	}UITRANSFORM_DESC;
+	}CLONE_DESC;
 private:
 	explicit					CUITransform(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	explicit					CUITransform(const CUITransform& Proto);
 	virtual						~CUITransform() {}
 private:
-	HRESULT						Proto_Initialize();
+	HRESULT						Proto_Initialize(void* pProtoArg) override;
 	virtual HRESULT				Clone_Initialize(void* pArg);
 public:
 	Vector4						Get_State_ToCal(STATE eState)const;
@@ -76,7 +76,7 @@ private:
 	bool						m_isMoveEvent;
 
 public:
-	static CUITransform*   Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
+	static CUITransform*   Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg = nullptr);
 	virtual CComponent*	   Clone(void* pArg)override;
 	virtual void		   Free()			override;
 };

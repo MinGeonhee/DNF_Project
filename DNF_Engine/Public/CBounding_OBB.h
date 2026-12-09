@@ -6,11 +6,11 @@ NS_BEGIN(Engine)
 class ENGINE_DLL CBounding_OBB final : public CBounding
 {
 public:
-	typedef struct Bounding_OBB_Desc : public CBounding::BOUDING_DESC
+	typedef struct Make_Desc : public CBounding::MAKE_DESC
 	{
 		Float3 vLocalExtents  { 1.f,1.f,1.f };
 		Float3 vLocalRotation { 0.f,0.f,0.f };
-	}BOUNDING_OBB_DESC;
+	}MAKE_DESC;
 private:
 	explicit CBounding_OBB(ComPtr<Device>pDevice, ComPtr<DeviceContext>pContext);
 	virtual ~CBounding_OBB() {}

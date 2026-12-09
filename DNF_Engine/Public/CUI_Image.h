@@ -17,17 +17,17 @@ class ENGINE_DLL CUI_Image final : public CUIComponent
 {
 	friend  CUI_Animation;
 public:
-	typedef struct UI_Image_Desc : public CUIComponent::UICOMPONENT_DESC
+	typedef struct Clone_Desc : public CUIComponent::CLONE_DESC
 	{
 		uint32 iTextureIndex{0};
 		std::wstring wstrFindTextureKey{};
-	}UI_IMAGE_DESC;
+	}CLONE_DESC;
 protected:
 	explicit		CUI_Image(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	explicit		CUI_Image(const CUI_Image& Proto);
 	virtual			~CUI_Image();
 private:
-	HRESULT			Proto_Initialize();
+	HRESULT			Proto_Initialize(void* pProtoArg) override;
 	virtual HRESULT Clone_Initialize(void* pArg);
 public:
 	void			Set_TextureIndex(int32 iIndex) { m_iTextureIndex = iIndex; }
@@ -54,7 +54,7 @@ private:
 	float			m_fAlpha;
 	int32			m_iTextureIndex;
 public:
-	static  CUI_Image* Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
+	static  CUI_Image* Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg = nullptr);
 	CComponent* Clone(void* pArg) override;
 	virtual void Free()override;
 };

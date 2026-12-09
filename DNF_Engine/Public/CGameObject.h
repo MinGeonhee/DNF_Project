@@ -1,5 +1,6 @@
 #pragma once
 #include "CBase.h"
+#include "CComponent.h"
 
 /* GameObject Clone을 만들어줄 클론객체 */
 /* Clone Initialize , Proto Initialize 나누기  */
@@ -21,11 +22,13 @@ protected:
 	explicit								CGameObject(const CGameObject& pGameObject);
 	virtual									~CGameObject();
 protected:
-	HRESULT									Proto_Initialize();				// Proto 생성시 불릴 초기화 
-	virtual HRESULT							Clone_Initialize(void* pArg); // Clone 생성시 불릴 초기화
+	virtual HRESULT							Proto_Initialize(void* pProtoArg);	// Proto 생성시 불릴 초기화 
+	virtual HRESULT							Clone_Initialize(void* pArg);		// Clone 생성시 불릴 초기화
 protected:
-	virtual HRESULT							Ready_Component(void* pArg);
-	HRESULT									Add_Component(uint32 iFindSceneID, CONST std::wstring& wstrFindProtoName, CONST std::wstring& wstrAddName,void* pArg , FD CComponent** ppOut);
+	HRESULT									Ready_Component(void* pArg);
+private:
+	CComponent*								Clone_Component(uint32 iFindSceneID, CONST std::wstring& wstrFindProtoName, void* pArg);
+	void									Register_Component(CComponent* pCom, type_index tType, CONST std::wstring& wstrAddName);
 public:
 	virtual void							Pre_Update(float DT);
 	virtual void							Update(float DT);
@@ -36,13 +39,11 @@ public:
 public:
 	void									Set_AllColliderActive(bool isActive);
 public:
-
 	/* 충돌 Event 처리관련 */
 	virtual void							OnCollisionEnter(const CollisionInfo& tInfo) {};
 	virtual void							OnCollision(const CollisionInfo& tInfo)		 {};
 	virtual void							OnCollisionExit(const CollisionInfo& tInfo)  {};
 	virtual void							OnRayCollision(const RAY_INFO& tRayInfo,RAY_HIT* pRayHit)			 {};
-
 public:
 	virtual void							Add_ColliderGroup()	PURE;
 public:
@@ -50,16 +51,13 @@ public:
 	virtual void							ImGuiUpdate();
 	HRESULT									Debug_ColliderAddRender();
 #endif
-
 public:
 	void									Collider_Update(const Float4x4* matWorld);
 public:
 	/* Get */
-	const map<const wstring, CComponent*>&	GetComponentList() const{ return m_mapComponent; }
 	bool									Get_Dead()					const { return m_isDead; }
 	const wstring&							GetName()					const { return m_strName; }
-	CTransform*								GetTransform()				const{ return m_pTransformCom; }
-	const float								Get_Z()						const;
+	float									Get_Z();
 	virtual wstring							Get_ModelName()				const { return m_strName; }
 
 	bool									Get_IsRenderCulling() const { return m_isRenderCulling; }
@@ -76,6 +74,39 @@ public:
 	int32									Get_MainType()						const { return m_iMainType; }
 	bool									Get_IsPartObject()					const { return m_isPartObject; }
 	virtual bool							Get_IsInCamArea(const Float4& vRenderCamAreaXZ);
+
+public:
+#pragma region Get_Component
+	template<class T>
+	T* Get_Component(uint32 iIndex = 0) const
+	{
+		auto iter = m_umapComponentStorage.find(typeid(T));
+
+		if (iter == m_umapComponentStorage.end())	return nullptr;
+		if (iIndex >= iter->second.size())			return nullptr;
+
+		return static_cast<T*>(iter->second[iIndex]);
+	}
+#pragma endregion
+protected:
+#pragma region Add Component
+	template<class T>
+	HRESULT	Add_Component(uint32 iFindSceneID, CONST std::wstring& wstrFindProtoName, CONST std::wstring& wstrAddName, void* pArg)
+	{
+		CComponent* pCom = Clone_Component(iFindSceneID, wstrFindProtoName, pArg);
+		NULLPTR_RETURN_EFAIL(pCom);
+
+		/* Type이 틀리면 어디에도 등록하지 않고 해제 */
+		if (nullptr == dynamic_cast<T*>(pCom))
+		{
+			Safe_Release(pCom);
+			return E_FAIL;
+		}
+
+		Register_Component(pCom, typeid(T), wstrAddName);
+		return S_OK;
+	}
+#pragma endregion
 public:
 	/* Set */
 	virtual void							Set_Dead();
@@ -119,8 +150,9 @@ protected:
 	bool									m_isUpdatePahseActive[ Cast_Uint(UPDATE_PHASE::END) ];
 	bool									m_isRenderCulling;
 protected:
-	map<const wstring, CComponent* >		m_mapComponent;
-	CTransform*								m_pTransformCom;
+	map<const wstring, CComponent*>					m_mapComponent;
+	vector<CComponent*>						m_vecComponentUpdater;
+	unordered_map<type_index, vector<CComponent*>>	m_umapComponentStorage;
 	vector<CCollider*>						m_vecColliderCom;
 protected:
 	ComPtr<Device>							m_pDevice;

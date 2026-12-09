@@ -15,7 +15,7 @@ CUIObject::CUIObject(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 
 HRESULT	CUIObject::Initialize(void* pArg)
 {
-    UIOBJECT_DESC* pDesc = static_cast<UIOBJECT_DESC*>(pArg);
+    MAKE_DESC* pDesc = static_cast<MAKE_DESC*>(pArg);
     m_wstrName  =   pDesc->wstrName;
     m_eDepth    =   pDesc->eUIDepth;
     m_funcEvent =   pDesc->funcEvent;

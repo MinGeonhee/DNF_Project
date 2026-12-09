@@ -24,17 +24,17 @@ public:
 		MoveTarget, Bounce , END
 	};
 public:
-	typedef struct UI_Aniamtion_Desc : public CUIComponent::UICOMPONENT_DESC
+	typedef struct Clone_Desc : public CUIComponent::CLONE_DESC
 	{
 		CUI_Image*			pOwnerUIImageCom{nullptr};
 		CUITransform*		pOwnerUITransform{nullptr};
-	}UI_ANIAMTION_DESC;
+	}CLONE_DESC;
 private:
 	explicit		CUI_Animation(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	explicit		CUI_Animation(const CUI_Animation& Proto);
 	virtual			~CUI_Animation();
 private:
-	HRESULT			Proto_Initialize();
+	HRESULT			Proto_Initialize(void* pProtoArg) override;
 	virtual HRESULT Clone_Initialize(void* pArg);
 
 private:
@@ -98,7 +98,7 @@ public:
 	bool						 m_isSmoothMove;
 	Float2						 m_vTargetPos;
 public:
-	static CUI_Animation*	Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
+	static CUI_Animation*	Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg = nullptr);
 	CComponent*				Clone(void* pArg) override;
 	virtual void			Free() override;
 };

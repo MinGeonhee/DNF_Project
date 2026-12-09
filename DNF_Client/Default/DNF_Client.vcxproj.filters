@@ -11,7 +11,21 @@
     <ClCompile Include="..\Private\CTestWorld.cpp">
       <Filter>Test</Filter>
     </ClCompile>
-    <ClCompile Include="..\Private\CCharacter.cpp" />
+    <ClCompile Include="..\Private\CCharacter.cpp">
+      <Filter>01. Utility\00. GameObject\00. Container\00. Character</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAvatar.cpp">
+      <Filter>01. Utility\00. GameObject\01. Part\00. Avatar</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CLoader.cpp">
+      <Filter>01. Utility\03. Loading\Loader</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CLoading.cpp">
+      <Filter>01. Utility\03. Loading\Loading</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CTitle_Scene.cpp">
+      <Filter>01. Utility\02. Scene\00. Test</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\Public\ClientEnum.h">
@@ -26,7 +40,24 @@
     <ClInclude Include="..\Public\CTestWorld.h">
       <Filter>Test</Filter>
     </ClInclude>
-    <ClInclude Include="..\Public\CCharacter.h" />
+    <ClInclude Include="..\Public\CCharacter.h">
+      <Filter>01. Utility\00. GameObject\00. Container\00. Character</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAvatar.h">
+      <Filter>01. Utility\00. GameObject\01. Part\00. Avatar</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\ClientStruct.h">
+      <Filter>02. Defines</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CLoader.h">
+      <Filter>01. Utility\03. Loading\Loader</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CLoading.h">
+      <Filter>01. Utility\03. Loading\Loading</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CTitle_Scene.h">
+      <Filter>01. Utility\02. Scene\00. Test</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="00. System">
@@ -43,6 +74,36 @@
     </Filter>
     <Filter Include="Test">
       <UniqueIdentifier>{cd75eb04-f4ae-4ea2-83f1-f2df73b65df9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\00. GameObject">
+      <UniqueIdentifier>{36ea22ce-7a1e-428a-a29c-e25a40bd3d8c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\00. GameObject\00. Container">
+      <UniqueIdentifier>{25a6371b-d2d5-4514-891c-2b30419fd2a1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\00. GameObject\00. Container\00. Character">
+      <UniqueIdentifier>{6c737f17-3514-4172-ae70-e08fb99509ce}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\00. GameObject\01. Part">
+      <UniqueIdentifier>{588e0dc0-e38b-4514-86c7-2f187d308aca}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\00. GameObject\01. Part\00. Avatar">
+      <UniqueIdentifier>{407c72ba-0689-416f-b5ec-e28605dc65fc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\03. Loading">
+      <UniqueIdentifier>{09b1bcf9-394c-49b0-944f-3bea6b6ac4fe}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\03. Loading\Loading">
+      <UniqueIdentifier>{9673a97b-8c4d-45e2-80a7-4f1320d0e348}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\03. Loading\Loader">
+      <UniqueIdentifier>{9f4888b0-3e80-43b2-bc1d-78ec92fca6c0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\02. Scene">
+      <UniqueIdentifier>{c53ef29e-dc75-4445-99c1-1ce9d6f42d2f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\02. Scene\00. Test">
+      <UniqueIdentifier>{38b87397-4cbb-4145-ba2d-9b97eea2fef4}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>

@@ -13,7 +13,7 @@ HRESULT CBounding_AABB::Initialize(void* pArg)
 	if (FAILED(__super::Initialize()))
 		return E_FAIL;
 
-	CBounding_AABB::BOUNDING_AABB_DESC* pDesc = static_cast<CBounding_AABB::BOUNDING_AABB_DESC*>(pArg);
+	CBounding_AABB::MAKE_DESC* pDesc = static_cast<CBounding_AABB::MAKE_DESC*>(pArg);
 
 	m_pLocalBoundingBox = new BoundingBox(pDesc->vLocalCenter, pDesc->vLocalExtents);
 	NULLPTR_RETURN_EFAIL(m_pLocalBoundingBox);

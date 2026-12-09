@@ -457,6 +457,12 @@
     <Filter Include="00. System\00. Manager\21. NetworkManager">
       <UniqueIdentifier>{ebdcccf3-8790-4403-bdda-e517f18b88f4}</UniqueIdentifier>
     </Filter>
+    <Filter Include="01. Utility\17. State">
+      <UniqueIdentifier>{5be72279-6f97-4289-a439-7f98a7c901eb}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\08. StateMachine">
+      <UniqueIdentifier>{2a54db27-e871-41d7-a409-264cab49466e}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\Public\Engine_Define.h">
@@ -560,9 +566,6 @@
     </ClInclude>
     <ClInclude Include="..\Public\ConstantBufferData.h">
       <Filter>01. Utility\06. ConstantBuffer\01. ConstantBufferData</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Public\CSpriteAnimator.h">
-      <Filter>01. Utility\11. Resource\01. Texture</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CTexture.h">
       <Filter>01. Utility\11. Resource\01. Texture</Filter>
@@ -805,7 +808,7 @@
     <ClInclude Include="..\Public\CSoundManager.h">
       <Filter>00. System\00. Manager\20. SoundManager</Filter>
     </ClInclude>
-    <ClInclude Include="..\Public\CSpriteAnimationComponent.h">
+    <ClInclude Include="..\Public\CSpriteAnimation.h">
       <Filter>01. Utility\04. Component\07. Sprite</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CCanvas.h">
@@ -814,6 +817,10 @@
     <ClInclude Include="..\Public\CNetworkManager.h">
       <Filter>00. System\00. Manager\21. NetworkManager</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CState.h">
+      <Filter>01. Utility\17. State</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CStateMachine.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\Private\CBase.cpp">
@@ -1137,7 +1144,7 @@
     <ClCompile Include="..\Private\CSoundManager.cpp">
       <Filter>00. System\00. Manager\20. SoundManager</Filter>
     </ClCompile>
-    <ClCompile Include="..\Private\CSpriteAnimationComponent.cpp">
+    <ClCompile Include="..\Private\CSpriteAnimation.cpp">
       <Filter>01. Utility\04. Component\07. Sprite</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CCanvas.cpp">
@@ -1146,6 +1153,11 @@
     <ClCompile Include="..\Private\CNetworkManager.cpp">
       <Filter>00. System\00. Manager\21. NetworkManager</Filter>
     </ClCompile>
+    <ClCompile Include="..\Private\Engine_Pch.cpp" />
+    <ClCompile Include="..\Private\CState.cpp">
+      <Filter>01. Utility\17. State</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CStateMachine.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="..\Bin\Shader\Shader_Collider.hlsl">

@@ -19,6 +19,9 @@ public:
 	HRESULT						Initialize();
 	void						Update(float DT);
 	HRESULT						Render();
+private:
+	HRESULT						Ready_RegisterSceneFactory();
+	HRESULT						Ready_Scene(SCENEID eType);
 
 private:
 	CGameManager*				m_pGameManager;
@@ -27,8 +30,6 @@ private:
 	ComPtr<DeviceContext>		m_pContext;
 
 	Engine_Desc					m_EngineDesc{};
-
-	class CTestWorld*			m_pTestWorld{ nullptr };
 
 public:
 	virtual void				Free() override;

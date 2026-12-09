@@ -689,7 +689,7 @@ HRESULT CGameManager::RenderTargetManager_Render_Debug(const wstring& wstrFindRe
 #pragma region Camera Manager
 
 
-HRESULT CGameManager::CameraManager_MakeDefaultCamera(CONST CDefaultCameraObject::DefaultCameraObject_Dest* pDesc)
+HRESULT CGameManager::CameraManager_MakeDefaultCamera(CONST CDefaultCameraObject::Make_Desc* pDesc)
 {
 	return m_pCameraManager->MakeDefaultCamera(pDesc);
 }
@@ -724,7 +724,7 @@ CCameraObjectBase* CGameManager::CameraManager_Get_CurRenderingCamera()
 	return m_pCameraManager->Get_CurRenderingCamera();
 }
 
-HRESULT CGameManager::CameraManager_MakeDefaultUICamera(const CUICameraObject::UICameraObject_Desc* pUICameraDest)
+HRESULT CGameManager::CameraManager_MakeDefaultUICamera(const CUICameraObject::Make_Desc* pUICameraDest)
 {
 	return m_pCameraManager->MakeDefaultUICamera(pUICameraDest);
 }
@@ -755,7 +755,7 @@ const LIGHT_BUF_DATA& CGameManager::LightManager_Get_LightBufferData(LIGHT_TYPE 
 	return m_pLightManager->Get_LightBufferData(eType,iIndex);
 }
 
-HRESULT CGameManager::LightManager_Add_Light(const CLight::Light_Desc& tDesc)
+HRESULT CGameManager::LightManager_Add_Light(const CLight::Make_Desc& tDesc)
 {
 	return m_pLightManager->Add_Light(tDesc);
 }

@@ -9,10 +9,10 @@ public:
 	explicit		CVIBuffer_ColliderBox(ComPtr<Device> pDevice , ComPtr<DeviceContext> pContext);
 	virtual			~CVIBuffer_ColliderBox();
 private:
-	virtual HRESULT	Proto_Initialize() override;
+	virtual HRESULT	Proto_Initialize(void* pProtoArg) override;
 	virtual HRESULT	Clone_Initialize(void* pArg) override;
 public:
-	static	CVIBuffer_ColliderBox* Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
+	static	CVIBuffer_ColliderBox* Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg = nullptr);
 	virtual CComponent* Clone(void* pArg) override;
 	virtual	void Free();
 

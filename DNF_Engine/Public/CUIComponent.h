@@ -12,16 +12,16 @@ NS_BEGIN(Engine)
 class CUIComponent abstract : public CComponent
 {
 protected:
-	typedef struct UIComponent_Desc
+	typedef struct Clone_Desc
 	{
 
-	}UICOMPONENT_DESC;
+	}CLONE_DESC;
 protected:
 	explicit		CUIComponent(ComPtr<Device> pDevice , ComPtr<DeviceContext> pContext);
 	explicit		CUIComponent(const CUIComponent& Proto);
 	virtual			~CUIComponent();
 protected:
-	HRESULT			Proto_Initialize();
+	HRESULT			Proto_Initialize(void* pProtoArg) override;
 	virtual HRESULT Clone_Initialize(void* pArg);
 public:
 	virtual void    Pre_Update(float DT);

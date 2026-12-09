@@ -24,7 +24,7 @@ HRESULT	CUICameraObject::Camera_Initialize(void* pArg)
     if (FAILED(Add_Component(pArg)))
         return E_FAIL;
 
-    UICAM_DESC* tUIDesc = static_cast<UICAM_DESC*>(pArg);
+    MAKE_DESC* tUIDesc = static_cast<MAKE_DESC*>(pArg);
     NULLPTR_RETURN_EFAIL(tUIDesc);
   
 

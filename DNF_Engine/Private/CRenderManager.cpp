@@ -418,11 +418,11 @@ HRESULT CRenderManager::Render_Blend(const vector<CCameraObjectBase*>& vecRender
 		float CamZ = RenderCam->Get_Z();
 
 		/* 알파 블렌딩이 필요하기 때문에 카메라 위치기준 Sort를 해준다 */
-		std::sort(m_RenderGroups[Cast_Uint(RENDER_GROUP::BLEND)].begin(), m_RenderGroups[Cast_Uint(RENDER_GROUP::BLEND)].end(), [=](const CGameObject* A, const CGameObject* B) {
+		std::sort(m_RenderGroups[Cast_Uint(RENDER_GROUP::BLEND)].begin(), m_RenderGroups[Cast_Uint(RENDER_GROUP::BLEND)].end(), [=](CGameObject* A,  CGameObject* B) {
 			/* 거리기준이 필요하다 */
-			CTransform* pTransform_A = A->GetTransform();
-			CTransform* pTransform_B = B->GetTransform();
-			CTransform* pTransform_Cam = RenderCam->GetTransform();
+			CTransform* pTransform_A = A->Get_Component<CTransform>();
+			CTransform* pTransform_B = B->Get_Component<CTransform>();
+			CTransform* pTransform_Cam = RenderCam->Get_Component<CTransform>();
 
 			float Length_A = pTransform_A->Get_Length(pTransform_Cam->Get_State_ToCal(STATE::POSITION));
 			float Length_B = pTransform_B->Get_Length(pTransform_Cam->Get_State_ToCal(STATE::POSITION));
