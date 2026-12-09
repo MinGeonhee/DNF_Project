@@ -51,19 +51,23 @@
 - 시간: `CTimeManger`
 - 그래픽: `CGraphicDevice`, `CPipeLine`, `CRenderManager`, `CRenderTargetManager`, `CRenderStateManager`, `CScreenShotManager`
 - 리소스: `CResourceManager`, `CPrototypeManager`, `CFontManager`
-- 씬·객체: `CSceneManager`, `CGameObjectManager`, `CPlayerManager`, `CUIManager`
-- 카메라·조명: `CCameraManager`, `CLightManager`
-- 입력·충돌·이동: `CInputManager`, `CCollisionManager`, `CCellManager`
+- 씬, 객체: `CSceneManager`, `CGameObjectManager`, `CPlayerManager`, `CUIManager`
+- 카메라, 조명: `CCameraManager`, `CLightManager`
+- 입력, 충돌, 이동: `CInputManager`, `CCollisionManager`, `CCellManager`
 - 기타: `CNetworkManager`, `CSoundManager`, `CEventBus`, `CImGuiManager`(_DEBUG 전용)
 
 ## 4. 객체와 컴포넌트
+
+관련 문서:
+- `Docs/Engine/STATE.md` : State 패턴 (`CState`, `CStateMachine`) 구조와 쓰는 법
+- `Docs/Engine/NAMING.md` : 클래스 안 Desc 구조체 네이밍 규칙 (`Proto_Desc` / `Clone_Desc` / `Make_Desc`)
 
 ### 기반
 - `CBase` — 참조 카운트, `Create()/Free()` 규칙:
 - `CGameObject`, `CContainerObject`, `CPartObject`, `CLayer`, `CScene` — 관계와 생명주기:
 - `CComponent` — 붙이는 방법, 업데이트 순서:
 
-### 컴포넌트·리소스
+### 컴포넌트, 리소스
 | 분류 | 클래스 | 역할 |
 |---|---|---|
 | 변환 | `CTransform`, `CUITransform` | |
@@ -71,17 +75,18 @@
 | 버퍼 | `CVIBuffer` 와 파생(Rect, Terrain, Cell, Mesh, Particle, ColliderBox) | |
 | 렌더 상태 | `CBlendState`, `CDepthstencilState`, `CRasterizerState`, `CSamplerState`, `CInputLayout`, `CRenderTarget` | |
 | 충돌 | `CCollider`(Box, Sphere), `CBounding`(AABB, OBB, Sphere) | |
-| 카메라·조명 | `CCameraComponent`, `CCameraObjectBase`, `CDefaultCameraObject`, `CUICameraObject`, `CLight` | |
+| 카메라, 조명 | `CCameraComponent`, `CCameraObjectBase`, `CDefaultCameraObject`, `CUICameraObject`, `CLight` | |
 | 이동 | `CNavigation`, `CCell` | |
 | UI | `CUIObject`, `CUILayer`, `CUIComponent`, `CUI_Image`, `CUI_Quad`, `CUI_Text`, `CUI_Animation`, `CCanvas`, `CScreenFadeUI` | |
-| 2D 스프라이트 | `CSpriteAnimator` (AnimCore 로 교체 예정) | |
+| 2D 스프라이트 | `CSpriteAnimation` (AnimCore 로 교체 예정) | |
+| 상태 | `CStateMachine`, `CState` | 상태 머신. 자세한 내용은 `STATE.md` |
 | 유틸 | `CFile`, `CFileFunction`, `CJsonFunction`, `CFloder`, `CCalulator`, `DebugDraw`, `EnumUtils` | |
 | 디버그 UI | `CImGuiFuntion`, `CImGuiWindow`, `Button`, `Slider_Float`, `EnumRadioButton`, `*InfoWindow` | |
 
 ## 5. 렌더링
 
 - 디퍼드 경로: 렌더 그룹 종류, 각 그룹이 그리는 순서, 사용하는 렌더 타깃:
-- 셰이더: `.hlsl` 위치, 빌드 방식(FxCompile → `.cso`), `CShader` 로 패스·변수 바인딩하는 법:
+- 셰이더: `.hlsl` 위치, 빌드 방식(FxCompile → `.cso`), `CShader` 로 패스, 변수 바인딩하는 법:
 - 2D 쿼드 하나를 화면에 그리기까지 거치는 클래스와 호출:
 
 ## 6. 외부(Client/Tool)에서 쓰는 법
@@ -93,7 +98,7 @@
 
 ## 7. 알려진 문제와 개선 후보
 
-- 빌드: 모든 `.cpp` 가 `Engine_Define.h`(json, DirectXTK, Fx11, STL 전부)를 include, PCH·`/MP` 없음.
+- 빌드: 모든 `.cpp` 가 `Engine_Define.h`(json, DirectXTK, Fx11, STL 전부)를 include, PCH, `/MP` 없음.
 - `CGameManager.h` 를 40개 파일이 include → 매니저 헤더 수정 시 재컴파일 범위가 큼.
 - `CGraphicDevice`, `CRenderTarget` 비공개 → 툴이 엔진 렌더 경로를 쓰려면 파사드 추가 필요.
 - `Initialize_Engine` 이 모든 매니저를 한꺼번에 생성 → 툴처럼 일부만 필요한 경우 선택 불가.
