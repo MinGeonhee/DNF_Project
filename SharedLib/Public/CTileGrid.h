@@ -8,6 +8,7 @@
 //  - 칸은 정사각형. 한 변은 플레이어 발밑 박스의 d 기준 (임시 25)
 #include <cstdint>
 #include <optional>
+#include <cmath>
 #include <string>
 #include <vector>
 #include <array>
@@ -36,14 +37,26 @@ public:
 
 public:
 	// 위치가 속한 칸. 버림이 아니라 내림이다 (원점보다 왼쪽·안쪽이면 음수 칸)
-	CELL_COORD		Get_Cell(VEC2 vPos) const;
-
-	// 칸이 차지하는 바닥 영역
-	AABB2			Get_CellBox(CELL_COORD tCell) const;
+	CELL_COORD		Get_Cell(VEC2 vPos) const {
+		return CELL_COORD((int)std::floor((vPos.fX - m_vOrigin.fX) / m_fTileSize),
+						  (int)std::floor((vPos.fY - m_vOrigin.fY) / m_fTileSize));
+	}
 
 	// 격자 밖의 칸은 막힌 것으로 답한다 (방 테두리에 벽 칸을 따로 칠하지 않아도 된다)
-	bool			Is_Blocked(CELL_COORD tCell) const;
-	bool			Is_BlockedAt(VEC2 vPos) const;
+	bool			Is_Blocked(CELL_COORD tCell) const {
+		return tCell.iX < 0 || tCell.iX >= m_iWidth || tCell.iY < 0 || tCell.iY >= m_iHeight
+					|| !(m_vecFlags[tCell.iY * m_iWidth + tCell.iX] & TILE_WALKABLE);
+	}
+	
+	bool			Is_BlockedAt(VEC2 vPos) const {
+		return Is_Blocked(Get_Cell(vPos));
+	}
+
+	// 칸이 차지하는 바닥 영역
+	AABB2			Get_CellBox(CELL_COORD tCell) const	{
+		VEC2 min{ m_vOrigin.fX + tCell.iX * m_fTileSize, m_vOrigin.fY + tCell.iY * m_fTileSize };
+		return AABB2(min, VEC2{ min.fX + m_fTileSize, min.fY + m_fTileSize });
+	}
 
 	int32_t			Get_Width() const		{ return m_iWidth; }
 	int32_t			Get_Height() const		{ return m_iHeight; }
