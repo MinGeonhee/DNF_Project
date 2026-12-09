@@ -4,11 +4,11 @@
 // 바닥 평면 충돌: 슬랩 테스트 → 레이 대 박스 → 박스 스윕 → 격자 스윕 → 이동과 슬라이드.
 // 모든 함수는 상태가 없다. 같은 입력이면 항상 같은 결과.
 // 각 단계는 앞 단계 함수만 쓴다. 단계 순서대로 구현·테스트한다.
-
-#include <array>
 #include <cstdint>
 #include <optional>
-
+#include <string>
+#include <vector>
+#include <array>
 #include "SharedMath.h"
 
 NS_BEGIN(Shared)

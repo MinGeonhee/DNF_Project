@@ -6,12 +6,11 @@
 //  - 0번 칸 = 왼쪽 안쪽 모서리 (화면 왼쪽 위). 칸 번호는 +x(오른쪽), +y(앞쪽, 화면 아래)로 증가한다
 //  - 일렬 인덱스 = y * Get_Width() + x  → 맵 파일의 첫 줄이 화면 맨 위 줄과 같다
 //  - 칸은 정사각형. 한 변은 플레이어 발밑 박스의 d 기준 (임시 25)
-
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
-
+#include <array>
 #include "SharedMath.h"
 
 NS_BEGIN(Shared)

@@ -1,6 +1,2 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "framework.h"
-
-void fnSharedLib()
-{
-}
