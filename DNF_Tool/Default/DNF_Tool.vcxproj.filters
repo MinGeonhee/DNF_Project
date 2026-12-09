@@ -99,6 +99,9 @@
     <ClInclude Include="..\Public\CSimulationTool.h">
       <Filter>14. Simulation</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CSimulationState.h">
+      <Filter>14. Simulation</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CToolSpriteRenderer.h">
       <Filter>01. Framework</Filter>
     </ClInclude>
@@ -159,6 +162,9 @@
       <Filter>13. Packer</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CSimulationTool.cpp">
+      <Filter>14. Simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CSimulationState.cpp">
       <Filter>14. Simulation</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CToolSpriteRenderer.cpp">

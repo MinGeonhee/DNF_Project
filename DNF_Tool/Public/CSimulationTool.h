@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "CToolBase.h"
-#include "SharedMath.h"		// SharedLib 바닥 평면 타입 (Shared::VEC2)
+#include "CSimulationState.h"
 
 NS_BEGIN(Tool)
 FD CToolViewport;
@@ -24,9 +24,16 @@ struct SIMULATION_VIEW
 	}
 };
 
-// Simulation 탭: SharedLib(맵 충돌 등)의 함수를 호출하고 결과를 Scene 창 위에 그린다.
-// 계산은 SharedLib만 한다. 이 툴은 호출하고 그리기만 한다 (Docs/Work/tool-simulation.md).
-// 지금: 골격 + 월드 좌표 변환·마우스 좌표 표시. 격자 표시는 CTileGrid 구현 후 (2단계)
+// 이번 프레임의 마우스 위치 (Scene 창을 그린 뒤 한 번 구해 오버레이·패널이 같이 읽는다)
+struct SIMULATION_MOUSE
+{
+	bool			bInScene{ false };		// 이미지 위인가 (레터박스·Scene 밖이면 false)
+	XMFLOAT2		vGame{ 0.f, 0.f };
+	Shared::VEC2	vWorld;
+};
+
+// Simulation 탭: SharedLib(맵 충돌 등)의 함수를 호출하고 결과를 Scene 창 위에 그린다 ("클라 역할").
+// 계산·SharedLib 호출은 CSimulationState만 한다. 이 클래스는 상태를 읽어 그리기만 한다.
 class CSimulationTool final : public CToolBase
 {
 private:
@@ -40,14 +47,16 @@ public:
 	virtual void			Build_DefaultLayout(ImGuiID iDockspaceID) override;
 
 private:
+	// 격자 전체가 화면에 들어오게 보기를 맞춘다. 격자가 없으면 배율 1, 원점 (0, 0)
+	void					Fit_ViewToGrid();
 	// Scene 이미지 위에 디버그 도형을 그린다 (창을 같은 이름으로 다시 열어 이어 그린다)
-	void					Draw_SceneOverlay();
-	void					Draw_PanelWindow();
+	void					Draw_SceneOverlay(const SIMULATION_MOUSE& tMouse);
+	void					Draw_PanelWindow(const SIMULATION_MOUSE& tMouse);
 
 private:
 	CToolViewport*			m_pViewport{ nullptr };			// 셸 소유, 빌려 씀
+	CSimulationState		m_tState;
 	SIMULATION_VIEW			m_tView;
-	bool					m_bLinkCheckHit{ false };		// 링크 확인용 Raycast_Box 호출 결과 (빈 구현이면 false)
 
 public:
 	static CSimulationTool*	Create() { return new CSimulationTool(); }

@@ -171,6 +171,7 @@
     <ClInclude Include="..\Public\CPackTool.h" />
     <ClInclude Include="..\Public\CSpritePacker.h" />
     <ClInclude Include="..\Public\CSimulationTool.h" />
+    <ClInclude Include="..\Public\CSimulationState.h" />
     <ClInclude Include="..\Public\CToolSpriteRenderer.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
@@ -193,6 +194,7 @@
     <ClCompile Include="..\Private\CPackTool.cpp" />
     <ClCompile Include="..\Private\CSpritePacker.cpp" />
     <ClCompile Include="..\Private\CSimulationTool.cpp" />
+    <ClCompile Include="..\Private\CSimulationState.cpp" />
     <ClCompile Include="..\Private\CToolSpriteRenderer.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
