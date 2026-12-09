@@ -33,6 +33,7 @@
 | `DNF_Tool` | exe | 애니메이션 편집기 |
 | `DNF_Server` | exe | 서버 |
 | `ServerLib` | lib | 소켓, 서버/클라이언트, NetVar |
+| `SharedLib` | lib | 엔진 없이 돌아가야 하는 게임 규칙(맵 충돌, 이후 보스 시뮬). Server·Client·Tool이 함께 쓴다. **엔진 헤더를 include하지 않는다** (매크로는 `SharedLib_Macro.h`) |
 | `Protocol` | 헤더 | `Packet.h` |
 | `Library` | 외부 라이브러리 | ImGui, DirectXTK, DirectXTex, Effects11, FMOD 등 |
 
@@ -45,7 +46,7 @@ exe를 직접 실행할 때는 작업 폴더를 `<프로젝트>/Default`로 둔�
 ## 3. 작성 권한
 
 - 요청하면 코드를 직접 작성해도 되는 곳: **DNF_Tool**
-- 그 외(DNF_Engine, DNF_Client, DNF_Server, ServerLib)는 **리뷰만** 한다. 코드를 대신 쓰지 않는다.
+- 그 외(DNF_Engine, DNF_Client, DNF_Server, ServerLib, SharedLib)는 **리뷰만** 한다. 코드를 대신 쓰지 않는다.
 
 ## 4. 승인이 필요한 작업
 
@@ -113,6 +114,7 @@ $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere
 | DNF_Client | C++20 |
 | DNF_Tool | C++20 |
 | DNF_Server | C++20 |
+| SharedLib | C++20 |
 
 - 툴 자체 델리게이트 등 엔진 헤더와 같은 기능을 툴에서 쓰기 위해 표준을 통일한다.
 - `.vcxproj`의 `LanguageStandard`(`stdcpp20`)를 Debug|x64·Release|x64 모두에 맞춘다. (vcxproj 변경이므로 4번 승인 절차를 따른다)
