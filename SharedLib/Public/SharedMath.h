@@ -1,7 +1,11 @@
 ﻿#pragma once
 
 // [SharedLib] 엔진을 모른다. 표준 라이브러리만 쓴다.
-// 바닥 평면 수학 타입.
+// 바닥 평면 수학 타입과, 그 값에서 바로 계산되는 작은 함수들.
+//  - 멤버 함수는 멤버 값에서 바로 계산되는 const 함수만 둔다. 결과를 저장(캐싱)하거나 상태를 바꾸는 함수는 넣지 않는다
+//  - 필요해질 때 하나씩 추가한다 (쓰지 않는 함수를 미리 넣지 않는다)
+//  - DirectXMath/SimpleMath를 쓰지 않는 이유: SimpleMath는 DXGI·Windows 타입을 끌고 오고,
+//    XMFLOAT2는 연산자가 없어 결국 직접 써야 하며, 2D 몇 개 계산에는 SIMD 이득이 없다
 //
 // 좌표 규약 (FORMAT.md, ANIM_TOOL.md 5절과 같다)
 //  - x: 좌우, y: 깊이 (화면 아래가 +), z: 높이
@@ -17,6 +21,7 @@ struct VEC2
 	float		fX{ 0.f };
 	float		fY{ 0.f };
 
+	// 이항 연산자는 새 값을 돌려주고 자기 자신을 바꾸지 않는다. 복합 대입(+= 등)만 자기 자신을 바꾼다
 	VEC2 operator +(const VEC2& other) const
 	{
 		return { fX + other.fX, fY + other.fY };
@@ -63,6 +68,8 @@ struct VEC2
 	}
 };
 
+// float * VEC2: 왼쪽이 float라 멤버로 만들 수 없어 자유 함수로 둔다.
+// 나눗셈(float / VEC2)은 두지 않는다: 순서를 바꾸면 다른 계산이고 쓸 곳도 없다
 inline VEC2 operator*(float value, const VEC2& v)
 {
 	return v * value;
@@ -85,6 +92,7 @@ struct AABB2
 		return vMin + Get_Half();
 	}
 
+	// offset만큼 옮긴 새 박스. 자기 자신은 바뀌지 않는다
 	AABB2 Get_Moved(const VEC2& offset) const
 	{
 		return { vMin + offset, vMax + offset };
