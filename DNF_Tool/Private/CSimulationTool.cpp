@@ -37,6 +37,7 @@ namespace
 	constexpr ImU32			COLOR_CHECK_RANGE_LINE	= IM_COL32(90, 200, 255, 110);
 	constexpr ImU32			COLOR_DUMMY			= IM_COL32(120, 240, 140, 255);		// Dummy 박스
 	constexpr ImU32			COLOR_TRAIL			= IM_COL32(120, 240, 140, 110);		// Dummy 지나온 경로
+	constexpr ImU32			COLOR_CONTACT_FAINT	= IM_COL32(255, 220, 60, 120);		// Dummy: 틱 도중 닿은 순간의 중심
 	constexpr ImU32			COLOR_ERROR_TEXT	= IM_COL32(255, 110, 110, 255);
 	constexpr ImU32			COLOR_HIT_TEXT		= IM_COL32(255, 220, 60, 255);
 
@@ -408,14 +409,20 @@ void CSimulationTool::Draw_Dummy(ImDrawList* pDrawList) const
 	if (0.f != tDummy.vMoveDir.fX || 0.f != tDummy.vMoveDir.fY)
 		Draw_Arrow(pDrawList, World_To_Screen(vCenter), World_To_Screen(Add(vCenter, Scale(tDummy.vMoveDir, NORMAL_LENGTH))), COLOR_INPUT);
 
-	// 마지막 틱에 부딪힌 지점과 법선
+	// 마지막 틱에 부딪힌 벽의 법선.
+	// vContacts는 "틱 도중 벽에 닿은 순간"의 중심이라, 닿은 뒤 같은 틱에서 미끄러진 만큼 현재 박스보다 뒤에 있다
+	// (벽을 따라 움직이면 매 틱 시작 위치에서 바로 닿으므로 한 틱 전 위치처럼 보인다).
+	// 그래서 법선은 현재 박스에서 그 벽을 마주 보는 면의 가운데에서 그리고, 닿은 순간의 중심은 옅은 점으로만 남긴다
 	const Shared::MOVE_RESULT& tMove = tDummy.tLastMove;
+	const Shared::VEC2 vHalf = tDummy.tBox.Get_Half();
 	const int32 iHitCount = std::clamp(tMove.iHitCount, 0, Shared::MAX_SLIDE_ITERATIONS);
 	for (int32 i = 0; i < iHitCount; ++i)
 	{
-		const ImVec2 vContact = World_To_Screen(tMove.vContacts[i]);
-		pDrawList->AddCircleFilled(vContact, 3.f, COLOR_HIT);
-		Draw_Arrow(pDrawList, vContact, World_To_Screen(Add(tMove.vContacts[i], Scale(tMove.vNormals[i], NORMAL_LENGTH))), COLOR_NORMAL);
+		pDrawList->AddCircleFilled(World_To_Screen(tMove.vContacts[i]), 2.5f, COLOR_CONTACT_FAINT);
+
+		const Shared::VEC2& vNormal = tMove.vNormals[i];
+		const Shared::VEC2 vFace = Sub(vCenter, Shared::VEC2{ vNormal.fX * vHalf.fX, vNormal.fY * vHalf.fY });
+		Draw_Arrow(pDrawList, World_To_Screen(vFace), World_To_Screen(Add(vFace, Scale(vNormal, NORMAL_LENGTH))), COLOR_NORMAL);
 	}
 }
 
@@ -616,7 +623,7 @@ void CSimulationTool::Draw_DummyPanel()
 	const int32 iHitCount = std::clamp(tDummy.tLastMove.iHitCount, 0, Shared::MAX_SLIDE_ITERATIONS);
 	for (int32 i = 0; i < iHitCount; ++i)
 	{
-		ImGui::Text("  [%d] 접촉 (%.3f, %.3f)  법선 (%.0f, %.0f)", i,
+		ImGui::Text("  [%d] 닿은 순간 중심 (%.3f, %.3f)  법선 (%.0f, %.0f)", i,
 					tDummy.tLastMove.vContacts[i].fX, tDummy.tLastMove.vContacts[i].fY,
 					tDummy.tLastMove.vNormals[i].fX, tDummy.tLastMove.vNormals[i].fY);
 	}
