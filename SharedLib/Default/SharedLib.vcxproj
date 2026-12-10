@@ -141,6 +141,7 @@
   <ItemGroup>
     <ClInclude Include="..\Public\Collision.h" />
     <ClInclude Include="..\Public\CTileGrid.h" />
+    <ClInclude Include="..\Public\MapData.h" />
     <ClInclude Include="..\Public\SharedLib_Macro.h" />
     <ClInclude Include="..\Public\SharedMath.h" />
     <ClInclude Include="framework.h" />
@@ -149,6 +150,7 @@
   <ItemGroup>
     <ClCompile Include="..\Private\Collision.cpp" />
     <ClCompile Include="..\Private\CTileGrid.cpp" />
+    <ClCompile Include="..\Private\MapData.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>

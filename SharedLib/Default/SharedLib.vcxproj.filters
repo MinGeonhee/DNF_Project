@@ -19,6 +19,9 @@
     <Filter Include="01. Utill\Collision">
       <UniqueIdentifier>{e5ec6fc5-1395-44bb-a3d7-f260ccbb18d6}</UniqueIdentifier>
     </Filter>
+    <Filter Include="01. Utill\MapData">
+      <UniqueIdentifier>{95ac0da9-83da-45f2-8ae2-612d33b76283}</UniqueIdentifier>
+    </Filter>
     <Filter Include="98. pch\Macro">
       <UniqueIdentifier>{60c39945-3fc4-43f6-b17a-8e66b985c9e1}</UniqueIdentifier>
     </Filter>
@@ -39,6 +42,9 @@
     <ClInclude Include="..\Public\CTileGrid.h">
       <Filter>01. Utill\TileGrid</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\MapData.h">
+      <Filter>01. Utill\MapData</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\SharedMath.h">
       <Filter>98. pch\Math</Filter>
     </ClInclude>
@@ -58,6 +64,9 @@
     </ClCompile>
     <ClCompile Include="..\Private\CTileGrid.cpp">
       <Filter>01. Utill\TileGrid</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\MapData.cpp">
+      <Filter>01. Utill\MapData</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
