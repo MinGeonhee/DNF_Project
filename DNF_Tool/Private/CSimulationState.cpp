@@ -37,9 +37,13 @@ void CSimulationState::Build_TestGrid()
 	Block_Cells(vecFlags, 18, 2, 9, 1);
 	Block_Cells(vecFlags, 26, 2, 1, 7);
 
-	// 한 칸 폭 틈: 열 32~35를 전부 막고 행 6만 비운다 (x 방향 통로, 높이 25)
-	Block_Cells(vecFlags, 32, 0, 4, 6);
-	Block_Cells(vecFlags, 32, 7, 4, TEST_GRID_HEIGHT - 7);
+	// 틈 (x 방향 통로): 열 32~35를 막고 두 군데를 비운다.
+	// 규칙: 지나가야 하는 틈은 발밑 d의 1.5~2배 이상. 크기가 같은 틈(d = 칸 한 변)은 지나가지 않는 것이 정상이다
+	//  - 행 2: 한 칸 틈 (높이 25 = d) → 막혀야 한다
+	//  - 행 7~8: 두 칸 틈 (높이 50 = 2d) → 지나가야 한다
+	Block_Cells(vecFlags, 32, 0, 4, 2);
+	Block_Cells(vecFlags, 32, 3, 4, 4);
+	Block_Cells(vecFlags, 32, 9, 4, TEST_GRID_HEIGHT - 9);
 
 	m_strGridError.clear();
 	m_optGrid = Shared::CTileGrid::Create(Shared::VEC2{ 0.f, 0.f }, TEST_TILE_SIZE, TEST_GRID_WIDTH, TEST_GRID_HEIGHT,
