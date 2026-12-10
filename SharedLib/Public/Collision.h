@@ -9,6 +9,9 @@
 #include <string>
 #include <vector>
 #include <array>
+#include <cmath>
+#include <limits>
+#include <algorithm>
 #include "SharedMath.h"
 
 NS_BEGIN(Shared)
@@ -16,6 +19,7 @@ FD CTileGrid;
 
 // 이동량이 이 값보다 작으면 그 축은 "평행"으로 보고 나누지 않는다
 inline constexpr float		PARALLEL_EPSILON = 1e-6f;
+inline constexpr float		MIN_MOVE_LENGTH_SQ = 1e-6f;
 // 벽에 닿았을 때 벽 앞에 남기는 여유 (월드 픽셀). 다음 틱에 벽 안으로 판정되는 것을 막는다
 inline constexpr float		SKIN_WIDTH = 0.01f;
 // 한 번의 이동에서 벽에 부딪혀 미끄러지는 최대 횟수
@@ -54,7 +58,9 @@ struct RAY_HIT
 //  - 닿지 않거나, 처음 닿는 t가 [0, 1] 밖이면 nullopt
 //  - vNormal은 진입 t를 결정한 축에서 나온다
 //  - [결정 필요] vOrigin이 이미 tBox 안에 있을 때 무엇을 돌려줄 것인가
+//		==> std::nullopt를 반환하고 다른곳에서 보정
 //  - [결정 필요] 모서리에 정확히 닿아 x, y의 진입 t가 같을 때 법선을 어느 축으로 할 것인가
+//		==> x축
 std::optional<RAY_HIT>		Raycast_Box(VEC2 vOrigin, VEC2 vDelta, const AABB2& tBox);
 
 // ---------------------------------------------------------------------

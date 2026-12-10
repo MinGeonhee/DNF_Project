@@ -16,7 +16,57 @@ struct VEC2
 {
 	float		fX{ 0.f };
 	float		fY{ 0.f };
+
+	VEC2 operator +(const VEC2& other) const
+	{
+		return { fX + other.fX, fY + other.fY };
+	}
+	VEC2 operator -(const VEC2& other) const
+	{
+		return { fX - other.fX, fY - other.fY };
+	}
+	VEC2& operator+=(const VEC2& other)
+	{
+		fX += other.fX;
+		fY += other.fY;
+		return *this;
+	}
+	VEC2& operator-=(const VEC2& other)
+	{
+		fX -= other.fX;
+		fY -= other.fY;
+		return *this;
+	}
+	VEC2 operator*(const float value) const
+	{
+		return { fX * value, fY * value };
+	}
+	VEC2& operator*=(const float value)
+	{
+		fX *= value;
+		fY *= value;
+		return *this;
+	}
+	VEC2 operator/(const float value) const
+	{
+		return { fX / value, fY / value };
+	}
+	VEC2& operator/=(const float value)
+	{
+		fX /= value;
+		fY /= value;
+		return *this;
+	}
+	float Dot(const VEC2& other) const
+	{
+		return fX * other.fX + fY * other.fY;
+	}
 };
+
+inline VEC2 operator*(float value, const VEC2& v)
+{
+	return v * value;
+}
 
 // 바닥 평면의 축 정렬 박스.
 // 불변식: vMin.fX <= vMax.fX, vMin.fY <= vMax.fY
@@ -24,5 +74,20 @@ struct AABB2
 {
 	VEC2		vMin;
 	VEC2		vMax;
+
+	VEC2 Get_Half() const
+	{
+		return (vMax - vMin) * 0.5f;
+	}
+
+	VEC2 Get_Center() const
+	{
+		return vMin + Get_Half();
+	}
+
+	AABB2 Get_Moved(const VEC2& offset) const
+	{
+		return { vMin + offset, vMax + offset };
+	}
 };
 NS_END
