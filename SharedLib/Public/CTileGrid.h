@@ -48,10 +48,15 @@ public:
 						  (int)std::floor((vPos.fY - m_vOrigin.fY) / m_fTileSize));
 	}
 
+	uint8_t			Get_Flags(CELL_COORD tCell) const {
+		return (tCell.iX < 0 || tCell.iX >= m_iWidth || tCell.iY < 0 || tCell.iY >= m_iHeight)
+			? 0
+			: m_vecFlags[tCell.iY * m_iWidth + tCell.iX];
+	}
+
 	// 격자 밖의 칸은 막힌 것으로 답한다 (방 테두리에 벽 칸을 따로 칠하지 않아도 된다)
 	bool			Is_Blocked(CELL_COORD tCell) const {
-		return tCell.iX < 0 || tCell.iX >= m_iWidth || tCell.iY < 0 || tCell.iY >= m_iHeight
-					|| !(m_vecFlags[tCell.iY * m_iWidth + tCell.iX] & TILE_WALKABLE);
+		return !(Get_Flags(tCell) & TILE_WALKABLE);
 	}
 	
 	bool			Is_BlockedAt(VEC2 vPos) const {
