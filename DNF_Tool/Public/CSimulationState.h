@@ -12,7 +12,26 @@ enum class SIMULATION_MODE
 	SWEEP_BOX,		// 박스 스윕 (Sweep_Box)
 	SWEEP_GRID,		// 격자 스윕 (Sweep_Grid)
 	MOVE_SLIDE,		// 이동과 슬라이드 (Move_WithSlide)
+	DUMMY,			// Dummy 연속 이동 (4단계): 매 틱 Move_WithSlide
 	END
+};
+
+// Dummy (4단계). 키 입력 방향으로 매 틱 Move_WithSlide를 불러 움직인다.
+// 엔진 Desc 구조체처럼 값만 담는 묶음이라 m_ 접두사를 붙이지 않는다
+struct SIMULATION_DUMMY
+{
+	Shared::AABB2					tBox;						// 현재 발밑 박스
+	Shared::VEC2					vMoveDir;					// 입력 방향 (길이 1 또는 0). 툴이 키 입력으로 채운다
+	float							fSpeed{ 200.f };			// [임시] 월드 픽셀/초
+	int32							iTickRate{ 30 };			// [임시] 초당 틱 수 (서버 틱레이트가 정해지면 맞춘다)
+	float							fTickAccumulator{ 0.f };	// 아직 처리하지 않은 시간 (초)
+	uint64							iTickCount{ 0 };			// 실제로 이동을 처리한 틱 수
+	Shared::VEC2					vLastDelta;					// 마지막 틱에 요청한 이동량
+	Shared::MOVE_RESULT				tLastMove;					// 마지막 틱 결과
+	std::vector<Shared::VEC2>		vecTrail;					// 최근 중심 위치 (떨림·벽 침투 확인용, 최대 TRAIL_MAX)
+
+	static constexpr size_t			TRAIL_MAX = 240;
+	static constexpr Shared::VEC2	START_CENTER{ 100.f, 250.f };	// [임시] 시작 위치 (왼쪽 아래 빈 곳)
 };
 
 // 질의 입력. 모든 모드가 함께 쓴다 (모드를 바꿔도 위치가 유지된다).
@@ -53,6 +72,14 @@ public:
 	void										Set_Mode(SIMULATION_MODE eMode);
 	void										Set_Input(const SIMULATION_QUERY_INPUT& tInput);
 
+	// Dummy (DUMMY 모드에서만 진행한다)
+	void										Reset_Dummy(const Shared::VEC2& vCenter);		// 위치를 옮기고 기록을 지운다
+	void										Set_DummyMoveDir(const Shared::VEC2& vDir);
+	void										Set_DummySettings(float fSpeed, int32 iTickRate);
+	// 경과 시간을 쌓아 고정 틱 단위로 이동한다 (한 번에 최대 MAX_TICKS_PER_UPDATE 틱)
+	void										Advance_Dummy(float fTimeDelta);
+	const SIMULATION_DUMMY&						Get_Dummy() const		{ return m_tDummy; }
+
 	// 격자가 없으면(생성 실패) nullopt
 	const std::optional<Shared::CTileGrid>&		Get_Grid() const		{ return m_optGrid; }
 	const std::string&							Get_GridError() const	{ return m_strGridError; }
@@ -63,6 +90,8 @@ public:
 private:
 	// 현재 모드·입력으로 SharedLib 함수를 호출해 m_tResult를 채운다
 	void										Run_Query();
+	// Dummy 한 틱: 입력 방향 * 속도 / 틱레이트만큼 Move_WithSlide
+	void										Step_DummyTick();
 
 private:
 	std::optional<Shared::CTileGrid>			m_optGrid;
@@ -71,6 +100,8 @@ private:
 	SIMULATION_MODE								m_eMode{ SIMULATION_MODE::RAY_BOX };
 	SIMULATION_QUERY_INPUT						m_tInput;
 	SIMULATION_QUERY_RESULT						m_tResult;
+
+	SIMULATION_DUMMY							m_tDummy;
 };
 
 NS_END

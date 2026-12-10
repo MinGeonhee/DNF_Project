@@ -46,6 +46,77 @@ void CSimulationState::Build_TestGrid()
 										  std::move(vecFlags), &m_strGridError);
 
 	Run_Query();	// 격자가 바뀌었으니 격자를 쓰는 모드의 결과도 다시 구한다
+	Reset_Dummy(SIMULATION_DUMMY::START_CENTER);
+}
+
+void CSimulationState::Reset_Dummy(const Shared::VEC2& vCenter)
+{
+	m_tDummy.tBox = Make_Box(vCenter, m_tInput.vMoverSize);
+	m_tDummy.fTickAccumulator = 0.f;
+	m_tDummy.iTickCount = 0;
+	m_tDummy.vLastDelta = Shared::VEC2{};
+	m_tDummy.tLastMove = Shared::MOVE_RESULT{};
+	m_tDummy.tLastMove.tBox = m_tDummy.tBox;
+	m_tDummy.vecTrail.clear();
+	m_tDummy.vecTrail.push_back(vCenter);
+}
+
+void CSimulationState::Set_DummyMoveDir(const Shared::VEC2& vDir)
+{
+	m_tDummy.vMoveDir = vDir;
+}
+
+void CSimulationState::Set_DummySettings(float fSpeed, int32 iTickRate)
+{
+	m_tDummy.fSpeed = (std::max)(fSpeed, 0.f);
+	m_tDummy.iTickRate = std::clamp(iTickRate, 1, 240);
+}
+
+void CSimulationState::Advance_Dummy(float fTimeDelta)
+{
+	if (SIMULATION_MODE::DUMMY != m_eMode || !m_optGrid.has_value())
+	{
+		m_tDummy.fTickAccumulator = 0.f;
+		return;
+	}
+
+	// 고정 틱: 서버처럼 프레임 시간과 무관하게 같은 이동량으로 진행한다.
+	// 프레임이 크게 밀리면(디버거 정지 등) 틱을 몰아서 처리하지 않고 버린다
+	constexpr int32 MAX_TICKS_PER_UPDATE = 5;
+	const float fTickTime = 1.f / static_cast<float>(m_tDummy.iTickRate);
+	m_tDummy.fTickAccumulator += fTimeDelta;
+
+	int32 iTicks = 0;
+	while (m_tDummy.fTickAccumulator >= fTickTime && iTicks < MAX_TICKS_PER_UPDATE)
+	{
+		m_tDummy.fTickAccumulator -= fTickTime;
+		Step_DummyTick();
+		++iTicks;
+	}
+	if (iTicks == MAX_TICKS_PER_UPDATE)
+		m_tDummy.fTickAccumulator = 0.f;
+}
+
+void CSimulationState::Step_DummyTick()
+{
+	// 입력이 없으면 SharedLib를 부르지 않는다 (마지막 결과를 남겨 둔다)
+	if (0.f == m_tDummy.vMoveDir.fX && 0.f == m_tDummy.vMoveDir.fY)
+		return;
+
+	const float fStep = m_tDummy.fSpeed / static_cast<float>(m_tDummy.iTickRate);
+	m_tDummy.vLastDelta = Shared::VEC2{ m_tDummy.vMoveDir.fX * fStep, m_tDummy.vMoveDir.fY * fStep };
+	m_tDummy.tLastMove = Shared::Move_WithSlide(m_tDummy.tBox, m_tDummy.vLastDelta, *m_optGrid);
+	m_tDummy.tBox = m_tDummy.tLastMove.tBox;
+	++m_tDummy.iTickCount;
+
+	const Shared::VEC2 vCenter = m_tDummy.tBox.Get_Center();
+	if (m_tDummy.vecTrail.empty()
+		|| m_tDummy.vecTrail.back().fX != vCenter.fX || m_tDummy.vecTrail.back().fY != vCenter.fY)
+	{
+		if (m_tDummy.vecTrail.size() >= SIMULATION_DUMMY::TRAIL_MAX)
+			m_tDummy.vecTrail.erase(m_tDummy.vecTrail.begin());
+		m_tDummy.vecTrail.push_back(vCenter);
+	}
 }
 
 void CSimulationState::Set_Mode(SIMULATION_MODE eMode)
@@ -59,8 +130,14 @@ void CSimulationState::Set_Mode(SIMULATION_MODE eMode)
 
 void CSimulationState::Set_Input(const SIMULATION_QUERY_INPUT& tInput)
 {
+	// 박스 크기는 Dummy도 함께 쓴다. 크기가 바뀌면 Dummy를 중심 기준으로 다시 만든다
+	const bool bSizeChanged = tInput.vMoverSize.fX != m_tInput.vMoverSize.fX || tInput.vMoverSize.fY != m_tInput.vMoverSize.fY;
+
 	m_tInput = tInput;
 	Run_Query();
+
+	if (bSizeChanged)
+		m_tDummy.tBox = Make_Box(m_tDummy.tBox.Get_Center(), m_tInput.vMoverSize);
 }
 
 void CSimulationState::Run_Query()

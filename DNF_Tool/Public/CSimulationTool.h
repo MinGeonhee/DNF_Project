@@ -43,14 +43,18 @@ private:
 public:
 	virtual const char*		Get_Name() const override { return "Simulation"; }
 	virtual HRESULT			Initialize(const CToolContext& tContext) override;
+	// 시뮬 진행 (서버 역할): Dummy 틱
+	virtual void			Update_World(float fTimeDelta) override;
 	virtual void			Draw_Windows() override;
 	virtual void			Build_DefaultLayout(ImGuiID iDockspaceID) override;
 
 private:
 	// 격자 전체가 화면에 들어오게 보기를 맞춘다. 격자가 없으면 배율 1, 원점 (0, 0)
 	void					Fit_ViewToGrid();
-	// Scene 위 마우스: 왼쪽 클릭·드래그 = 시작점(박스 위치), 오른쪽 = 끝점
+	// Scene 위 마우스: 왼쪽 클릭·드래그 = 시작점(박스 위치, DUMMY 모드는 Dummy 위치), 오른쪽 = 끝점
 	void					Handle_SceneInput(const SIMULATION_MOUSE& tMouse);
+	// DUMMY 모드 키 입력 (WASD·방향키) → 이동 방향. Scene 창에 포커스가 있을 때만
+	void					Handle_DummyKeys();
 
 	// Scene 이미지 위에 디버그 도형을 그린다 (창을 같은 이름으로 다시 열어 이어 그린다)
 	void					Draw_SceneOverlay(const SIMULATION_MOUSE& tMouse);
@@ -58,10 +62,12 @@ private:
 	void					Draw_RayBox(ImDrawList* pDrawList) const;
 	void					Draw_SweepQuery(ImDrawList* pDrawList) const;	// 박스 스윕·격자 스윕 공용
 	void					Draw_MoveSlide(ImDrawList* pDrawList) const;
+	void					Draw_Dummy(ImDrawList* pDrawList) const;
 
 	void					Draw_PanelWindow(const SIMULATION_MOUSE& tMouse);
 	void					Draw_QueryPanel();
 	void					Draw_ResultPanel() const;
+	void					Draw_DummyPanel();
 
 	// 월드 → 화면. 이번 프레임에 Scene 이미지가 있을 때만 부른다 (없으면 (0, 0))
 	ImVec2					World_To_Screen(const Shared::VEC2& vWorld) const;

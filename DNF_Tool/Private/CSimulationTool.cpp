@@ -13,7 +13,7 @@ namespace
 	constexpr const char*	WINDOW_PANEL	= "시뮬레이션##Simulation";
 
 	// 모드 이름 표 (SIMULATION_MODE 순서)
-	constexpr const char*	MODE_NAMES[] = { "레이 대 박스", "박스 스윕", "격자 스윕", "이동과 슬라이드" };
+	constexpr const char*	MODE_NAMES[] = { "레이 대 박스", "박스 스윕", "격자 스윕", "이동과 슬라이드", "Dummy 이동" };
 	static_assert(std::size(MODE_NAMES) == static_cast<size_t>(SIMULATION_MODE::END));
 
 	// 화면 맞춤 시 백버퍼 가장자리에 남기는 여백 (게임 픽셀)
@@ -33,6 +33,8 @@ namespace
 	constexpr ImU32			COLOR_HIT			= IM_COL32(255, 220, 60, 255);		// 닿은 지점·닿은 위치 박스
 	constexpr ImU32			COLOR_NORMAL		= IM_COL32(255, 90, 220, 255);		// 법선
 	constexpr ImU32			COLOR_PATH			= IM_COL32(255, 150, 50, 255);		// 슬라이드 실제 경로·최종 박스
+	constexpr ImU32			COLOR_DUMMY			= IM_COL32(120, 240, 140, 255);		// Dummy 박스
+	constexpr ImU32			COLOR_TRAIL			= IM_COL32(120, 240, 140, 110);		// Dummy 지나온 경로
 	constexpr ImU32			COLOR_ERROR_TEXT	= IM_COL32(255, 110, 110, 255);
 	constexpr ImU32			COLOR_HIT_TEXT		= IM_COL32(255, 220, 60, 255);
 
@@ -128,6 +130,12 @@ ImVec2 CSimulationTool::World_To_Screen(const Shared::VEC2& vWorld) const
 	return vScreen;
 }
 
+void CSimulationTool::Update_World(float fTimeDelta)
+{
+	// 키 입력은 Draw_Windows(ImGui 프레임 안)에서 상태에 넘겨 두고, 여기서는 틱만 진행한다
+	m_tState.Advance_Dummy(fTimeDelta);
+}
+
 void CSimulationTool::Draw_Windows()
 {
 	m_pViewport->Draw_Window(WINDOW_SCENE);
@@ -139,6 +147,7 @@ void CSimulationTool::Draw_Windows()
 		tMouse.vWorld = m_tView.Game_To_World(tMouse.vGame);
 
 	Handle_SceneInput(tMouse);
+	Handle_DummyKeys();
 	Draw_SceneOverlay(tMouse);
 	Draw_PanelWindow(tMouse);
 }
@@ -167,12 +176,44 @@ void CSimulationTool::Handle_SceneInput(const SIMULATION_MOUSE& tMouse)
 	if (!tMouse.bInScene)
 		return;
 
+	// DUMMY 모드: 왼쪽 = Dummy를 그 자리로 옮김 (기록 초기화). 오른쪽은 쓰지 않는다
+	if (SIMULATION_MODE::DUMMY == m_tState.Get_Mode())
+	{
+		if (ImGuiMouseButton_Left == m_iDragButton)
+			m_tState.Reset_Dummy(tMouse.vWorld);
+		return;
+	}
+
 	SIMULATION_QUERY_INPUT tInput = m_tState.Get_Input();
 	if (ImGuiMouseButton_Left == m_iDragButton)
 		tInput.vStart = tMouse.vWorld;
 	else
 		tInput.vEnd = tMouse.vWorld;
 	m_tState.Set_Input(tInput);
+}
+
+void CSimulationTool::Handle_DummyKeys()
+{
+	Shared::VEC2 vDir{};
+
+	// 입력칸에 타이핑 중이거나 Scene에 포커스가 없으면 받지 않는다 (TOOL.md 3·4절)
+	const bool bAccept = SIMULATION_MODE::DUMMY == m_tState.Get_Mode()
+		&& m_pViewport->Is_Focused() && !ImGui::GetIO().WantTextInput;
+
+	if (bAccept)
+	{
+		if (ImGui::IsKeyDown(ImGuiKey_A) || ImGui::IsKeyDown(ImGuiKey_LeftArrow))	vDir.fX -= 1.f;
+		if (ImGui::IsKeyDown(ImGuiKey_D) || ImGui::IsKeyDown(ImGuiKey_RightArrow))	vDir.fX += 1.f;
+		if (ImGui::IsKeyDown(ImGuiKey_W) || ImGui::IsKeyDown(ImGuiKey_UpArrow))		vDir.fY -= 1.f;	// 화면 위 = 안쪽 = -y
+		if (ImGui::IsKeyDown(ImGuiKey_S) || ImGui::IsKeyDown(ImGuiKey_DownArrow))	vDir.fY += 1.f;
+
+		// 대각선도 같은 속도가 되도록 길이 1로 맞춘다
+		const float fLength = sqrtf(vDir.fX * vDir.fX + vDir.fY * vDir.fY);
+		if (fLength > 0.f)
+			vDir = Scale(vDir, 1.f / fLength);
+	}
+
+	m_tState.Set_DummyMoveDir(vDir);
 }
 
 void CSimulationTool::Draw_SceneOverlay(const SIMULATION_MOUSE& tMouse)
@@ -195,6 +236,7 @@ void CSimulationTool::Draw_SceneOverlay(const SIMULATION_MOUSE& tMouse)
 			case SIMULATION_MODE::SWEEP_BOX:
 			case SIMULATION_MODE::SWEEP_GRID:	Draw_SweepQuery(pDrawList);	break;
 			case SIMULATION_MODE::MOVE_SLIDE:	Draw_MoveSlide(pDrawList);	break;
+			case SIMULATION_MODE::DUMMY:		Draw_Dummy(pDrawList);		break;
 			default:															break;
 			}
 
@@ -332,12 +374,40 @@ void CSimulationTool::Draw_MoveSlide(ImDrawList* pDrawList) const
 	pDrawList->AddRect(World_To_Screen(tMove.tBox.vMin), World_To_Screen(tMove.tBox.vMax), COLOR_PATH, 0.f, 0, 2.f);
 }
 
+void CSimulationTool::Draw_Dummy(ImDrawList* pDrawList) const
+{
+	const SIMULATION_DUMMY& tDummy = m_tState.Get_Dummy();
+
+	// 지나온 경로 (떨림이 있으면 지그재그로 보인다)
+	for (size_t i = 1; i < tDummy.vecTrail.size(); ++i)
+		pDrawList->AddLine(World_To_Screen(tDummy.vecTrail[i - 1]), World_To_Screen(tDummy.vecTrail[i]), COLOR_TRAIL, 1.5f);
+
+	// 현재 박스와 입력 방향
+	pDrawList->AddRect(World_To_Screen(tDummy.tBox.vMin), World_To_Screen(tDummy.tBox.vMax), COLOR_DUMMY, 0.f, 0, 2.f);
+	const Shared::VEC2 vCenter = tDummy.tBox.Get_Center();
+	if (0.f != tDummy.vMoveDir.fX || 0.f != tDummy.vMoveDir.fY)
+		Draw_Arrow(pDrawList, World_To_Screen(vCenter), World_To_Screen(Add(vCenter, Scale(tDummy.vMoveDir, NORMAL_LENGTH))), COLOR_INPUT);
+
+	// 마지막 틱에 부딪힌 지점과 법선
+	const Shared::MOVE_RESULT& tMove = tDummy.tLastMove;
+	const int32 iHitCount = std::clamp(tMove.iHitCount, 0, Shared::MAX_SLIDE_ITERATIONS);
+	for (int32 i = 0; i < iHitCount; ++i)
+	{
+		const ImVec2 vContact = World_To_Screen(tMove.vContacts[i]);
+		pDrawList->AddCircleFilled(vContact, 3.f, COLOR_HIT);
+		Draw_Arrow(pDrawList, vContact, World_To_Screen(Add(tMove.vContacts[i], Scale(tMove.vNormals[i], NORMAL_LENGTH))), COLOR_NORMAL);
+	}
+}
+
 void CSimulationTool::Draw_PanelWindow(const SIMULATION_MOUSE& tMouse)
 {
 	if (ImGui::Begin(WINDOW_PANEL))
 	{
 		Draw_QueryPanel();
-		Draw_ResultPanel();
+		if (SIMULATION_MODE::DUMMY == m_tState.Get_Mode())
+			Draw_DummyPanel();
+		else
+			Draw_ResultPanel();
 
 		const std::optional<Shared::CTileGrid>& optGrid = m_tState.Get_Grid();
 
@@ -389,22 +459,30 @@ void CSimulationTool::Draw_QueryPanel()
 		const SIMULATION_MODE eMode = static_cast<SIMULATION_MODE>(i);
 		if (ImGui::RadioButton(MODE_NAMES[i], eCurrentMode == eMode))
 			m_tState.Set_Mode(eMode);
-		if (i % 2 == 0)
+		if (i % 2 == 0 && i + 1 < std::size(MODE_NAMES))	// 두 개씩 한 줄
 			ImGui::SameLine();
 	}
 
 	ImGui::SeparatorText("입력");
-	ImGui::TextDisabled("Scene: 왼쪽 클릭·드래그 = 시작, 오른쪽 = 끝");
 
 	const SIMULATION_MODE eMode = m_tState.Get_Mode();
+	const bool bDummyMode = SIMULATION_MODE::DUMMY == eMode;
 	const bool bRayMode = SIMULATION_MODE::RAY_BOX == eMode;
 	const bool bHasObstacle = bRayMode || SIMULATION_MODE::SWEEP_BOX == eMode;
+
+	if (bDummyMode)
+		ImGui::TextDisabled("Scene: 왼쪽 클릭 = Dummy 놓기, WASD·방향키 = 이동\n(Scene을 클릭해 포커스를 준 뒤)");
+	else
+		ImGui::TextDisabled("Scene: 왼쪽 클릭·드래그 = 시작, 오른쪽 = 끝");
 
 	// 입력은 복사본을 고친 뒤 상태에 넘긴다 (상태가 질의를 다시 실행한다)
 	SIMULATION_QUERY_INPUT tInput = m_tState.Get_Input();
 	bool bChanged = false;
-	bChanged |= Drag_Vec2(bRayMode ? "시작점" : "박스 중심", tInput.vStart);
-	bChanged |= Drag_Vec2(bRayMode ? "끝점" : "목표 중심", tInput.vEnd);
+	if (!bDummyMode)
+	{
+		bChanged |= Drag_Vec2(bRayMode ? "시작점" : "박스 중심", tInput.vStart);
+		bChanged |= Drag_Vec2(bRayMode ? "끝점" : "목표 중심", tInput.vEnd);
+	}
 	if (!bRayMode)
 		bChanged |= Drag_Vec2("박스 크기 (w, d)", tInput.vMoverSize, 1.f, 1000.f);
 	if (bHasObstacle)
@@ -470,6 +548,49 @@ void CSimulationTool::Draw_ResultPanel() const
 		ImGui::PushStyleColor(ImGuiCol_Text, COLOR_ERROR_TEXT);
 		ImGui::TextWrapped("최종 박스 크기가 입력과 다름 (빈 구현이면 정상)");
 		ImGui::PopStyleColor();
+	}
+}
+
+void CSimulationTool::Draw_DummyPanel()
+{
+	const SIMULATION_DUMMY& tDummy = m_tState.Get_Dummy();
+
+	ImGui::SeparatorText("Dummy");
+	if (!m_tState.Get_Grid().has_value())
+	{
+		ImGui::PushStyleColor(ImGuiCol_Text, COLOR_ERROR_TEXT);
+		ImGui::TextUnformatted("격자가 없어 이동하지 않음");
+		ImGui::PopStyleColor();
+	}
+
+	float fSpeed = tDummy.fSpeed;
+	int32 iTickRate = tDummy.iTickRate;
+	bool bChanged = false;
+	bChanged |= ImGui::DragFloat("속도 (px/s)", &fSpeed, 1.f, 0.f, 5000.f, "%.0f");
+	bChanged |= ImGui::DragInt("틱레이트 (Hz)", &iTickRate, 1.f, 1, 240);
+	if (bChanged)
+		m_tState.Set_DummySettings(fSpeed, iTickRate);
+
+	if (ImGui::Button("시작 위치로"))
+		m_tState.Reset_Dummy(SIMULATION_DUMMY::START_CENTER);
+
+	ImGui::Text("틱 1회 이동량 = %.2f", tDummy.fSpeed / static_cast<float>(tDummy.iTickRate));
+	ImGui::Text("처리한 틱 = %llu", static_cast<unsigned long long>(tDummy.iTickCount));
+
+	const Shared::VEC2 vCenter = tDummy.tBox.Get_Center();
+	const Shared::VEC2 vSize = Size(tDummy.tBox);
+	ImGui::Text("중심 = (%.3f, %.3f)", vCenter.fX, vCenter.fY);
+	ImGui::Text("크기 = (%.2f, %.2f)", vSize.fX, vSize.fY);
+
+	ImGui::SeparatorText("마지막 틱");
+	ImGui::Text("요청 이동량 = (%.3f, %.3f)", tDummy.vLastDelta.fX, tDummy.vLastDelta.fY);
+	ImGui::Text("iHitCount = %d", tDummy.tLastMove.iHitCount);
+	const int32 iHitCount = std::clamp(tDummy.tLastMove.iHitCount, 0, Shared::MAX_SLIDE_ITERATIONS);
+	for (int32 i = 0; i < iHitCount; ++i)
+	{
+		ImGui::Text("  [%d] 접촉 (%.3f, %.3f)  법선 (%.0f, %.0f)", i,
+					tDummy.tLastMove.vContacts[i].fX, tDummy.tLastMove.vContacts[i].fY,
+					tDummy.tLastMove.vNormals[i].fX, tDummy.tLastMove.vNormals[i].fY);
 	}
 }
 
