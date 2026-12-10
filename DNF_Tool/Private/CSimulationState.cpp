@@ -39,7 +39,8 @@ void CSimulationState::Build_TestGrid()
 
 	// 틈 (x 방향 통로): 열 32~35를 막고 두 군데를 비운다.
 	// 규칙: 지나가야 하는 틈은 발밑 d의 1.5~2배 이상. 크기가 같은 틈(d = 칸 한 변)은 지나가지 않는 것이 정상이다
-	//  - 행 2: 한 칸 틈 (높이 25 = d) → 막혀야 한다
+	//  - 행 2: 한 칸 틈 (높이 25 = d) → 기획상 만들지 않는 경우. 경계 위는 "밖"이라 높이가 정확히 맞으면 지나가고,
+	//          조금이라도 어긋나면 막힌다 (결과가 정렬에 따라 갈리는 것을 확인하는 용도)
 	//  - 행 7~8: 두 칸 틈 (높이 50 = 2d) → 지나가야 한다
 	Block_Cells(vecFlags, 32, 0, 4, 2);
 	Block_Cells(vecFlags, 32, 3, 4, 4);
@@ -167,7 +168,11 @@ void CSimulationState::Run_Query()
 	case SIMULATION_MODE::SWEEP_GRID:
 		if (m_optGrid.has_value())
 		{
-			m_tResult.optHit = Shared::Sweep_Grid(tMover, vDelta, *m_optGrid);
+			// 검사 범위는 Sweep_Grid 안과 같은 함수로 구한다 (툴이 범위 계산을 따로 갖지 않는다)
+			m_tResult.optCheckRange = m_optGrid->Get_CellRange(Shared::Get_SweepBounds(tMover, vDelta));
+			m_tResult.optGridHit = Shared::Sweep_Grid(tMover, vDelta, *m_optGrid);
+			if (m_tResult.optGridHit.has_value())
+				m_tResult.optHit = m_tResult.optGridHit->tHit;
 			m_tResult.bRan = true;
 		}
 		break;

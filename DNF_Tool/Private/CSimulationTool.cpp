@@ -33,6 +33,8 @@ namespace
 	constexpr ImU32			COLOR_HIT			= IM_COL32(255, 220, 60, 255);		// 닿은 지점·닿은 위치 박스
 	constexpr ImU32			COLOR_NORMAL		= IM_COL32(255, 90, 220, 255);		// 법선
 	constexpr ImU32			COLOR_PATH			= IM_COL32(255, 150, 50, 255);		// 슬라이드 실제 경로·최종 박스
+	constexpr ImU32			COLOR_CHECK_RANGE		= IM_COL32(90, 200, 255, 40);	// 격자 스윕 검사 범위 (옅게)
+	constexpr ImU32			COLOR_CHECK_RANGE_LINE	= IM_COL32(90, 200, 255, 110);
 	constexpr ImU32			COLOR_DUMMY			= IM_COL32(120, 240, 140, 255);		// Dummy 박스
 	constexpr ImU32			COLOR_TRAIL			= IM_COL32(120, 240, 140, 110);		// Dummy 지나온 경로
 	constexpr ImU32			COLOR_ERROR_TEXT	= IM_COL32(255, 110, 110, 255);
@@ -320,6 +322,24 @@ void CSimulationTool::Draw_SweepQuery(ImDrawList* pDrawList) const
 		pDrawList->AddRect(World_To_Screen(tObstacle.vMin), World_To_Screen(tObstacle.vMax), COLOR_OBSTACLE, 0.f, 0, 2.f);
 	}
 
+	// 격자 스윕: 검사한 칸 범위(옅게)와 닿은 칸(굵게). 칸 영역은 CTileGrid에 묻는다
+	const std::optional<Shared::CTileGrid>& optGrid = m_tState.Get_Grid();
+	if (SIMULATION_MODE::SWEEP_GRID == m_tState.Get_Mode() && optGrid.has_value())
+	{
+		if (tResult.optCheckRange.has_value())
+		{
+			const ImVec2 vMin = World_To_Screen(optGrid->Get_CellBox(tResult.optCheckRange->tMin).vMin);
+			const ImVec2 vMax = World_To_Screen(optGrid->Get_CellBox(tResult.optCheckRange->tMax).vMax);
+			pDrawList->AddRectFilled(vMin, vMax, COLOR_CHECK_RANGE);
+			pDrawList->AddRect(vMin, vMax, COLOR_CHECK_RANGE_LINE);
+		}
+		if (tResult.optGridHit.has_value())
+		{
+			const Shared::AABB2 tCellBox = optGrid->Get_CellBox(tResult.optGridHit->tCoord);
+			pDrawList->AddRect(World_To_Screen(tCellBox.vMin), World_To_Screen(tCellBox.vMax), COLOR_HIT, 0.f, 0, 3.f);
+		}
+	}
+
 	// 이동 전 박스(실선), 이동 끝 박스(점선), 중심 이동 벡터
 	const Shared::AABB2 tStartBox = Make_Box(tInput.vStart, tInput.vMoverSize);
 	const Shared::AABB2 tEndBox = Make_Box(tInput.vEnd, tInput.vMoverSize);
@@ -522,7 +542,15 @@ void CSimulationTool::Draw_ResultPanel() const
 		}
 
 		if (SIMULATION_MODE::SWEEP_GRID == m_tState.Get_Mode())
-			ImGui::TextDisabled("검사 칸 범위·닿은 칸: SharedLib 함수 추가 후 표시");
+		{
+			if (tResult.optGridHit.has_value())
+				ImGui::Text("닿은 칸 = (%d, %d)", tResult.optGridHit->tCoord.iX, tResult.optGridHit->tCoord.iY);
+			if (tResult.optCheckRange.has_value())
+			{
+				const Shared::CELL_RANGE& tRange = *tResult.optCheckRange;
+				ImGui::Text("검사 범위 = (%d, %d) ~ (%d, %d)", tRange.tMin.iX, tRange.tMin.iY, tRange.tMax.iX, tRange.tMax.iY);
+			}
+		}
 		return;
 	}
 

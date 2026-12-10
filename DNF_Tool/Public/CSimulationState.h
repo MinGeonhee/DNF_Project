@@ -49,7 +49,9 @@ struct SIMULATION_QUERY_INPUT
 struct SIMULATION_QUERY_RESULT
 {
 	bool								bRan{ false };		// 질의를 실행했는가 (격자가 필요한 모드인데 격자가 없으면 false)
-	std::optional<Shared::RAY_HIT>		optHit;				// RAY_BOX, SWEEP_BOX, SWEEP_GRID
+	std::optional<Shared::RAY_HIT>		optHit;				// RAY_BOX, SWEEP_BOX, SWEEP_GRID (격자 스윕은 optGridHit->tHit와 같다)
+	std::optional<Shared::GRID_HIT>		optGridHit;			// SWEEP_GRID: 닿은 칸
+	std::optional<Shared::CELL_RANGE>	optCheckRange;		// SWEEP_GRID: 검사한 칸 범위 (Sweep_Grid와 같은 함수로 구한다)
 	Shared::MOVE_RESULT					tMove;				// MOVE_SLIDE
 };
 
