@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -10,7 +10,7 @@
 
 NS_BEGIN(Shared)
 
-// ÇÃ·¹ÀÌ¾î ´Ã¾î³­´Ù¸é ¹Ù²ã¾ßÇÔ
+// í”Œë ˆì´ì–´ ëŠ˜ì–´ë‚œë‹¤ë©´ ë°”ê¿”ì•¼í•¨
 constexpr uint8_t MAX_PLAYERS = 2;
 constexpr uint8_t INVALID_SLOT = 0xFF;
 
@@ -20,11 +20,11 @@ struct ROOM_DESC
 	// 30Tick = 33;
 	uint32_t iTickMs{ 0 };
 	uint32_t iSeed{ 0 };
-	// ¼ÒÀ¯X
+	// ì†Œìœ X
 	const CTileGrid* pGrid{ nullptr };
 };
 
-// È£½ºÆ®°¡ ¸Å Æ½ ³Ö¾î ÁÖ´Â °ª
+// í˜¸ìŠ¤íŠ¸ê°€ ë§¤ í‹± ë„£ì–´ ì£¼ëŠ” ê°’
 struct PLAYER_INPUT
 {
 	VEC2 vFloorPos{};
@@ -48,10 +48,10 @@ private:
 public:
 	static std::unique_ptr<CRoom> Create(const ROOM_DESC& tDesc, std::string* pOutError = nullptr);
 
-	// Á¤È®È÷ 1Æ½¾¿ ÁøÇà
+	// ì •í™•íˆ 1í‹±ì”© ì§„í–‰
 	void Step();
 	bool Join_Player(uint8_t iSlot);
-	// ²÷±è = Á¦°Å
+	// ëŠê¹€ = ì œê±°
 	void Leave_Player(uint8_t iSlot);
 	void Set_PlayerInput(uint8_t iSlot, const PLAYER_INPUT& tInput);
 
@@ -61,12 +61,6 @@ public:
 	}
 
 	uint32_t Get_Tick() const { return m_iTick; }
-
-	// µ¥ÀÌÅÍ´Â ms ´ÜÀ§
-	// ½Ç¼ö º¯È¯¾øÀÌ ¿Ã¸² Ã³¸® Á¤¼ö·Î(iMs + m_tDesc.iTickMs - 1)
-	uint32_t Ms_To_Ticks(uint32_t iMs) const {
-		return (iMs + m_tDesc.iTickMs - 1) / m_tDesc.iTickMs;
-	}
 private:
 	void Push_Event(ROOM_EVENT_DATA&& data) {
 		m_vecEvents.push_back(ROOM_EVENT{ m_iTick, std::move(data) });

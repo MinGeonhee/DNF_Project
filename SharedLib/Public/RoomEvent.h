@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include <cstdint>
 #include <string>
 #include <variant>
@@ -16,7 +16,7 @@ struct PLAYER_LEFT_EVENT
 	uint8_t iSlot{ 0 };
 };
 
-// Åø Àü¿ë, ¼­¹ö È£½ºÆ®´Â ÀÌ ÀÌº¥Æ®´Â ¹«½Ã Ã³¸®
+// íˆ´ ì „ìš©, ì„œë²„ í˜¸ìŠ¤íŠ¸ëŠ” ì´ ì´ë²¤íŠ¸ëŠ” ë¬´ì‹œ ì²˜ë¦¬
 struct LOG_EVENT
 {
 	std::string strText;
