@@ -31,6 +31,9 @@
     <Filter Include="10. Anim\13. Packer">
       <UniqueIdentifier>{b6d3f0a2-7c41-4e9b-a5d8-2f1c9e6b4a73}</UniqueIdentifier>
     </Filter>
+    <Filter Include="14. Npk">
+      <UniqueIdentifier>{8f4e2b6a-1d37-4c95-b2a8-5e9c7d3f1a60}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -90,6 +93,24 @@
     <ClInclude Include="..\Public\CPackTool.h">
       <Filter>10. Anim\13. Packer</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\Bc7Prep.h">
+      <Filter>14. Npk</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\ImgFile.h">
+      <Filter>14. Npk</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Inflate.h">
+      <Filter>14. Npk</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\NpkFile.h">
+      <Filter>14. Npk</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Oodle.h">
+      <Filter>14. Npk</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CNpkSource.h">
+      <Filter>10. Anim\13. Packer</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CSpritePacker.h">
       <Filter>10. Anim\13. Packer</Filter>
     </ClInclude>
@@ -147,6 +168,24 @@
       <Filter>01. Framework</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CPackTool.cpp">
+      <Filter>10. Anim\13. Packer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\Bc7Prep.cpp">
+      <Filter>14. Npk</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\ImgFile.cpp">
+      <Filter>14. Npk</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\Inflate.cpp">
+      <Filter>14. Npk</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\NpkFile.cpp">
+      <Filter>14. Npk</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\Oodle.cpp">
+      <Filter>14. Npk</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CNpkSource.cpp">
       <Filter>10. Anim\13. Packer</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CSpritePacker.cpp">
