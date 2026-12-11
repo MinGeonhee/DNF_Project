@@ -1,0 +1,13 @@
+root = true
+
+# C++ 소스: 프로젝트 규약 (UTF-8 BOM, CRLF, 탭)
+[*.{h,hpp,cpp,inl}]
+charset = utf-8-bom
+end_of_line = crlf
+indent_style = tab
+indent_size = 4
+tab_width = 4
+
+# 데이터 파일: BOM 없는 UTF-8 (맵 파일 형식 규약과 동일)
+[*.json]
+charset = utf-8
