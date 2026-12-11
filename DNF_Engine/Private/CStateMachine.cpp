@@ -11,11 +11,13 @@ CStateMachine::CStateMachine(ComPtr<Device> pDevice, ComPtr<DeviceContext> pCont
 
 CStateMachine::CStateMachine(const CStateMachine& Prototype)
     : CComponent(Prototype)
-    , m_umapState{Prototype.m_umapState}
+    , m_umapState{}
     , m_iCurState{ NONE_STATE }
     , m_vecChangeStateDesc{}
 {
-    for (auto [idx, state] : m_umapState) Safe_AddRef(state);
+    /* State는 객체마다 따로 가진다. 프로토타입의 State를 복사 생성 */
+    for (auto& [iKey, pState] : Prototype.m_umapState)
+        m_umapState.emplace(iKey, pState->Clone());
 }
 
 CStateMachine::~CStateMachine()
@@ -49,6 +51,12 @@ HRESULT CStateMachine::Clone_Initialize(void* pCloneArg)
 
     CLONE_DESC* pDesc = static_cast<CLONE_DESC*>(pCloneArg);
     NULLPTR_RETURN_EFAIL(pDesc);
+
+    /* 복사 생성에 실패한 State가 있으면 실패 */
+    for (auto& [iKey, pState] : m_umapState)
+    {
+        NULLPTR_RETURN_EFAIL(pState);
+    }
 
     /* State 바꾸기 */
     Request_ChangeState(CHANGE_DESC{ pDesc->iStartState });

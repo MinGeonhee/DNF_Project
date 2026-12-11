@@ -42,7 +42,7 @@ public:
 private:
     HRESULT                 Process_Change_State_Request();
 private:
-    unordered_map<uint32, CState*>      m_umapState; /* 해당 Machine에서 사용할 State모음 (공유) */
+    unordered_map<uint32, CState*>      m_umapState; /* 해당 Machine에서 사용할 State모음 (Clone 때 복사 생성, 비공유) */
     uint32                              m_iCurState; /* 내 현재 State (비공유) */
 
     /* 최종적으로 마지막 요청만 받아지게 */
