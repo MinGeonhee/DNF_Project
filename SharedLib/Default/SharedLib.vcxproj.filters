@@ -10,20 +10,32 @@
     <Filter Include="98. pch">
       <UniqueIdentifier>{c06a3ebf-63a5-4c89-8a0e-a18270bff55c}</UniqueIdentifier>
     </Filter>
-    <Filter Include="01. Utill">
+    <Filter Include="02. Utill">
       <UniqueIdentifier>{c564fbf1-c0eb-4c43-8ef0-1ccab61a3af6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="01. Utill\TileGrid">
+    <Filter Include="02. Utill\TileGrid">
       <UniqueIdentifier>{c8a7f9ce-5473-4072-bbc1-9218a46e779c}</UniqueIdentifier>
     </Filter>
-    <Filter Include="01. Utill\Collision">
+    <Filter Include="02. Utill\Collision">
       <UniqueIdentifier>{e5ec6fc5-1395-44bb-a3d7-f260ccbb18d6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="98. pch\Macro">
+    <Filter Include="01. System">
+      <UniqueIdentifier>{62c80b77-ce92-4065-991a-b21f07ca66b5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. System\Room">
+      <UniqueIdentifier>{ec942f0b-e182-481a-92a6-54360215b66c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="97. Header">
+      <UniqueIdentifier>{0719981a-7d98-49ef-a2b6-97f95b095e3f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="97. Header\Macro">
       <UniqueIdentifier>{60c39945-3fc4-43f6-b17a-8e66b985c9e1}</UniqueIdentifier>
     </Filter>
-    <Filter Include="98. pch\Math">
+    <Filter Include="97. Header\Math">
       <UniqueIdentifier>{14c56fa7-88c0-44c4-917e-951ffec60e11}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="97. Header\RoomEvent">
+      <UniqueIdentifier>{2a3e4745-dea1-4b68-a2c1-512d89f967be}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -34,16 +46,22 @@
       <Filter>98. pch</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\Collision.h">
-      <Filter>01. Utill\Collision</Filter>
+      <Filter>02. Utill\Collision</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CTileGrid.h">
-      <Filter>01. Utill\TileGrid</Filter>
+      <Filter>02. Utill\TileGrid</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\SharedMath.h">
-      <Filter>98. pch\Math</Filter>
+      <Filter>97. Header\Math</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\SharedLib_Macro.h">
-      <Filter>98. pch\Macro</Filter>
+      <Filter>97. Header\Macro</Filter>
+    </ClInclude>
+    <ClInclude Include="..\public\CRoom.h">
+      <Filter>01. System\Room</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\RoomEvent.h">
+      <Filter>97. Header\RoomEvent</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -54,10 +72,13 @@
       <Filter>00. Default</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\Collision.cpp">
-      <Filter>01. Utill\Collision</Filter>
+      <Filter>02. Utill\Collision</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CTileGrid.cpp">
-      <Filter>01. Utill\TileGrid</Filter>
+      <Filter>02. Utill\TileGrid</Filter>
+    </ClCompile>
+    <ClCompile Include="..\private\CRoom.cpp">
+      <Filter>01. System\Room</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

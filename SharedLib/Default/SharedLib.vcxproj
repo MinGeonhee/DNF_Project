@@ -140,7 +140,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="..\Public\Collision.h" />
+    <ClInclude Include="..\public\CRoom.h" />
     <ClInclude Include="..\Public\CTileGrid.h" />
+    <ClInclude Include="..\Public\RoomEvent.h" />
     <ClInclude Include="..\Public\SharedLib_Macro.h" />
     <ClInclude Include="..\Public\SharedMath.h" />
     <ClInclude Include="framework.h" />
@@ -148,6 +150,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\Private\Collision.cpp" />
+    <ClCompile Include="..\private\CRoom.cpp" />
     <ClCompile Include="..\Private\CTileGrid.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
