@@ -123,7 +123,14 @@ public:
 #pragma endregion 
 
 #pragma region ResourceManager
-    CResource*                  ResourceManager_Get_Resource(const wstring& wstrKey, RESOURCE_TYPE eResourceType, bool isCopy, void* pArg = nullptr);
+    /* 리소스를 타입과 Key로 찾음. T는 등록한 리소스의 실제 클래스 (Client에서 만든 리소스 클래스도 가능) */
+    template<typename T>
+    T*                          ResourceManager_Get_Resource(const wstring& wstrKey, bool isCopy, void* pArg = nullptr)
+    {
+        return static_cast<T*>(ResourceManager_Get_Resource_ByType(typeid(T), wstrKey, isCopy, pArg));
+    }
+    /* 위 템플릿이 부르는 함수. 직접 부르지 말 것 */
+    CResource*                  ResourceManager_Get_Resource_ByType(type_index tType, const wstring& wstrKey, bool isCopy, void* pArg);
     HRESULT                     ResourceManager_Add_Resource(const wstring& wstrKey, CResource* pResource);
 #pragma endregion
 

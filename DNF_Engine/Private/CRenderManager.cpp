@@ -113,7 +113,7 @@ HRESULT CRenderManager::Ready_Deferred()
 	NULLPTR_RETURN_EFAIL(m_pBuffer);
 
 	/* Shader를 미리 만들어야한다... */
-	m_pShader = static_cast<CShader*>(m_pGameManager->ResourceManager_Get_Resource(Shader_Deferred , RESOURCE_TYPE::SHADER , false ));
+	m_pShader = m_pGameManager->ResourceManager_Get_Resource<CShader>(Shader_Deferred , false );
 	NULLPTR_RETURN_EFAIL(m_pShader);
 
 

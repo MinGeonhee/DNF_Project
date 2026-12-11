@@ -26,7 +26,7 @@ HRESULT CCanvas::Initialize(const Make_Desc* pDesc)
     XMStoreFloat4x4(&m_matCanvas, XMMatrixOrthographicLH(m_tCanvasViewPort.Width, m_tCanvasViewPort.Height, 0.f, 1.f));
 
 
-    m_pShader = static_cast<CShader*>(CGameManager::GetInstance()->ResourceManager_Get_Resource(pDesc->wstrShaderKey,RESOURCE_TYPE::SHADER,false,nullptr));
+    m_pShader = CGameManager::GetInstance()->ResourceManager_Get_Resource<CShader>(pDesc->wstrShaderKey,false,nullptr);
     NULLPTR_RETURN_EFAIL(m_pShader);
 
     return S_OK;

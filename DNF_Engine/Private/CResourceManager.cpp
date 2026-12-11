@@ -12,11 +12,15 @@ CResourceManager::CResourceManager(ComPtr<Device> pDevice, ComPtr<DeviceContext>
     Safe_AddRef(m_pGameManager);
 }
 
-CResource* CResourceManager::Find_Resrouce(const wstring& wstrKey, RESOURCE_TYPE eResourceType)
+CResource* CResourceManager::Find_Resrouce(type_index tType, const wstring& wstrKey)
 {
-   const  auto& iter = m_arrayResourceUMap[Cast_Uint(eResourceType)].find(wstrKey);
-   if (iter == m_arrayResourceUMap[Cast_Uint(eResourceType)].end()) return nullptr;
-   else return iter->second;
+    auto iterType = m_umapResource.find(tType);
+    if (iterType == m_umapResource.end()) return nullptr;
+
+    auto iter = iterType->second.find(wstrKey);
+    if (iter == iterType->second.end()) return nullptr;
+
+    return iter->second;
 }
 
 HRESULT CResourceManager::Ready_Default_Shader()
@@ -25,11 +29,11 @@ HRESULT CResourceManager::Ready_Default_Shader()
 
     pShader = CShader::Create(L"../../DNF_Engine/Bin/Shader/Shader_EngineUI.hlsl", VTXPOSTEX().GetInputElementDesc().data(), VTXPOSTEX().GetInputElementDescSize(), m_pDevice, m_pDeviceContext);
     NULLPTR_RETURN_EFAIL(pShader);
-    m_arrayResourceUMap[Cast_Uint(RESOURCE_TYPE::SHADER)].emplace(Shader_EngineUI, pShader);
+    if (FAILED(Add_Resource(Shader_EngineUI, pShader))) return E_FAIL;
 
     pShader = CShader::Create(L"../../DNF_Engine/Bin/Shader/Shader_Deferred.hlsl", VTXPOSTEX().GetInputElementDesc().data(), VTXPOSTEX().GetInputElementDescSize(), m_pDevice, m_pDeviceContext);
     NULLPTR_RETURN_EFAIL(pShader);
-    m_arrayResourceUMap[Cast_Uint(RESOURCE_TYPE::SHADER)].emplace(Shader_Deferred, pShader);
+    if (FAILED(Add_Resource(Shader_Deferred, pShader))) return E_FAIL;
     pShader->Add_EffectVariable(EFFECT_VAL_TYPE::TEXTURE,"g_DiffuseTexture");
     pShader->Add_EffectVariable(EFFECT_VAL_TYPE::TEXTURE,"g_NormalTexture");
     pShader->Add_EffectVariable(EFFECT_VAL_TYPE::TEXTURE,"g_ShadeTexture");
@@ -69,9 +73,9 @@ HRESULT CResourceManager::Ready_DefaultResource()
     return S_OK;
 }
 
-CResource* CResourceManager::Get_Resource(const wstring& wstrKey, RESOURCE_TYPE eResourceType , bool isCopy,void* pArg)
+CResource* CResourceManager::Get_Resource(type_index tType, const wstring& wstrKey, bool isCopy, void* pArg)
 {
-    CResource* pFind = Find_Resrouce(wstrKey, eResourceType);
+    CResource* pFind = Find_Resrouce(tType, wstrKey);
     NULLPTR_RETURN_NULLPTR(pFind);
 
     if (isCopy == false)
@@ -87,12 +91,8 @@ HRESULT  CResourceManager::Add_Resource(const wstring& wstrKey,CResource* pResou
 {
     NULLPTR_RETURN_EFAIL(pResource);
 
-    RESOURCE_TYPE eType = pResource->Get_ResourceType();
-
-    CResource* pFind = Find_Resrouce(wstrKey, eType);
-    if (pFind != nullptr) return E_FAIL;
-    
-    m_arrayResourceUMap[Cast_Uint(eType)].emplace(wstrKey,pResource);
+    /* 실제 클래스 타입으로 분류. Get_Resource<T>의 T와 정확히 같은 타입이어야 찾아짐 */
+    if (!m_umapResource[typeid(*pResource)].emplace(wstrKey, pResource).second) return E_FAIL;
 
     return S_OK;
 }
@@ -107,8 +107,8 @@ void CResourceManager::Free()
     __super::Free();
 
     /* 원본삭제 */
-    for (auto& ResourceMap : m_arrayResourceUMap)
-        for (auto& Resource : ResourceMap)
+    for (auto& ResourceMap : m_umapResource)
+        for (auto& Resource : ResourceMap.second)
             Safe_Release(Resource.second);
 
     Safe_Release(m_pGameManager);
