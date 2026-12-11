@@ -11,9 +11,6 @@
     <ClCompile Include="..\Private\CTestWorld.cpp">
       <Filter>Test</Filter>
     </ClCompile>
-    <ClCompile Include="..\Private\CCharacter.cpp">
-      <Filter>01. Utility\00. GameObject\00. Container\00. Character</Filter>
-    </ClCompile>
     <ClCompile Include="..\Private\CLoader.cpp">
       <Filter>01. Utility\03. Loading\Loader</Filter>
     </ClCompile>
@@ -36,9 +33,6 @@
     </ClInclude>
     <ClInclude Include="..\Public\CTestWorld.h">
       <Filter>Test</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Public\CCharacter.h">
-      <Filter>01. Utility\00. GameObject\00. Container\00. Character</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\ClientStruct.h">
       <Filter>02. Defines</Filter>

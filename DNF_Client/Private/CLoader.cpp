@@ -1,18 +1,19 @@
-#include "pch.h"
+ï»¿#include "pch.h"
 #include "CLoader.h"
 #include "CGameManager.h"
-#include "CShader.h"
 #include "CTexture.h"
 #include "CSpriteAnimation.h"
+#include "CClip.h"
 #include "CSpriteSheet.h"
 #include "CCharacter.h"
+#include "CCharacterFile.h"
 
 USING(Client)
 USING(Engine)
 
 namespace
 {
-	/* ½ÃÆ® ÇÑ ÀåÀÇ ÇÈ¼¿ Å©±â (UV °è»ê¿ë) */
+	/* ì‹œíŠ¸ í•œ ì¥ì˜ í”½ì…€ í¬ê¸° (UV ê³„ì‚°ìš©) */
 	Float2 Get_SheetSize(ShaderResourceView* pSRV)
 	{
 		ComPtr<ID3D11Resource> pResource;
@@ -26,9 +27,10 @@ namespace
 		return Float2(static_cast<float>(tDesc.Width), static_cast<float>(tDesc.Height));
 	}
 
-	/* ÆĞÄ¿°¡ ¸¸µç sprite.jsonÀ» ÀĞ¾î CSpriteSheet ÇÁ·ÎÅäÅ¸ÀÔÀ» ¸¸µê (Çü½Ä : Docs/FORMAT.md 1Àı). ½ÇÆĞÇÏ¸é nullptr */
-	/* TODO : Åø CAnimSpriteSet::Load¿Í °°Àº °è»ê. °ø¿ë ·ÎÁ÷ ÀÚ¸®°¡ »ı±â¸é ±×ÂÊÀ¸·Î ¿Å±â°í Åøµµ °°Àº ÇÔ¼ö¸¦ ¾²°Ô ÇÒ °Í */
-	CSpriteSheet* Create_SpriteSheet(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, const wstring& wstrJsonPath)
+	/* íŒ¨ì»¤ê°€ ë§Œë“  sprite.jsonì„ ì½ì–´ CSpriteSheet ë¦¬ì†ŒìŠ¤ë¥¼ ë§Œë“¦ (í˜•ì‹ : Docs/FORMAT.md 1ì ˆ). ì‹¤íŒ¨í•˜ë©´ nullptr */
+	/* TODO : íˆ´ CAnimSpriteSet::Loadì™€ ê°™ì€ ê³„ì‚°. ê³µìš© ë¡œì§ ìë¦¬ê°€ ìƒê¸°ë©´ ê·¸ìª½ìœ¼ë¡œ ì˜®ê¸°ê³  íˆ´ë„ ê°™ì€ í•¨ìˆ˜ë¥¼ ì“°ê²Œ í•  ê²ƒ */
+	/* vPivot : ê¸°ì¤€ì  (ìº”ë²„ìŠ¤ í”½ì…€). sprite.jsonì— ì íŒ í”¼ë²—ì€ ì‹œíŠ¸ë§ˆë‹¤ ë‹¤ë¥¼ ìˆ˜ ìˆì–´ ì“°ì§€ ì•Šê³ , ìºë¦­í„°ê°€ ì •í•œ ê°’ì„ ë°›ìŒ */
+	CSpriteSheet* Create_SpriteSheet(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, const wstring& wstrJsonPath, const Float2& vPivot)
 	{
 		const std::filesystem::path tJsonPath(wstrJsonPath);
 		std::ifstream tFile(tJsonPath);
@@ -41,10 +43,8 @@ namespace
 		{
 			const json	tRoot	= json::parse(tFile);
 			const json&	tSheets	= tRoot.at("sheets");
-			const float	fPivotX	= tRoot.at("pivot").at(0).get<float>();
-			const float	fPivotY	= tRoot.at("pivot").at(1).get<float>();
 
-			/* ½ÃÆ® ÀÌ¸§Àº <ÀÌ¸§>_0.png, _1.png ... : CTexture´Â "<ÀÌ¸§>_%d.png" ÇÏ³ª·Î ¿©·¯ ÀåÀ» ÀĞÀ½ */
+			/* ì‹œíŠ¸ ì´ë¦„ì€ <ì´ë¦„>_0.png, _1.png ... : CTextureëŠ” "<ì´ë¦„>_%d.png" í•˜ë‚˜ë¡œ ì—¬ëŸ¬ ì¥ì„ ì½ìŒ */
 			const string	strFirst	= tSheets.at(0).get<string>();
 			const string	strSuffix	= "_0.png";
 			if (strFirst.size() <= strSuffix.size() || 0 != strFirst.compare(strFirst.size() - strSuffix.size(), strSuffix.size(), strSuffix))
@@ -59,7 +59,7 @@ namespace
 			for (uint32 i = 0; i < pTexture->Get_TextureCnt(); ++i)
 				vecSheetSizes.push_back(Get_SheetSize(pTexture->GetShaderResourceView(i)));
 
-			/* ÇÈ¼¿ ¿µ¿ª -> UV, origin - pivot -> ±âÁØÁ¡(¹ß¹Ø)¿¡¼­ Á¶°¢ ¿ŞÂÊ À§±îÁö. nullÀº ºó ÇÁ·¹ÀÓ */
+			/* í”½ì…€ ì˜ì—­ -> UV, origin - pivot -> ê¸°ì¤€ì (ë°œë°‘)ì—ì„œ ì¡°ê° ì™¼ìª½ ìœ„ê¹Œì§€. nullì€ ë¹ˆ í”„ë ˆì„ */
 			CSpriteSheet::PROTO_DESC tSheetDesc;
 			tSheetDesc.pTexture = pTexture;
 			for (const json& tFrame : tRoot.at("frames"))
@@ -72,25 +72,25 @@ namespace
 					const float		fY		= tSrc.at(1).get<float>();
 					const float		fW		= tSrc.at(2).get<float>();
 					const float		fH		= tSrc.at(3).get<float>();
-					const Float2&	vSheet	= vecSheetSizes.at(tFrame.at("sheet").get<uint32>());	/* ¹üÀ§ ¹ÛÀÌ¸é ¿¹¿Ü -> ¾Æ·¡ catch */
+					const Float2&	vSheet	= vecSheetSizes.at(tFrame.at("sheet").get<uint32>());	/* ë²”ìœ„ ë°–ì´ë©´ ì˜ˆì™¸ -> ì•„ë˜ catch */
 
 					tOut.isValid	= true;
 					tOut.iSheet		= tFrame.at("sheet").get<uint32>();
 					tOut.vUVRect	= Float4(fX / vSheet.x, fY / vSheet.y, (fX + fW) / vSheet.x, (fY + fH) / vSheet.y);
 					tOut.vSize		= Float2(fW, fH);
-					tOut.vOffset	= Float2(tFrame.at("origin").at(0).get<float>() - fPivotX, tFrame.at("origin").at(1).get<float>() - fPivotY);
+					tOut.vOffset	= Float2(tFrame.at("origin").at(0).get<float>() - vPivot.x, tFrame.at("origin").at(1).get<float>() - vPivot.y);
 				}
 				tSheetDesc.vecFrames.push_back(tOut);
 			}
 
 			pSheet = CSpriteSheet::Create(pDevice, pContext, &tSheetDesc);
 		}
-		catch (const std::exception&)	/* json Çü½Ä ¿À·ù, ¾ø´Â ½ÃÆ® ¹øÈ£ */
+		catch (const std::exception&)	/* json í˜•ì‹ ì˜¤ë¥˜, ì—†ëŠ” ì‹œíŠ¸ ë²ˆí˜¸ */
 		{
 			pSheet = nullptr;
 		}
 
-		Safe_Release(pTexture);		/* ½ÃÆ®°¡ AddRef ÇßÀ½ */
+		Safe_Release(pTexture);		/* ì‹œíŠ¸ê°€ AddRef í–ˆìŒ */
 		return pSheet;
 	}
 }
@@ -106,7 +106,7 @@ HRESULT CLoader::Initialize(const CreateScene_Desc& tCreateSceneDesc)
 {
 	m_tCreateSceneInfo = tCreateSceneDesc;
 
-	/* ·Îµù ½º·¹µå ½ÃÀÛ. ³¡³ª±â¸¦ ±â´Ù¸®´Â °ÍÀº Free ÀÇ join */
+	/* ë¡œë”© ìŠ¤ë ˆë“œ ì‹œì‘. ëë‚˜ê¸°ë¥¼ ê¸°ë‹¤ë¦¬ëŠ” ê²ƒì€ Free ì˜ join */
 	m_Thread = std::thread([this]() { Loading(); });
 
 	return S_OK;
@@ -114,7 +114,7 @@ HRESULT CLoader::Initialize(const CreateScene_Desc& tCreateSceneDesc)
 
 HRESULT CLoader::Loading()
 {
-	/* Device, Context µî D11 °ü·Ã Com °´Ã¼¸¦ ÀÌ ½º·¹µå¿¡¼­ ¾²±â Àü¿¡ ¹İµå½Ã ÃÊ±âÈ­ */
+	/* Device, Context ë“± D11 ê´€ë ¨ Com ê°ì²´ë¥¼ ì´ ìŠ¤ë ˆë“œì—ì„œ ì“°ê¸° ì „ì— ë°˜ë“œì‹œ ì´ˆê¸°í™” */
 	CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
 	HRESULT hr = { E_FAIL };
@@ -141,18 +141,60 @@ HRESULT CLoader::Loading()
 	return S_OK;
 }
 
+vector<CLoader::AVATAR_LAYER> CLoader::Read_CharacterData(const wstring& wstrJsonPath)
+{
+	vector<AVATAR_LAYER> vecLayers;
+
+	/* íŒŒì¼ í˜•ì‹ì€ ì—”ì§„ CCharacterFileë§Œ ì•. ê²½ë¡œëŠ” ì „ì²´ ê²½ë¡œë¡œ, ë ˆì´ì–´ëŠ” ê·¸ë¦¬ëŠ” ìˆœì„œ(z)ë¡œ ì¤„ ì„¸ì›Œì ¸ ë‚˜ì˜´ */
+	CHARACTER_DATA tData;
+	if (!CCharacterFile::Load(wstrJsonPath, tData))
+		return vecLayers;
+
+	for (size_t i = 0; i < tData.vecAvatars.size(); ++i)
+	{
+		const CHARACTER_AVATAR& tAvatar = tData.vecAvatars[i];
+
+		AVATAR_LAYER tLayer;
+		tLayer.eType			= tAvatar.eType;
+		/* Tag = "SpriteSheet_" + íŒŒì¼ ì´ë¦„ (ik_body0000.sprite.json -> ik_body0000) */
+		tLayer.wstrSheetTag		= L"SpriteSheet_" + std::filesystem::path(tAvatar.wstrSpritePath).stem().stem().wstring();
+		tLayer.wstrSpritePath	= tAvatar.wstrSpritePath;
+		tLayer.iDepth			= Cast_Uint(i);		/* ëª©ë¡ì—ì„œì˜ ìˆœë²ˆì´ ê³§ ê¹Šì´ */
+		tLayer.vPivot			= Float2(static_cast<float>(tData.iPivotX + tAvatar.iPivotOffsetX), static_cast<float>(tData.iPivotY + tAvatar.iPivotOffsetY));
+		vecLayers.push_back(tLayer);
+	}
+
+	return vecLayers;
+}
+
 HRESULT CLoader::Loading_Title()
 {
-	m_iMaxWorkCount = 5;
+	/* ì œêµ­ê¸°ì‚¬ê°€ ì…ì„ ì•„ë°”íƒ€ ëª©ë¡ */
+	const vector<AVATAR_LAYER> vecLayers = Read_CharacterData(L"../../Data/Character/Imperialknight.character.json");
+	if (vecLayers.empty())
+		return E_FAIL;
+
+	m_iMaxWorkCount = 2 + Cast_Int(vecLayers.size());	/* ì¬ìƒê¸° + ìºë¦­í„° í”„ë¡œí† íƒ€ì… + ì‹œíŠ¸ë“¤ */
 
 #pragma region Component Prototype
 
-	/* Å¬¸³ Ç¥´Â Àç»ı±â ÇÁ·ÎÅäÅ¸ÀÔÀÌ °¡Áü. TODO : ToolÀÌ ¸¸µç json¿¡¼­ ÀĞ¾î ¿À±â ÃßÈÄ ÀÛ¾÷ */
-	CSpriteAnimation::PROTO_DESC tSpriteAnimDesc{};
-	tSpriteAnimDesc.vecClip = {
-		CLIP{ L"Idle", { 0, 1, 2, 3 }, 6.f },
-		CLIP{ L"Walk", { 10, 11, 12, 13, 14, 15, 16, 17 }, 12.f },
+	/* í´ë¦½ì€ ë¦¬ì†ŒìŠ¤(CClip). ì¬ìƒê¸° í”„ë¡œí† íƒ€ì…ì€ Tagë¡œ ë°›ì•„ ê°. TODO : Toolì´ ë§Œë“  jsonì—ì„œ ì½ì–´ ì˜¤ê¸° ì¶”í›„ ì‘ì—… */
+	const struct { const wchar_t* pName; vector<uint32> vecFrames; float fFPS; bool isLoop; } arrClips[] = {
+		{ L"Idle", { 0, 1, 2, 3 }, 6.f, true },
+		{ L"Walk", { 10, 11, 12, 13, 14, 15, 16, 17 }, 12.f, true },
 	};
+
+	CSpriteAnimation::PROTO_DESC tSpriteAnimDesc{};
+	for (const auto& tClip : arrClips)
+	{
+		const wstring wstrClipTag = wstring(L"Clip_Imperialknight_") + tClip.pName;
+
+		CClip* pClip = CClip::Create(tClip.pName, tClip.vecFrames, tClip.fFPS, tClip.isLoop, m_pDevice, m_pDeviceContext);
+		NULLPTR_RETURN_EFAIL(pClip);
+		if (FAILED(m_pGameManager->ResourceManager_Add_Resource(wstrClipTag, pClip)))
+			return E_FAIL;
+		tSpriteAnimDesc.vecClipTags.push_back(wstrClipTag);
+	}
 
 	CSpriteAnimation* pProtoAnim = CSpriteAnimation::Create(m_pDevice, m_pDeviceContext, &tSpriteAnimDesc);
 	NULLPTR_RETURN_EFAIL(pProtoAnim);
@@ -160,38 +202,34 @@ HRESULT CLoader::Loading_Title()
 		return E_FAIL;
 	++m_iCurWorkCount;
 
-	/* ¾Æ¹ÙÅ¸ ·¹ÀÌ¾î ½ÃÆ®. sprite.json ÇÏ³ª°¡ CSpriteSheet ÇÁ·ÎÅäÅ¸ÀÔ ÇÏ³ª (ÅØ½ºÃ³´Â ½ÃÆ®°¡ ¼ÒÀ¯) */
-	const pair<const wchar_t*, const wchar_t*> arrSheets[] = {
-		{ L"Proto_Component_SpriteSheet_Imperialknight_Skin",	L"../../Resource/Character/Imperialknight/Skin/ik_body0000.sprite.json" },
-		{ L"Proto_Component_SpriteSheet_Imperialknight_Pants",	L"../../Resource/Character/Imperialknight/Pants/0000/a.sprite.json" },
-	};
-	for (const auto& [pProtoName, pJsonPath] : arrSheets)
+#pragma endregion
+
+#pragma region Resource
+
+	/* ì…°ì´ë”(Shader_Sprite)ëŠ” ì—¬ê¸°ì„œ ë§Œë“¤ì§€ ì•ŠìŒ : CMainApp::Ready_Shader (ë©”ì¸ ìŠ¤ë ˆë“œ) */
+
+	/* ì•„ë°”íƒ€ ì‹œíŠ¸. sprite.json í•˜ë‚˜ê°€ CSpriteSheet ë¦¬ì†ŒìŠ¤ í•˜ë‚˜ (í…ìŠ¤ì²˜ëŠ” ì‹œíŠ¸ê°€ ì†Œìœ ). CAvatarPartsê°€ Tagë¡œ ë°›ì•„ ì”€ */
+	for (const AVATAR_LAYER& tLayer : vecLayers)
 	{
-		CSpriteSheet* pProtoSheet = Create_SpriteSheet(m_pDevice, m_pDeviceContext, pJsonPath);
-		NULLPTR_RETURN_EFAIL(pProtoSheet);
-		if (FAILED(m_pGameManager->PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, pProtoName, pProtoSheet)))
+		CSpriteSheet* pSheet = Create_SpriteSheet(m_pDevice, m_pDeviceContext, tLayer.wstrSpritePath, tLayer.vPivot);
+		NULLPTR_RETURN_EFAIL(pSheet);
+		if (FAILED(m_pGameManager->ResourceManager_Add_Resource(tLayer.wstrSheetTag, pSheet)))
 			return E_FAIL;
 		++m_iCurWorkCount;
 	}
 
 #pragma endregion
 
-#pragma region Resource
-
-	/* ¸®¼Ò½º ¸Å´ÏÀú°¡ ¿øº»À» ¼ÒÀ¯ */
-	CShader* pShader = CShader::Create(L"../../DNF_Client/Bin/Shader/Shader_Sprite.hlsl", VTXPOSTEX().GetInputElementDesc().data(), VTXPOSTEX().GetInputElementDescSize(), m_pDevice, m_pDeviceContext);
-	NULLPTR_RETURN_EFAIL(pShader);
-	if (FAILED(m_pGameManager->ResourceManager_Add_Resource(L"Shader_Sprite", pShader)))
-		return E_FAIL;
-	++m_iCurWorkCount;
-
-#pragma endregion
-
 #pragma region GameObject Prototype
 
-	/* Á¦±¹±â»ç. Á¾·ù, Á÷¾÷, ÀÔÀº ¾Æ¹ÙÅ¸(½ÃÆ® ÇÁ·ÎÅäÅ¸ÀÔ ÀÌ¸§°ú ±íÀÌ)´Â Clone ÇÒ ¶§ CLONE_DESC·Î ³Ñ±è */
+	/* ì œêµ­ê¸°ì‚¬. ì¢…ë¥˜, ì§ì—…, ì…ì€ ì•„ë°”íƒ€(ì‹œíŠ¸ ë¦¬ì†ŒìŠ¤ Tagì™€ ê¹Šì´)ëŠ” Clone í•  ë•Œ CLONE_DESCë¡œ ë„˜ê¹€ */
 	CCharacter::PROTO_DESC tImperialknight{};
-	tImperialknight.vecNeedAvatarType	= { CHARACTER_AVATAR_TYPE::Skin, CHARACTER_AVATAR_TYPE::Pants };
+	for (const AVATAR_LAYER& tLayer : vecLayers)	/* character.jsonì— ë‚˜ì˜¨ ë¶€ìœ„ ì „ë¶€ (ì¤‘ë³µ ì œì™¸) */
+	{
+		vector<AVATAR_TYPE>& vecTypes = tImperialknight.vecNeedAvatarType;
+		if (vecTypes.end() == std::find(vecTypes.begin(), vecTypes.end(), tLayer.eType))
+			vecTypes.push_back(tLayer.eType);
+	}
 
 	CCharacter* pProtoCharacter = CCharacter::Create(m_pDevice, m_pDeviceContext, &tImperialknight);
 	NULLPTR_RETURN_EFAIL(pProtoCharacter);
@@ -219,7 +257,7 @@ CLoader* CLoader::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pDeviceCo
 
 void CLoader::Free()
 {
-	/* ·Îµù ½º·¹µå°¡ ³¡³¯ ¶§±îÁö ±â´Ù¸° µÚ Á¤¸® */
+	/* ë¡œë”© ìŠ¤ë ˆë“œê°€ ëë‚  ë•Œê¹Œì§€ ê¸°ë‹¤ë¦° ë’¤ ì •ë¦¬ */
 	if (m_Thread.joinable())
 		m_Thread.join();
 

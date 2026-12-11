@@ -78,7 +78,6 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="..\Public\CCharacter.h" />
     <ClInclude Include="..\Public\ClientStruct.h" />
     <ClInclude Include="..\Public\CLoader.h" />
     <ClInclude Include="..\Public\CLoading.h" />
@@ -89,7 +88,6 @@
     <ClInclude Include="..\Public\pch.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\Private\CCharacter.cpp" />
     <ClCompile Include="..\Private\CLoader.cpp" />
     <ClCompile Include="..\Private\CLoading.cpp" />
     <ClCompile Include="..\Private\CTitle_Scene.cpp" />

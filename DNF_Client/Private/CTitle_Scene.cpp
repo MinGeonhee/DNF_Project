@@ -1,7 +1,9 @@
-#include "pch.h"
+ï»¿#include "pch.h"
 #include "CTitle_Scene.h"
 #include "CTestWorld.h"
 #include "CGameManager.h"
+#include "CLoader.h"
+#include "CCharacter.h"
 
 USING(Client)
 USING(Engine)
@@ -20,9 +22,21 @@ HRESULT CTitle_Scene::Initialize(const CreateScene_Desc& tCreateSceneDesc)
 	if (FAILED(__super::Initialize(tCreateSceneDesc)))
 		return E_FAIL;
 
-	/* ÇÊ¿äÇÑ ¸®¼Ò½º¿Í ÇÁ·ÎÅäÅ¸ÀÔÀº CLoader::Loading_Title ÀÌ ÀÌ¹Ì ¿Ã·Á µĞ »óÅÂ */
+	/* í•„ìš”í•œ ë¦¬ì†ŒìŠ¤ì™€ í”„ë¡œí† íƒ€ì…ì€ CLoader::Loading_Title ì´ ì´ë¯¸ ì˜¬ë ¤ ë‘” ìƒíƒœ */
 	m_pTestWorld = CTestWorld::Create(m_pDevice, m_pDeviceContext);
 	NULLPTR_RETURN_EFAIL(m_pTestWorld);
+
+	/* [í…ŒìŠ¤íŠ¸] ì œêµ­ê¸°ì‚¬ë¥¼ í™”ë©´ ê°€ìš´ë°(Transform ê¸°ë³¸ê°’)ì— ì„¸ì›Œ ë‘ . ì…í ì•„ë°”íƒ€ëŠ” character.json ê·¸ëŒ€ë¡œ */
+	CCharacter::CLONE_DESC tPlayerDesc{};
+	tPlayerDesc.GameObect_Desc_strGameObjectName	= L"Player";
+	tPlayerDesc.eCharacterType						= CHARACTER_TYPE::Player;
+	for (const CLoader::AVATAR_LAYER& tLayer : CLoader::Read_CharacterData(L"../../Data/Character/Imperialknight.character.json"))
+		tPlayerDesc.umapAvatarLayerData[tLayer.eType].emplace_back(tLayer.wstrSheetTag, tLayer.iDepth);
+
+	CCharacter* pPlayer = static_cast<CCharacter*>(m_pGameManager->GameObjectManager_Add_GameObject_ByGlobalProto(
+		L"Proto_GameObject_Character_Imperialknight", L"Layer_Player", &tPlayerDesc, Cast_Uint(SCENEID::TITLE)));
+	NULLPTR_RETURN_EFAIL(pPlayer);
+	pPlayer->Play_Clip(L"Idle");
 
 	return S_OK;
 }

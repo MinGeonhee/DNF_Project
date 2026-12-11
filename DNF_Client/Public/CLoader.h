@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include "CBase.h"
 #include <atomic>
 #include <thread>
@@ -10,7 +10,7 @@ namespace Engine
 
 NS_BEGIN(Client)
 
-/* ´ÙÀ½ ¾À¿¡ ÇÊ¿äÇÑ ¸®¼Ò½º¿Í ÇÁ·ÎÅäÅ¸ÀÔÀ» º°µµ ½º·¹µå¿¡¼­ ÁØºñÇÔ. CLoading ¾ÀÀÌ ¸¸µé°í ³¡³µ´ÂÁö ÁöÄÑº½ */
+/* ë‹¤ìŒ ì”¬ì— í•„ìš”í•œ ë¦¬ì†ŒìŠ¤ì™€ í”„ë¡œí† íƒ€ì…ì„ ë³„ë„ ìŠ¤ë ˆë“œì—ì„œ ì¤€ë¹„í•¨. CLoading ì”¬ì´ ë§Œë“¤ê³  ëë‚¬ëŠ”ì§€ ì§€ì¼œë´„ */
 class CLoader final : public CBase
 {
 private:
@@ -18,7 +18,21 @@ private:
 	virtual ~CLoader() = default;
 	HRESULT					Initialize(const CreateScene_Desc& tCreateSceneDesc);
 public:
-	HRESULT					Loading();		/* ·Îµù ½º·¹µå°¡ ºÎ¸§ */
+	/* character.jsonì˜ ì•„ë°”íƒ€ í•œ ì¤„ (í˜•ì‹ : Docs/FORMAT.md) */
+	typedef struct Avatar_Layer
+	{
+		AVATAR_TYPE	eType{ AVATAR_TYPE::END };
+		wstring		wstrSheetTag;		/* ResourceManagerì— ì˜¬ë¦´ CSpriteSheet Tag */
+		wstring		wstrSpritePath;		/* sprite.json ê²½ë¡œ */
+		uint32		iDepth{ 0 };		/* ì‘ì„ìˆ˜ë¡ ë’¤ì— ê·¸ë ¤ì§ */
+		Float2		vPivot{ 0.f, 0.f };	/* ì´ ë ˆì´ì–´ì˜ ê¸°ì¤€ì  (ìº”ë²„ìŠ¤ í”½ì…€) = ìºë¦­í„° í”¼ë²— + ë ˆì´ì–´ pivotOffset. sprite.jsonì˜ í”¼ë²— ëŒ€ì‹  ì”€ */
+	}AVATAR_LAYER;
+
+	/* character.jsonì„ ì—”ì§„ CCharacterFile::Loadë¡œ ì½ì–´, Clientê°€ ì“°ëŠ” ëª¨ì–‘(Tag, ê¹Šì´, ê¸°ì¤€ì )ìœ¼ë¡œ í’€ì–´ ëŒë ¤ì¤Œ */
+	/* ë¡œë”(ì‹œíŠ¸ ë“±ë¡)ì™€ ì”¬(CLONE_DESC ì±„ìš°ê¸°)ì´ ê°™ì´ ì”€. ì‹¤íŒ¨í•˜ë©´ ë¹ˆ ëª©ë¡ */
+	static vector<AVATAR_LAYER>	Read_CharacterData(const wstring& wstrJsonPath);
+public:
+	HRESULT					Loading();		/* ë¡œë”© ìŠ¤ë ˆë“œê°€ ë¶€ë¦„ */
 private:
 	HRESULT					Loading_Title();
 public:
@@ -29,7 +43,7 @@ private:
 
 	std::atomic<int32>		m_iMaxWorkCount;
 	std::atomic<int32>		m_iCurWorkCount;
-	std::atomic<bool>		m_isFinished;	/* ·Îµù ½º·¹µå°¡ ¾²°í ¸ŞÀÎ ½º·¹µå°¡ ÀĞÀ½ */
+	std::atomic<bool>		m_isFinished;	/* ë¡œë”© ìŠ¤ë ˆë“œê°€ ì“°ê³  ë©”ì¸ ìŠ¤ë ˆë“œê°€ ì½ìŒ */
 private:
 	CreateScene_Desc		m_tCreateSceneInfo;
 
