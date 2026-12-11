@@ -3,6 +3,14 @@
 
 namespace Net
 {
+	/* Nagle 끔
+	작은 패킷을 ACK 올 때까지 모아두지 않고 바로 보냄 (지연 ACK와 겹치면 최대 ~200ms 지연) 실패해도 통신은 되므로 로그만 남김 */
+	static void Disable_Nagle(SOCKET hSocket)
+	{
+		BOOL bNoDelay{ TRUE };
+		if (setsockopt(hSocket, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&bNoDelay), sizeof(bNoDelay)) == SOCKET_ERROR)
+			NET_LOG("TCP_NODELAY 설정 실패 : %d", WSAGetLastError());
+	}
 
 	CSocket::CSocket()
 		: m_eType{ TYPE::END }, m_pSocket{ INVALID_SOCKET }, m_iLastError{ 0 },
@@ -91,6 +99,10 @@ namespace Net
 			return false;
 		}
 
+		/* 서버 쪽 : 접속한 클라 소켓마다 */
+		if (m_eProtocalType == PROTOCAL_TYPE::TCP)
+			Disable_Nagle(pClient);
+
 		if (pOutSocket)
 		{
 			pOutSocket->m_pSocket = pClient;
@@ -126,6 +138,10 @@ namespace Net
 			m_iLastError = WSAGetLastError();
 			return false;
 		}
+
+		/* 클라 쪽 : 서버와 연결된 내 소켓 */
+		if (m_eProtocalType == PROTOCAL_TYPE::TCP)
+			Disable_Nagle(m_pSocket);
 
 		return true;
 	}
