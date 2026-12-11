@@ -298,6 +298,9 @@
     <Filter Include="01. Utility\02. GameObject\03. ContainerObject">
       <UniqueIdentifier>{308fd838-0ec7-4abb-9523-04d891f2fd2a}</UniqueIdentifier>
     </Filter>
+    <Filter Include="01. Utility\02. GameObject\05. Character">
+      <UniqueIdentifier>{ba39fa2b-23ac-4ccb-9302-14351573f057}</UniqueIdentifier>
+    </Filter>
     <Filter Include="01. Utility\02. GameObject\04. PartObjects">
       <UniqueIdentifier>{26148124-292c-4581-bc2b-a4c43f88611f}</UniqueIdentifier>
     </Filter>
@@ -451,9 +454,6 @@
     <Filter Include="01. Utility\04. Component\06. UIComponent\03. UI Animation">
       <UniqueIdentifier>{02e8351e-e93f-410a-ae8f-91fc3b771a30}</UniqueIdentifier>
     </Filter>
-    <Filter Include="01. Utility\04. Component\07. Sprite">
-      <UniqueIdentifier>{d46f4373-eaa1-4927-980c-05de9e486b63}</UniqueIdentifier>
-    </Filter>
     <Filter Include="00. System\00. Manager\21. NetworkManager">
       <UniqueIdentifier>{ebdcccf3-8790-4403-bdda-e517f18b88f4}</UniqueIdentifier>
     </Filter>
@@ -468,6 +468,18 @@
     </Filter>
     <Filter Include="00. System\00. Manager\16. EventBus\01. Subscription">
       <UniqueIdentifier>{5e655f69-996d-4985-9c9e-baa879bf87b9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\10. Avatar">
+      <UniqueIdentifier>{1b3e3be7-fd5a-4621-8649-c0fad100b1d6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\11. Clip">
+      <UniqueIdentifier>{52496413-daca-4a01-8cbb-7ebf850b7517}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\09. SpriteSheet">
+      <UniqueIdentifier>{7b903bae-b07f-4727-8f65-74b2b71d6fa1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. Component\07. SpriteAnimation">
+      <UniqueIdentifier>{d46f4373-eaa1-4927-980c-05de9e486b63}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -573,9 +585,6 @@
     <ClInclude Include="..\Public\ConstantBufferData.h">
       <Filter>01. Utility\06. ConstantBuffer\01. ConstantBufferData</Filter>
     </ClInclude>
-    <ClInclude Include="..\Public\CSpriteSheet.h">
-      <Filter>01. Utility\11. Resource\01. Texture</Filter>
-    </ClInclude>
     <ClInclude Include="..\Public\CTexture.h">
       <Filter>01. Utility\11. Resource\01. Texture</Filter>
     </ClInclude>
@@ -676,6 +685,9 @@
       <Filter>01. Utility\04. Component\04. Colider\00. Collider</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CJsonFunction.h">
+      <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCharacterFile.h">
       <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CVIBuffer_Mesh.h">
@@ -818,7 +830,7 @@
       <Filter>00. System\00. Manager\20. SoundManager</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CSpriteAnimation.h">
-      <Filter>01. Utility\04. Component\07. Sprite</Filter>
+      <Filter>01. Utility\04. Component\07. SpriteAnimation</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CCanvas.h">
       <Filter>01. Utility\14. UI\00. Canvas</Filter>
@@ -829,12 +841,29 @@
     <ClInclude Include="..\Public\CState.h">
       <Filter>01. Utility\17. State</Filter>
     </ClInclude>
-    <ClInclude Include="..\Public\CStateMachine.h" />
     <ClInclude Include="..\public\CMulticastDelegate.h">
       <Filter>00. System\00. Manager\16. EventBus\00. MulticastDelegate</Filter>
     </ClInclude>
     <ClInclude Include="..\public\CSubscription.h">
       <Filter>00. System\00. Manager\16. EventBus\01. Subscription</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CStateMachine.h">
+      <Filter>01. Utility\04. Component\08. StateMachine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCharacter.h">
+      <Filter>01. Utility\02. GameObject\05. Character</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAvatar.h">
+      <Filter>01. Utility\04. Component\10. Avatar</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAvatarParts.h">
+      <Filter>01. Utility\04. Component\10. Avatar</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CClip.h">
+      <Filter>01. Utility\04. Component\11. Clip</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CSpriteSheet.h">
+      <Filter>01. Utility\04. Component\09. SpriteSheet</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -924,9 +953,6 @@
     </ClCompile>
     <ClCompile Include="..\Private\ConstantBufferData.cpp">
       <Filter>01. Utility\06. ConstantBuffer\01. ConstantBufferData</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Private\CSpriteSheet.cpp">
-      <Filter>01. Utility\11. Resource\01. Texture</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CTexture.cpp">
       <Filter>01. Utility\11. Resource\01. Texture</Filter>
@@ -1025,6 +1051,9 @@
       <Filter>01. Utility\04. Component\04. Colider\00. Collider</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CJsonFunction.cpp">
+      <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCharacterFile.cpp">
       <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CVIBuffer_Mesh.cpp">
@@ -1163,7 +1192,7 @@
       <Filter>00. System\00. Manager\20. SoundManager</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CSpriteAnimation.cpp">
-      <Filter>01. Utility\04. Component\07. Sprite</Filter>
+      <Filter>01. Utility\04. Component\07. SpriteAnimation</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CCanvas.cpp">
       <Filter>01. Utility\14. UI\00. Canvas</Filter>
@@ -1175,12 +1204,29 @@
     <ClCompile Include="..\Private\CState.cpp">
       <Filter>01. Utility\17. State</Filter>
     </ClCompile>
-    <ClCompile Include="..\Private\CStateMachine.cpp" />
     <ClCompile Include="..\private\CMulticastDelegate.cpp">
       <Filter>00. System\00. Manager\16. EventBus\00. MulticastDelegate</Filter>
     </ClCompile>
     <ClCompile Include="..\private\CSubscription.cpp">
       <Filter>00. System\00. Manager\16. EventBus\01. Subscription</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CStateMachine.cpp">
+      <Filter>01. Utility\04. Component\08. StateMachine</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCharacter.cpp">
+      <Filter>01. Utility\02. GameObject\05. Character</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAvatar.cpp">
+      <Filter>01. Utility\04. Component\10. Avatar</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAvatarParts.cpp">
+      <Filter>01. Utility\04. Component\10. Avatar</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CClip.cpp">
+      <Filter>01. Utility\04. Component\11. Clip</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CSpriteSheet.cpp">
+      <Filter>01. Utility\04. Component\09. SpriteSheet</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

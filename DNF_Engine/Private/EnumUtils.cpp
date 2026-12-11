@@ -1,4 +1,4 @@
-#include "EnumUtils.h"
+﻿#include "EnumUtils.h"
 
 GAMEOBJECT_TYPE EnumUtils::GAMEOBJECT_TYPE_String_To_Enum(const string& strType)
 {
@@ -527,3 +527,25 @@ string EnumUtils::COLLIDER_TYPE_Enum_To_String(COLLIDER_TYPE eType)
 	return "UNKNOWN";
 }
 
+namespace
+{
+	/* AVATAR_TYPE 과 같은 순서. enum 에 값이 늘면 아래 static_assert 가 빌드에서 알려줌 */
+	constexpr const char* AVATAR_TYPE_NAMES[] = { "Skin", "Hair", "Cap", "Face", "Neck", "Coat", "Pants", "Belt", "Shoes", "Weapon" };
+	static_assert(std::size(AVATAR_TYPE_NAMES) == static_cast<size_t>(AVATAR_TYPE::END), "AVATAR_TYPE_NAMES must match AVATAR_TYPE");
+}
+
+AVATAR_TYPE EnumUtils::AVATAR_TYPE_String_To_Enum(const string& strType)
+{
+	for (size_t i = 0; i < std::size(AVATAR_TYPE_NAMES); ++i)
+	{
+		if (strType == AVATAR_TYPE_NAMES[i])
+			return static_cast<AVATAR_TYPE>(i);
+	}
+
+	return AVATAR_TYPE::END;
+}
+
+string EnumUtils::AVATAR_TYPE_Enum_To_String(AVATAR_TYPE eType)
+{
+	return eType < AVATAR_TYPE::END ? AVATAR_TYPE_NAMES[static_cast<size_t>(eType)] : "UNKNOWN";
+}

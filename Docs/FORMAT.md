@@ -111,14 +111,22 @@ dstY = (posY - posZ) + (origin.y - pivot.y)        // y: 깊이, z: 높이
 ```json
 {
   "version": 1,
-  "anim": "ac.anim.json",
-  "layers": [
-    { "name": "body",  "sprite": "ac_body0000.sprite.json",  "z": 0 },
-    { "name": "coat",  "sprite": "ac_coat0000.sprite.json",  "z": 10 },
-    { "name": "weapon","sprite": "ac_weapon0000.sprite.json","z": 20 }
-  ]
+  "name": "Imperialknight",
+  "anim": "imperialknight.anim.json",
+  "pivot": [250, 380],
+  "avatar": {
+    "Skin":  [ { "sprite": "Skin/ik_body0000.sprite.json", "z": 0, "pivotOffset": [0, 0] } ],
+    "Pants": [ { "sprite": "Pants/0000/a.sprite.json",     "z": 1, "pivotOffset": [0, -2] },
+               { "sprite": "Pants/0000/b.sprite.json",     "z": 5, "pivotOffset": [0, 0] } ]
+  }
 }
 ```
 
-- `z` 가 작은 레이어부터 그린다. 보스는 레이어 1개.
-- 경로는 이 파일이 있는 폴더 기준.
+- 툴의 Character 탭이 만든다. 읽기와 쓰기 코드는 엔진 `CCharacterFile`(`DNF_Engine/Private/CCharacterFile.cpp`) 한 곳이고, 툴과 클라가 같이 쓴다. 부위 이름과 enum의 변환은 `EnumUtils::AVATAR_TYPE_String_To_Enum`, `AVATAR_TYPE_Enum_To_String`.
+- `avatar`: 캐릭터가 기본으로 입는 레이어를 부위 이름으로 묶은 것. 키는 엔진 `AVATAR_TYPE`의 이름과 같은 글자 (Skin, Hair, Cap, Face, Neck, Coat, Pants, Belt, Shoes, Weapon)이고 값은 그 부위의 레이어 배열이다. 레이어가 없는 부위는 적지 않는다. 툴은 enum 순서로 적는다.
+- `z` 가 작은 레이어부터 그린다. 부위를 통틀어 하나의 순서다 (같은 부위의 레이어가 다른 부위 앞뒤로 흩어질 수 있다). 툴은 [전체] 탭의 목록 순서대로 0, 1, 2 ...를 적는다. 보스는 레이어 1개.
+- 부위는 키 이름으로만 정해진다 (sprite.json 파일 이름과 상관없다). 모르는 키는 읽을 때 건너뛴다. 예전 배열 형식은 읽지 않는다.
+- `pivot` `[x, y]`: 캐릭터 피벗 (캔버스 좌표). 그릴 때 이 점이 캐릭터 위치(Pos)에 온다. 모든 레이어를 자기 sprite.json의 `pivot` 대신 이 값으로 그린다 (파츠마다 다른 피벗으로 패킹돼 있어도 맞는다). 엔진에는 레이어마다 `Set_PivotOffset(캐릭터 pivot - sprite.json pivot + pivotOffset)`을 넣는다. 없으면 `[0, 0]` (스킨 등 레이어의 피벗을 받아 오지 않는다. Character 탭에서 맞춘다).
+- `pivotOffset` `[x, y]`: 그 레이어의 피벗 보정 (캔버스 픽셀, y는 아래가 +). 이 레이어만 캐릭터 피벗을 이만큼 옮긴 것으로 본다 (그림은 반대쪽으로 움직인다). 없으면 `[0, 0]`.
+- `anim`은 없으면 빈 문자열.
+- 경로는 이 파일이 있는 폴더 기준 상대 경로, 구분자는 `/`.

@@ -1,5 +1,6 @@
 #pragma once
 #include "CComponent.h"
+#include "CClip.h"
 
 NS_BEGIN(Engine)
 
@@ -9,10 +10,10 @@ class ENGINE_DLL CSpriteAnimation final : public CComponent
 {
 	using Super = CComponent;
 public:
-	/* Prototo Type 버전으로 미리 프레임을 Clip을 생성해 두기 */
+	/* 프로토타입이 쓸 클립들. ResourceManager에 먼저 등록해 둔 CClip의 Tag */
 	typedef struct Proto_Desc
 	{
-		vector<CLIP> vecClip{};		/* Clip */
+		vector<wstring> vecClipTags{};
 	}PROTO_DESC;
 
 	/* Clone -> 자신만의 개별 프레임 */
@@ -35,7 +36,7 @@ public:
 
 	bool			Is_Playing()	const { return m_isPlaying; }
 	const wstring&	Get_CurClip()	const;
-	uint32			Get_Frame()		const { return m_pCurClip ? m_pCurClip->vecFrames[static_cast<uint32>(m_fAcc)] : 0; }	/* 지금 그릴 프레임 번호 */
+	uint32			Get_Frame()		const { return m_pCurClip ? m_pCurClip->Get_Frame(static_cast<uint32>(m_fAcc)) : 0; }	/* 지금 그릴 프레임 번호 */
 	uint32			Get_MaxFrame()	const { return m_iMaxFrame; }	/* 클립 표에서 가장 큰 프레임 번호. 텍스처 장수 검사용 */
 public:
 	/* 스프라이트 시트 전용. 낱장 이미지는 기본값 1 x 1 그대로 */
@@ -48,11 +49,11 @@ public:
 	}
 private:
 	/* 같이 읽는 것 */
-	shared_ptr<const vector<CLIP>>	m_pClips;				/* 클립 표 */
+	unordered_map<wstring, CClip*>	m_umapClips;			/* 클립 이름 -> 클립 리소스 (원본을 같이 씀. AddRef 해서 갖고 Free에서 Release) */
 	uint32							m_iMaxFrame{ 0 };		/* 클립 표에서 가장 큰 프레임 번호 */
 
 	/* 인스턴스마다 따로 갖는 것 */
-	const CLIP*						m_pCurClip;				/* 재생 중인 클립 (m_pClips 안을 가리킴) */
+	const CClip*					m_pCurClip;				/* 재생 중인 클립 (m_umapClips 중 하나) */
 	float							m_fAcc;					/* 클립 안에서의 현재 위치 (정수 부분이 몇 번째 칸인지) */
 	bool							m_isPlaying;			/* 지금 재생 중인지 */
 

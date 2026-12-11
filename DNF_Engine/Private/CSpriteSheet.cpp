@@ -3,12 +3,13 @@
 #include "CTexture.h"
 
 CSpriteSheet::CSpriteSheet(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
-	: CComponent(pDevice, pContext), m_pTexture{ nullptr }
+	: CResource(pDevice, pContext), m_pTexture{ nullptr }
 {
+	m_eResourceType = RESOURCE_TYPE::SPRITESHEET;
 }
 
 CSpriteSheet::CSpriteSheet(const CSpriteSheet& Prototype)
-	: CComponent(Prototype)
+	: CResource(Prototype)
 	, m_pFrames{ Prototype.m_pFrames }
 	, m_pTexture{ Prototype.m_pTexture }
 	, m_vPivotOffset{ Prototype.m_vPivotOffset }
@@ -16,9 +17,9 @@ CSpriteSheet::CSpriteSheet(const CSpriteSheet& Prototype)
 	Safe_AddRef(m_pTexture);
 }
 
-HRESULT CSpriteSheet::Proto_Initialize(void* pProtoArg)
+HRESULT CSpriteSheet::Initialize(void* pProtoArg)
 {
-	if (FAILED(Super::Proto_Initialize(pProtoArg))) return E_FAIL;
+	if (FAILED(Super::Proto_Initialize())) return E_FAIL;
 
 	PROTO_DESC* pProtoDesc = static_cast<PROTO_DESC*>(pProtoArg);
 	NULLPTR_RETURN_EFAIL(pProtoDesc);
@@ -30,7 +31,7 @@ HRESULT CSpriteSheet::Proto_Initialize(void* pProtoArg)
 		Safe_AddRef(m_pTexture);
 	}
 	else	/* 원본을 같이 씀 (isCopy = false) */
-		m_pTexture = static_cast<CTexture*>(CGameManager::GetInstance()->ResourceManager_Get_Resource(pProtoDesc->wstrTextureTag, RESOURCE_TYPE::TEXTURE, false));
+		m_pTexture = CGameManager::GetInstance()->ResourceManager_Get_Resource<CTexture>(pProtoDesc->wstrTextureTag, false);
 	if (nullptr == m_pTexture)
 	{
 		MSG_BOX("SpriteSheet : Texture Tag is not found (Add Texture first)");
@@ -77,7 +78,7 @@ CSpriteSheet* CSpriteSheet::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext>
 {
 	CSpriteSheet* pCom = new CSpriteSheet(pDevice, pContext);
 
-	if (FAILED(pCom->Proto_Initialize(pProtoArg)))
+	if (FAILED(pCom->Initialize(pProtoArg)))
 	{
 		MSG_BOX("SpriteSheet is failed to Create");
 		Safe_Release(pCom);
@@ -87,13 +88,13 @@ CSpriteSheet* CSpriteSheet::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext>
 	return pCom;
 }
 
-CComponent* CSpriteSheet::Clone(void* pArg)
+CResource* CSpriteSheet::Copy_Resource(void* pArg)
 {
 	CSpriteSheet* pCom = new CSpriteSheet(*this);
 
-	if (FAILED(pCom->Clone_Initialize(pArg)))
+	if (FAILED(pCom->Copy_Initialize(pArg)))
 	{
-		MSG_BOX("SpriteSheet is failed to Clone");
+		MSG_BOX("SpriteSheet is failed to Copy");
 		Safe_Release(pCom);
 		return nullptr;
 	}

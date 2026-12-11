@@ -8,6 +8,7 @@
 #include "CUITransform.h"
 #include "CUI_Animation.h"
 #include "CVIBuffer_Rect.h"
+#include "CAvatar.h"
 
 
 
@@ -48,6 +49,11 @@ HRESULT CPrototypeManager::Ready_DefaultPrototype(ComPtr<Device> pDevice, ComPtr
 	pProtoComponent = CVIBuffer_Rect::Create(m_pDevice, m_pDeviceContext);
 	NULLPTR_RETURN_EFAIL(pProtoComponent);
 	Add_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, L"Proto_Component_VIBuffer_Rect", pProtoComponent);
+
+	/* Avatar : 부위와 시트는 Clone 할 때 정해지므로 프로토타입은 하나면 됨 */
+	pProtoComponent = CAvatar::Create(m_pDevice, m_pDeviceContext);
+	NULLPTR_RETURN_EFAIL(pProtoComponent);
+	Add_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, L"Proto_Component_Avatar", pProtoComponent);
 
 	pProtoComponent = CCollider::Create(m_pDevice, m_pDeviceContext);
 	NULLPTR_RETURN_EFAIL(pProtoComponent);

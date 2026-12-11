@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "CComponent.h"
+#include "CResource.h"
 
 namespace Engine
 {
@@ -18,12 +18,13 @@ typedef struct Sprite_Frame
 	Float2	vOffset{ 0.f, 0.f };			/* 기준점(발밑)에서 조각 왼쪽 위까지 (픽셀, y는 아래가 +) */
 }SPRITE_FRAME;
 
-/* 프레임 번호 -> "텍스처의 어디를, 얼마 크기로, 어디에" 를 알려 주는 컴포넌트. 그리기는 주인이 함 */
-/* 프레임 표는 프로토타입이 만들고 클론들이 같이 읽음 (CSpriteAnimation의 클립 표와 같은 방식) */
+/* 프레임 번호 -> "텍스처의 어디를, 얼마 크기로, 어디에" 를 알려 주는 리소스. 그리기는 쓰는 쪽이 함 */
+/* 스스로 Update하지 않는 읽기 전용 데이터라 CTexture처럼 ResourceManager에 Tag로 올려 여럿이 같이 씀 */
+/* 프레임 표는 원본이 만들고 복사본들이 같이 읽음. 복사본(isCopy = true)은 기준점 보정값만 따로 가짐 */
 /* 파일 형식(json 등)은 모름. 읽는 쪽이 값을 만들어 PROTO_DESC로 넘김 */
-class ENGINE_DLL CSpriteSheet final : public CComponent
+class ENGINE_DLL CSpriteSheet final : public CResource
 {
-	using Super = CComponent;
+	using Super = CResource;
 public:
 	typedef struct Proto_Desc
 	{
@@ -36,7 +37,7 @@ protected:
 	explicit CSpriteSheet(const CSpriteSheet& Prototype);
 	virtual ~CSpriteSheet() {}
 protected:
-	virtual HRESULT			Proto_Initialize(void* pProtoArg) override;
+	HRESULT					Initialize(void* pProtoArg);
 public:
 	/* 범위 밖이거나 빈 프레임이면 nullptr (그리는 쪽은 건너뜀) */
 	const SPRITE_FRAME*		Get_Frame(uint32 iIndex) const;
@@ -51,13 +52,13 @@ public:
 private:
 	/* 같이 읽는 값 */
 	shared_ptr<const vector<SPRITE_FRAME>>	m_pFrames;		/* 프레임 표 */
-	CTexture*								m_pTexture;		/* 조각이 붙어 있는 텍스처. 프로토타입이 Tag로 한 번만 찾음 */
+	CTexture*								m_pTexture;		/* 조각이 붙어 있는 텍스처. 원본이 Tag로 한 번만 찾음 */
 
 	/* 인스턴스마다 따로 갖는 값 */
 	Float2									m_vPivotOffset{ 0.f, 0.f };
 public:
 	static CSpriteSheet*	Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg);
-	virtual CComponent*		Clone(void* pArg) override;
+	virtual CResource*		Copy_Resource(void* pArg) override;
 	virtual void			Free() override;
 };
 
