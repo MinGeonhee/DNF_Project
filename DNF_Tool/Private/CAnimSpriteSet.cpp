@@ -177,6 +177,7 @@ bool CAnimSpriteSet::Load(const wstring& wstrJsonPath, string* pOutError)
 	m_iCanvasHeight = iCanvasH;
 	m_iPivotX = iPivotX;
 	m_iPivotY = iPivotY;
+	Set_PivotOffset(m_iPivotOffsetX, m_iPivotOffsetY);	// 새 시트는 보정이 0이라 다시 넣는다
 
 	return true;
 }
@@ -195,6 +196,14 @@ int32_t CAnimSpriteSet::Get_FrameCount() const
 bool CAnimSpriteSet::Is_EmptyFrame(int32_t iIndex) const
 {
 	return iIndex >= 0 && iIndex < Get_FrameCount() && nullptr == m_pSheet->Get_Frame(static_cast<uint32>(iIndex));
+}
+
+void CAnimSpriteSet::Set_PivotOffset(int32_t iX, int32_t iY)
+{
+	m_iPivotOffsetX = iX;
+	m_iPivotOffsetY = iY;
+	if (nullptr != m_pSheet)
+		m_pSheet->Set_PivotOffset(Float2(static_cast<float>(iX), static_cast<float>(iY)));
 }
 
 bool CAnimSpriteSet::Build_DrawCmd(int32_t iIndex, float fPivotX, float fPivotY, bool bFlip, TOOL_SPRITE_DRAW& tOutDraw) const

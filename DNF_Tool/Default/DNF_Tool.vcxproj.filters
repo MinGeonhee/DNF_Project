@@ -34,6 +34,9 @@
     <Filter Include="14. Npk">
       <UniqueIdentifier>{8f4e2b6a-1d37-4c95-b2a8-5e9c7d3f1a60}</UniqueIdentifier>
     </Filter>
+    <Filter Include="15. Character">
+      <UniqueIdentifier>{2c9a5e71-4b3d-4f8a-9e06-7d1b3a5c8f42}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -89,6 +92,9 @@
     </ClInclude>
     <ClInclude Include="..\Public\CToolShell.h">
       <Filter>01. Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CCharacterTool.h">
+      <Filter>15. Character</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CPackTool.h">
       <Filter>10. Anim\13. Packer</Filter>
@@ -166,6 +172,9 @@
     </ClCompile>
     <ClCompile Include="..\Private\CToolShell.cpp">
       <Filter>01. Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CCharacterTool.cpp">
+      <Filter>15. Character</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CPackTool.cpp">
       <Filter>10. Anim\13. Packer</Filter>

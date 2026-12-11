@@ -168,6 +168,7 @@
     <ClInclude Include="..\Public\CToolShell.h" />
     <ClInclude Include="..\Public\CToolViewport.h" />
     <ClInclude Include="..\Public\CToolCharacter.h" />
+    <ClInclude Include="..\Public\CCharacterTool.h" />
     <ClInclude Include="..\Public\CPackTool.h" />
     <ClInclude Include="..\Public\CNpkSource.h" />
     <ClInclude Include="..\Public\CSpritePacker.h" />
@@ -195,6 +196,7 @@
     <ClCompile Include="..\Private\CToolShell.cpp" />
     <ClCompile Include="..\Private\CToolViewport.cpp" />
     <ClCompile Include="..\Private\CToolCharacter.cpp" />
+    <ClCompile Include="..\Private\CCharacterTool.cpp" />
     <ClCompile Include="..\Private\CPackTool.cpp" />
     <ClCompile Include="..\Private\CNpkSource.cpp" />
     <ClCompile Include="..\Private\CSpritePacker.cpp" />

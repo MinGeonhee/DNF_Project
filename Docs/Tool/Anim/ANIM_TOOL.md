@@ -151,7 +151,7 @@
 | 2 | Scene 이벤트 표시 | hitbox(x y z w d h) 등 범위를 Scene에 그리기. 지금은 숫자로만 맞춤 | 포함 여부 결정 필요. 그리기는 `CToolSpriteRenderer::Draw_Frame/Draw_Rect`로 가능 |
 | 3 | 트랙에 켜진 이벤트 강조 | 재생 중 지금 열린 이벤트를 트랙에 표시 | `CAnimPlayer::Get_OpenEvents()`가 이미 있음. 트랙 위젯 입력에 넣으면 됨 |
 | 4 | 이벤트 받는 쪽 | `CAnimSpriteComponent::Subscribe_AnimEvent/ClipEnd` 창구만 열려 있다 | 게임 처리, 툴 표시 쪽이 정해지면 |
-| 5 | 파츠 합성 (레이어) | 화면 확인용 겹쳐 그리기는 됨 (10절 파츠 레이어). 남은 것: character.json 읽기/쓰기, 2절 그림의 `LayeredSprite`로 정리 | 저장 형식은 6단계 직렬화와 함께 정한다 |
+| 5 | 파츠 합성 (레이어) | 화면 확인용 겹쳐 그리기는 됨 (10절 파츠 레이어). character.json 읽기/쓰기는 Character 탭에 있음 (`CCharacterData`, FORMAT.md 3절). Animation 탭은 스프라이트 창 [캐릭터 열기...]로 character.json의 레이어, 순서, 피벗을 받는다. 남은 것: Animation 탭의 레이어 추가, 삭제, 순서 UI를 빼서 Character 탭에만 두기 (지금은 양쪽에 있다), 2절 그림의 `LayeredSprite`로 정리 | 한 기능은 한 창에만 (TOOL.md 3절) |
 | 6 | Scene 이동(팬) | 지금은 휠 확대만, 화면 가운데 고정 | |
 | 7 | 프레임 스트립 | 6절 포함 후보, 확정 전 | |
 | 8 | 공용 툴 유틸 | `Copy_ToBuffer`, UTF-16→UTF-8 변환 중복 정리 | 새 파일, vcxproj 승인 |

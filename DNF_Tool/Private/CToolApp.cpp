@@ -5,6 +5,7 @@
 #include "CEmptyTool.h"
 #include "CAnimTool.h"
 #include "CPackTool.h"
+#include "CCharacterTool.h"
 
 USING(Tool)
 USING(Engine)
@@ -52,6 +53,7 @@ HRESULT CToolApp::Initialize()
 	// 툴 등록: 탭 순서 = 등록 순서. 새 툴은 여기에 한 줄 추가한다 (실제 툴이 생기면 CEmptyTool 줄을 교체)
 	if (FAILED(m_pToolShell->Register_Tool<CAnimTool>()))				return E_FAIL;
 	if (FAILED(m_pToolShell->Register_Tool<CPackTool>()))				return E_FAIL;
+	if (FAILED(m_pToolShell->Register_Tool<CCharacterTool>()))			return E_FAIL;
 	if (FAILED(m_pToolShell->Register_Tool<CEmptyTool>("Effect")))		return E_FAIL;
 	if (FAILED(m_pToolShell->Register_Tool<CEmptyTool>("Map")))			return E_FAIL;
 

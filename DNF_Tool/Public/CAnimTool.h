@@ -17,6 +17,7 @@ FD CAnimPlayer;
 struct ANIM_SPRITE_VIEW_UI
 {
 	wstring			wstrJsonPath;			// 마지막으로 성공한 sprite.json 경로 (찾아보기 창의 시작 폴더)
+	wstring			wstrCharacterPath;		// 마지막으로 연 character.json (없으면 빈 문자열)
 	std::string		strError;				// 불러오기 실패 이유
 	float			fZoom{ 2.f };
 	bool			bShowCanvas{ true };	// 캔버스 테두리, 피벗 표시
@@ -34,11 +35,11 @@ struct ANIM_SPRITE_LAYER
 // 스프라이트 창이 돌려주는 레이어 조작. 반영은 툴이 한다 (패널이 상태를 직접 바꾸지 않는다, TOOL.md 3절)
 struct ANIM_SPRITE_LAYER_REQUEST
 {
-	enum class KIND { NONE, ADD, RELOAD, REMOVE, MOVE_UP, MOVE_DOWN, TOGGLE_VISIBLE };
+	enum class KIND { NONE, ADD, OPEN_CHARACTER, RELOAD, REMOVE, MOVE_UP, MOVE_DOWN, TOGGLE_VISIBLE };
 
 	KIND			eKind{ KIND::NONE };
 	int32_t			iLayer{ -1 };			// ADD 외
-	wstring			wstrJsonPath;			// ADD
+	wstring			wstrJsonPath;			// ADD, OPEN_CHARACTER
 };
 
 // 클립 속성 패널의 입력칸 상태. ImGui 입력칸은 char 버퍼가 필요해서 문서 원본과 따로 둔다
@@ -80,6 +81,8 @@ private:
 	void					Apply_InspectorRequest(const ANIM_INSPECTOR_REQUEST& tRequest);
 	// 스프라이트 창이 돌려준 레이어 조작을 반영하고, 캐릭터 컴포넌트에 보이는 레이어 목록을 다시 넘긴다
 	void					Apply_LayerRequest(const ANIM_SPRITE_LAYER_REQUEST& tRequest);
+	// character.json의 아바타 목록으로 레이어를 통째로 바꾼다 (순서, 피벗 포함). 파일을 못 읽으면 기존 레이어를 그대로 둔다
+	bool					Open_Character(const wstring& wstrJsonPath);
 	// 캐릭터 컴포넌트의 재생기 (스크럽·한 칸 이동 등 편집기 조작용)
 	CAnimPlayer&			Get_Player();
 

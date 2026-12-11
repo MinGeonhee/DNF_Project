@@ -6,6 +6,8 @@
 #include "CToolSpriteRenderer.h"
 #include "CToolCharacter.h"
 #include "CAnimSpriteComponent.h"
+#include "CCharacterFile.h"	// 엔진: character.json 읽기
+#include "EnumUtils.h"
 
 #include <commdlg.h>	// GetOpenFileNameW (comdlg32.lib는 기본 라이브러리로 링크된다)
 
@@ -48,9 +50,12 @@ namespace
 		return strResult;
 	}
 
-	// 파일 찾아보기 창으로 sprite.json을 고른다. 취소하면 false.
+	constexpr const wchar_t*	FILTER_SPRITE		= L"Sprite (*.sprite.json)\0*.sprite.json\0JSON (*.json)\0*.json\0";
+	constexpr const wchar_t*	FILTER_CHARACTER	= L"Character (*.character.json)\0*.character.json\0JSON (*.json)\0*.json\0";
+
+	// 파일 찾아보기 창으로 json을 고른다. 취소하면 false.
 	// OFN_NOCHANGEDIR: 이 플래그가 없으면 작업 폴더가 바뀌어 상대 경로(ImGui ini "../Bin/..." 등)가 깨진다
-	bool Open_SpriteJsonDialog(const wstring& wstrStartPath, wstring& wstrOutPath)
+	bool Open_JsonDialog(const wchar_t* pFilter, const wchar_t* pTitle, const wstring& wstrStartPath, wstring& wstrOutPath)
 	{
 		wchar_t szFile[MAX_PATH]{};
 		const wstring wstrStartFolder = wstrStartPath.empty() ? wstring() : path(wstrStartPath).parent_path().wstring();
@@ -58,11 +63,11 @@ namespace
 		OPENFILENAMEW tOpen{};
 		tOpen.lStructSize = sizeof(tOpen);
 		tOpen.hwndOwner = g_hWnd;
-		tOpen.lpstrFilter = L"Sprite (*.sprite.json)\0*.sprite.json\0JSON (*.json)\0*.json\0";
+		tOpen.lpstrFilter = pFilter;
 		tOpen.lpstrFile = szFile;
 		tOpen.nMaxFile = MAX_PATH;
 		tOpen.lpstrInitialDir = wstrStartFolder.empty() ? nullptr : wstrStartFolder.c_str();
-		tOpen.lpstrTitle = L"sprite.json 열기";
+		tOpen.lpstrTitle = pTitle;
 		tOpen.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
 
 		if (FALSE == GetOpenFileNameW(&tOpen))
@@ -82,7 +87,16 @@ namespace
 
 		// 불러오기: 찾아보기 창으로 고른다 (시트 PNG는 json과 같은 폴더 기준, FORMAT.md 1절)
 		wstring wstrPicked;
-		if (ImGui::Button("레이어 추가...") && Open_SpriteJsonDialog(tViewUI.wstrJsonPath, wstrPicked))
+		if (ImGui::Button("캐릭터 열기...") && Open_JsonDialog(FILTER_CHARACTER, L"character.json 열기",
+			tViewUI.wstrCharacterPath.empty() ? tViewUI.wstrJsonPath : tViewUI.wstrCharacterPath, wstrPicked))
+		{
+			tRequest.eKind = KIND::OPEN_CHARACTER;
+			tRequest.wstrJsonPath = wstrPicked;
+		}
+		ImGui::SetItemTooltip("Character 탭에서 만든 character.json의 아바타로 레이어를 통째로 바꾼다 (순서, 피벗 포함).\n"
+			"Character 탭에서 고쳐 저장했으면 다시 연다");
+		ImGui::SameLine();
+		if (ImGui::Button("레이어 추가...") && Open_JsonDialog(FILTER_SPRITE, L"sprite.json 열기", tViewUI.wstrJsonPath, wstrPicked))
 		{
 			tRequest.eKind = KIND::ADD;
 			tRequest.wstrJsonPath = wstrPicked;
@@ -649,12 +663,15 @@ void CAnimTool::Apply_LayerRequest(const ANIM_SPRITE_LAYER_REQUEST& tRequest)
 		return;
 
 	const size_t iLayer = static_cast<size_t>(tRequest.iLayer);
-	if (KIND::ADD != tRequest.eKind && iLayer >= m_vecLayers.size())
+	if (KIND::ADD != tRequest.eKind && KIND::OPEN_CHARACTER != tRequest.eKind && iLayer >= m_vecLayers.size())
 		return;
 
 	m_tSpriteViewUI.strError.clear();
 	switch (tRequest.eKind)
 	{
+	case KIND::OPEN_CHARACTER:
+		Open_Character(tRequest.wstrJsonPath);
+		break;
 	case KIND::ADD:
 	{
 		CAnimSpriteSet* pSpriteSet = CAnimSpriteSet::Create(m_pDevice, m_pContext);
@@ -701,6 +718,42 @@ void CAnimTool::Apply_LayerRequest(const ANIM_SPRITE_LAYER_REQUEST& tRequest)
 			vecVisible.push_back(tLayer.pSpriteSet);
 	}
 	m_pAnimCom->Set_SpriteSets(std::move(vecVisible));
+}
+
+bool CAnimTool::Open_Character(const wstring& wstrJsonPath)
+{
+	Engine::CHARACTER_DATA tData;
+	std::string strError;
+	if (!Engine::CCharacterFile::Load(wstrJsonPath, tData, &strError))
+	{
+		m_tSpriteViewUI.strError = "캐릭터 열기 실패: " + strError;
+		return false;
+	}
+
+	for (ANIM_SPRITE_LAYER& tLayer : m_vecLayers)
+		Safe_Release(tLayer.pSpriteSet);
+	m_vecLayers.clear();
+
+	// 못 읽은 아바타는 건너뛰고 이유만 남긴다 (나머지는 그대로 본다)
+	for (const Engine::CHARACTER_AVATAR& tAvatar : tData.vecAvatars)
+	{
+		CAnimSpriteSet* pSpriteSet = CAnimSpriteSet::Create(m_pDevice, m_pContext);
+		if (nullptr == pSpriteSet || !pSpriteSet->Load(tAvatar.wstrSpritePath, &strError))
+		{
+			Safe_Release(pSpriteSet);
+			m_tSpriteViewUI.strError += "불러오기 실패 (" + Engine::EnumUtils::AVATAR_TYPE_Enum_To_String(tAvatar.eType) + "): " + strError + "\n";
+			continue;
+		}
+
+		// 모든 레이어를 캐릭터 피벗(+ 그 파츠의 보정)으로 그린다 (FORMAT.md 3절)
+		pSpriteSet->Set_PivotOffset(
+			tData.iPivotX - pSpriteSet->Get_FilePivotX() + tAvatar.iPivotOffsetX,
+			tData.iPivotY - pSpriteSet->Get_FilePivotY() + tAvatar.iPivotOffsetY);
+		m_vecLayers.push_back({ pSpriteSet, tAvatar.wstrSpritePath, true });
+	}
+
+	m_tSpriteViewUI.wstrCharacterPath = wstrJsonPath;
+	return true;
 }
 
 void CAnimTool::Free()

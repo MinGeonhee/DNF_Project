@@ -27,8 +27,15 @@ public:
 	int32_t						Get_FrameCount() const;
 	int32_t						Get_CanvasWidth() const { return m_iCanvasWidth; }
 	int32_t						Get_CanvasHeight() const { return m_iCanvasHeight; }
-	int32_t						Get_PivotX() const { return m_iPivotX; }
-	int32_t						Get_PivotY() const { return m_iPivotY; }
+	// 그릴 때 쓰는 피벗 = sprite.json의 피벗 + 보정
+	int32_t						Get_PivotX() const { return m_iPivotX + m_iPivotOffsetX; }
+	int32_t						Get_PivotY() const { return m_iPivotY + m_iPivotOffsetY; }
+	// sprite.json에 적힌 피벗 (패킹할 때 넣은 값)
+	int32_t						Get_FilePivotX() const { return m_iPivotX; }
+	int32_t						Get_FilePivotY() const { return m_iPivotY; }
+
+	// 피벗 보정 (엔진 CSpriteSheet::Set_PivotOffset에 넣는 값). Load로 다시 읽어도 유지된다
+	void						Set_PivotOffset(int32_t iX, int32_t iY);
 
 	// 범위 안인데 빈 프레임인지 (미리보기에서 "빈 프레임"과 "범위 밖"을 구분해 보여 주기 위해)
 	bool						Is_EmptyFrame(int32_t iIndex) const;
@@ -45,6 +52,8 @@ private:
 	int32_t						m_iCanvasHeight{ 0 };
 	int32_t						m_iPivotX{ 0 };
 	int32_t						m_iPivotY{ 0 };
+	int32_t						m_iPivotOffsetX{ 0 };
+	int32_t						m_iPivotOffsetY{ 0 };
 	Engine::CSpriteSheet*		m_pSheet{ nullptr };	// 소유. 프레임 표 + 시트 텍스처
 
 public:
