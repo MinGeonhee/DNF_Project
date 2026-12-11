@@ -95,6 +95,9 @@ PS_OUT_LIGHT PS_DIRECTIONAL_LIGHT(PS_IN In)
     
     float4 vNormal = g_NormalTexture.Sample(DefaultSampler, In.vTexcoord);
     float4 vDepth  = g_DepthTexture.Sample(DefaultSampler, In.vTexcoord);
+    /* G버퍼에 아무것도 그려지지 않은 픽셀 (노멀 타겟이 Clear 값 0 그대로) 은 조명을 계산하지 않음 */
+    if (!any(vNormal.xyz))
+        discard;
 
     /* A-plan : fCamIndex >= 0 means index reject is on. Skip pixels owned by others. */
     if (g_tCameraInfo.fCamIndex >= 0.f && abs(vDepth.z - g_tCameraInfo.fCamIndex) > 0.5f)
@@ -135,6 +138,9 @@ PS_OUT_LIGHT PS_POINT_LIGHT(PS_IN In)
     
     float4 vNormal = g_NormalTexture.Sample(DefaultSampler, In.vTexcoord);
     float4 vDepth = g_DepthTexture.Sample(DefaultSampler, In.vTexcoord);
+    /* G버퍼에 아무것도 그려지지 않은 픽셀 (노멀 타겟이 Clear 값 0 그대로) 은 조명을 계산하지 않음 */
+    if (!any(vNormal.xyz))
+        discard;
 
     /* A-plan : fCamIndex >= 0 means index reject is on. Skip pixels owned by others. */
     if (g_tCameraInfo.fCamIndex >= 0.f && abs(vDepth.z - g_tCameraInfo.fCamIndex) > 0.5f)
