@@ -34,8 +34,20 @@
     <Filter Include="97. Header\Math">
       <UniqueIdentifier>{14c56fa7-88c0-44c4-917e-951ffec60e11}</UniqueIdentifier>
     </Filter>
-    <Filter Include="97. Header\RoomEvent">
+    <Filter Include="01. System\Boss">
+      <UniqueIdentifier>{a0039612-fffb-458e-827e-74b3e4ea901f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="97. Header\00. Data">
+      <UniqueIdentifier>{dff7d678-6a5c-46a5-a74f-656e96cd08e0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="97. Header\00. Data\RoomEvent">
       <UniqueIdentifier>{2a3e4745-dea1-4b68-a2c1-512d89f967be}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="97. Header\00. Data\Pattern">
+      <UniqueIdentifier>{23e676c4-98a7-497a-895e-754fdcf4291d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. System\Timeline">
+      <UniqueIdentifier>{33c6ea09-7316-4ff2-8905-9ea2a4dac191}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -61,7 +73,13 @@
       <Filter>01. System\Room</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\RoomEvent.h">
-      <Filter>97. Header\RoomEvent</Filter>
+      <Filter>97. Header\00. Data\RoomEvent</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\PatternData.h">
+      <Filter>97. Header\00. Data\Pattern</Filter>
+    </ClInclude>
+    <ClInclude Include="..\public\CTimelineRunner.h">
+      <Filter>01. System\Timeline</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -79,6 +97,12 @@
     </ClCompile>
     <ClCompile Include="..\private\CRoom.cpp">
       <Filter>01. System\Room</Filter>
+    </ClCompile>
+    <ClCompile Include="..\private\CTimelineRunner.cpp">
+      <Filter>01. System\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\PatternData.cpp">
+      <Filter>97. Header\00. Data\Pattern</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

@@ -61,6 +61,7 @@ public:
 	}
 
 	uint32_t Get_Tick() const { return m_iTick; }
+	uint32_t Get_TickMs() const { return m_tDesc.iTickMs; }
 private:
 	void Push_Event(ROOM_EVENT_DATA&& data) {
 		m_vecEvents.push_back(ROOM_EVENT{ m_iTick, std::move(data) });
