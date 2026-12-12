@@ -44,6 +44,12 @@ private:
 	void					Draw_MainMenuBar();
 	void					Draw_MenuBarStatus();	// 메뉴바 오른쪽: 상태 메시지 | 현재 툴 | FPS
 	void					Draw_ToolHost();
+	// 1 = 창 QHD, 2 = 창 FHD. 글자 입력 중이면 받지 않는다
+	void					Handle_WindowSizeKeys();
+	// 창 클라이언트 크기만 바꾼다. 백버퍼(TOOL_WINCX×TOOL_WINCY)는 그대로이고 DXGI가 창 크기로 늘이고 줄인다
+	void					Resize_WindowClient(uint32 iClientX, uint32 iClientY, const char* pName);
+	// 원본 스타일에 (DPI × 창 배율)을 곱해 다시 적용한다. ImGui 프레임 밖(NewFrame 전)에서만 부른다
+	void					Apply_UiScale(float fWindowScale);
 
 private:
 	CToolContext			m_tContext{};
@@ -56,6 +62,13 @@ private:
 	bool					m_bSyncTabToActive{ false };	// 전환 실패 시 탭 선택을 활성 툴로 되돌릴지
 	string					m_strStatus;			// 메뉴바 오른쪽 상태 메시지 (초기화 실패 등)
 	bool					m_bImGuiReady{ false };
+	const char*				m_pWindowSizeName{ "QHD" };	// 메뉴바 표시용 (지금 창 크기)
+
+	// 창 크기 배율: 백버퍼 ÷ 창. FHD 창이면 화면이 0.75배로 줄어 보이므로 UI를 1.333배로 그려 글씨 크기를 되돌린다
+	ImGuiStyle				m_tBaseStyle{};				// 배율을 곱하기 전 원본 (ScaleAllSizes는 되돌릴 수 없어 원본에서 매번 다시 곱한다)
+	float					m_fDpiScale{ 1.f };
+	float					m_fWindowScale{ 1.f };		// 지금 적용된 배율
+	float					m_fRequestedWindowScale{ 1.f };	// 키 입력으로 요청된 배율 (다음 프레임 시작에 적용)
 
 public:
 	virtual void			Free() override;
