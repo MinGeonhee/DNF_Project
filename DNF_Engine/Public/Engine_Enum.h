@@ -57,6 +57,8 @@ namespace Engine
 	enum class AVATAR_TYPE { Skin , Hair , Cap , Face , Neck , Coat , Pants , Belt , Shoes , Weapon , END };
 	/* 캐릭터 타입 (CCharacter) */
 	enum class CHARACTER_TYPE { Player, Monster, NPC, END };
+	/* 캐릭터 State (CStateMachine의 Key). 직업과 무관한 공용 목록. State를 만들 때마다 추가 */
+	enum class CHARACTER_STATE { Idle, Walk, Run, END };
 
 	/* 카메라 관련 */
 	enum class PROJECTION_TYPE { PERSPECTIVE, ORTHOGRAPHIC, END };

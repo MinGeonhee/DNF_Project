@@ -199,6 +199,8 @@
     <ClInclude Include="..\Public\CModel.h" />
     <ClInclude Include="..\Public\CJsonFunction.h" />
     <ClInclude Include="..\Public\CCharacterFile.h" />
+    <ClInclude Include="..\Public\CClipFile.h" />
+    <ClInclude Include="..\Public\CActionFile.h" />
     <ClInclude Include="..\Public\CLight.h" />
     <ClInclude Include="..\Public\CLightInfoWindow.h" />
     <ClInclude Include="..\Public\CLightManager.h" />
@@ -261,8 +263,10 @@
     <ClInclude Include="..\Public\CNetworkManager.h" />
     <ClInclude Include="..\Public\CSpriteSheet.h" />
     <ClInclude Include="..\Public\CClip.h" />
+    <ClInclude Include="..\Public\CAction.h" />
     <ClInclude Include="..\Public\CAvatar.h" />
     <ClInclude Include="..\Public\CCharacter.h" />
+    <ClInclude Include="..\Public\CCharacterState.h" />
     <ClInclude Include="..\Public\CAvatarParts.h" />
     <ClInclude Include="..\Public\CTexture.h" />
     <ClInclude Include="..\Public\CTimeManger.h" />
@@ -364,6 +368,8 @@
     <ClCompile Include="..\Private\CImGuiFunctionBase.cpp" />
     <ClCompile Include="..\Private\CJsonFunction.cpp" />
     <ClCompile Include="..\Private\CCharacterFile.cpp" />
+    <ClCompile Include="..\Private\CClipFile.cpp" />
+    <ClCompile Include="..\Private\CActionFile.cpp" />
     <ClCompile Include="..\Private\CLight.cpp" />
     <ClCompile Include="..\Private\CLightInfoWindow.cpp" />
     <ClCompile Include="..\Private\CLightManager.cpp" />
@@ -428,8 +434,10 @@
     </ClCompile>
     <ClCompile Include="..\Private\CSpriteSheet.cpp" />
     <ClCompile Include="..\Private\CClip.cpp" />
+    <ClCompile Include="..\Private\CAction.cpp" />
     <ClCompile Include="..\Private\CAvatar.cpp" />
     <ClCompile Include="..\Private\CCharacter.cpp" />
+    <ClCompile Include="..\Private\CCharacterState.cpp" />
     <ClCompile Include="..\Private\CAvatarParts.cpp" />
     <ClCompile Include="..\Private\CTexture.cpp" />
     <ClCompile Include="..\Private\CTimeManger.cpp" />

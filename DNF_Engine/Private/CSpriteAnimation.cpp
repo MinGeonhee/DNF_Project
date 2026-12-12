@@ -5,8 +5,6 @@ NS_BEGIN(Engine)
 
 CSpriteAnimation::CSpriteAnimation(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
     : CComponent(pDevice,pContext)
-    , m_iCols{1}
-    , m_iRows{1}
     , m_pCurClip{nullptr}
     , m_fAcc{0}
     , m_isPlaying{false}
@@ -16,9 +14,6 @@ CSpriteAnimation::CSpriteAnimation(ComPtr<Device> pDevice, ComPtr<DeviceContext>
 CSpriteAnimation::CSpriteAnimation(const CSpriteAnimation& Prototype)
     : CComponent(Prototype)
     , m_umapClips{ Prototype.m_umapClips }
-    , m_iMaxFrame{ Prototype.m_iMaxFrame }
-    , m_iCols{ Prototype.m_iCols }
-    , m_iRows{ Prototype.m_iRows }
     , m_pCurClip{ nullptr }
     , m_fAcc{0}
     , m_isPlaying{false}
@@ -52,7 +47,6 @@ HRESULT CSpriteAnimation::Proto_Initialize(void* pProtoArg)
             MSG_BOX("SpriteAnimation : Clip Name is duplicated");
             return E_FAIL;
         }
-        m_iMaxFrame = max(m_iMaxFrame, pClip->Get_MaxFrame());
     }
 
     return S_OK;
@@ -72,7 +66,11 @@ void CSpriteAnimation::Update(float DT)
 
     const float fCount = static_cast<float>(m_pCurClip->Get_FrameCnt());
 
-    m_fAcc += DT * m_pCurClip->Get_FPS();
+    /* 지금 칸이 1초에 몇 번 넘어가는 속도인지 : 칸별 시간이 있으면 그 값, 없으면 Clip의 FPS */
+    /* 한 프레임에 칸을 여러 개 건너뛸 만큼 DT가 크면 건너뛴 칸의 시간은 반영되지 않음 */
+    const float fFPS = m_vecFrameMs.empty() ? m_pCurClip->Get_FPS() : 1000.f / m_vecFrameMs[static_cast<size_t>(m_fAcc)];
+
+    m_fAcc += DT * m_fSpeedRate * fFPS;
     if (m_fAcc < fCount) return;
 
     if (m_pCurClip->Is_Loop())
@@ -85,7 +83,7 @@ void CSpriteAnimation::Update(float DT)
     }
 }
 
-bool CSpriteAnimation::Play_Clip(const wstring& wstrName, function<void()> EndFunc, bool isRestart)
+bool CSpriteAnimation::Play_Clip(const wstring& wstrName, bool isRestart)
 {
     auto iter = m_umapClips.find(wstrName);
     if (iter == m_umapClips.end()) return false;
@@ -95,6 +93,23 @@ bool CSpriteAnimation::Play_Clip(const wstring& wstrName, function<void()> EndFu
     m_pCurClip = iter->second;
     m_fAcc = 0.f;
     m_isPlaying = true;
+
+    /* 속도는 클립마다 다시 정함 (이전 클립의 칸별 시간은 칸 수가 맞지 않음) */
+    m_fSpeedRate = 1.f;
+    m_vecFrameMs.clear();
+
+    return true;
+}
+
+bool CSpriteAnimation::Set_PlaySpeed(float fSpeedRate, const vector<float>& vecFrameMs)
+{
+    if (nullptr == m_pCurClip || fSpeedRate <= 0.f) return false;
+    if (!vecFrameMs.empty() && vecFrameMs.size() != m_pCurClip->Get_FrameCnt()) return false;
+    for (float fFrameMs : vecFrameMs)
+        if (fFrameMs <= 0.f) return false;
+
+    m_fSpeedRate = fSpeedRate;
+    m_vecFrameMs = vecFrameMs;
 
     return true;
 }

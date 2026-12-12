@@ -82,6 +82,34 @@
 - 같은 키가 두 번 들어오면 메시지 박스를 띄우고 `E_FAIL`이다. 이때 아직 맵에 못 들어간 State(실패한 것과 그 뒤 순서)는 해제되지 않는다 (7절).
 - `Clone_Initialize`도 인자가 `nullptr`이면 `E_FAIL`이다.
 
+## 3-1. CCharacterState
+
+주인이 `CCharacter`인 State들의 부모 (엔진). 이 State가 쓸 (Clip, Action) 짝들을 갖고, 주인의 재생기로 재생한다.
+
+| 항목 | 내용 |
+|---|---|
+| `CLIP_PLAY` | 재생 한 번의 단위. `wstrClipName`(무엇을), `wstrActionName`(어떻게. 비어 있으면 Clip 기본 재생) |
+| `MAKE_DESC` | `CState::MAKE_DESC`를 상속. `vector<CLIP_PLAY> vecClipPlay` (이 State가 쓰는 짝들) |
+| `Get_Character(pMachine)` | 머신의 주인을 `CCharacter*`로 돌려준다. 주인이 `CCharacter`가 아닌 머신에 넣으면 안 된다 |
+| `Play_Clip(pMachine, iClipIndex, isRestart)` | 목록의 몇 번째 짝을 재생. 짝이 없음, 없는 Clip, 없는 Action, Action의 칸 수가 Clip과 다름이면 `false` |
+| `Is_ClipEnd(pMachine)` | 재생이 끝났는지. 반복하는 클립은 끝나지 않는다 |
+| `Get_ClipCnt()` | 받은 짝 개수 |
+
+- 몇 번째 클립이 무엇인지는 각 State가 정한다. 예) Idle: 0번 = 기본 대기, 1번 이후 = 가끔 섞이는 대기 동작.
+- 클립 이름은 State 코드에 적지 않고 State를 만들 때 넘긴다. 직업이 달라도 State 클래스는 하나이고 넘기는 이름만 다르다.
+- State Key는 `CHARACTER_STATE` (`Engine_Enum.h`)를 쓴다. 직업과 무관한 공용 목록이고 State를 만들 때마다 추가한다.
+
+`CCharacter` 쪽:
+
+| 항목 | 내용 |
+|---|---|
+| `CLONE_DESC::wstrStateMachineProtoTag` | 붙일 머신 프로토타입 Tag. 비어 있으면 머신 없이 만들어진다 (Tool처럼 `Play_Clip`으로 직접 재생할 때) |
+| `CLONE_DESC::iStartState` | 머신이 시작할 State Key |
+| 호출 | `Pre_Update / Update / Late_Update`에서 머신의 같은 함수를 부른다. `Update`는 머신을 먼저 부르고 재생기를 넘긴다 (그 프레임에 바꾼 클립이 바로 반영되도록) |
+| `Move(vVelocity, DT)` | 1초에 움직일 양을 받아 위치를 옮긴다 (x = 오른쪽이 +, y = 위가 +) |
+| `Is_ClipPlaying()` | 재생 중인지 |
+| `Play_Clip(Clip 이름, Action 이름, isRestart)` | Clip과 Action을 짝지어 재생하는 곳. ResourceManager에서 `CAction`을 찾아 속도 배율과 칸별 시간을 재생기의 `Set_PlaySpeed`로 넘긴다. 재생기(`CSpriteAnimation`)는 `CAction`을 모르고 숫자만 받아 복사해 둔다 |
+
 ## 4. 상태 전환
 
 전환은 즉시 일어나지 않는다. 요청을 쌓아 두고 다음 `Pre_Update` 맨 앞에서 처리한다.
@@ -198,4 +226,3 @@ Add_Component<CStateMachine>(GLOBAL, L"Proto_Component_StateMachine_Character", 
 - `Enter`로 데이터를 넘길 방법이 없다. `CHANGE_DESC`에는 상태 키만 있고 `Enter`는 머신만 받는다. 피격 방향처럼 전환 시 넘길 값이 생기면 확장이 필요하다.
 - 직전 상태 번호, 상태 진입 후 경과 시간은 머신이 기록하지 않는다.
 - State가 반환하는 `HRESULT`를 머신이 확인하지 않는다.
-- `CState.h`의 주석은 소유 객체를 `pStateMachine->Owner()`로 얻는다고 쓰여 있으나 실제 함수는 `CComponent::Get_Owner()`다.

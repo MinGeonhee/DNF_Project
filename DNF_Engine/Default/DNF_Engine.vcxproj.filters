@@ -687,6 +687,12 @@
     <ClInclude Include="..\Public\CJsonFunction.h">
       <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CActionFile.h">
+      <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CClipFile.h">
+      <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CCharacterFile.h">
       <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
     </ClInclude>
@@ -847,6 +853,9 @@
     <ClInclude Include="..\public\CSubscription.h">
       <Filter>00. System\00. Manager\16. EventBus\01. Subscription</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CCharacterState.h">
+      <Filter>01. Utility\04. Component\08. StateMachine</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CStateMachine.h">
       <Filter>01. Utility\04. Component\08. StateMachine</Filter>
     </ClInclude>
@@ -858,6 +867,9 @@
     </ClInclude>
     <ClInclude Include="..\Public\CAvatarParts.h">
       <Filter>01. Utility\04. Component\10. Avatar</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CAction.h">
+      <Filter>01. Utility\04. Component\11. Clip</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CClip.h">
       <Filter>01. Utility\04. Component\11. Clip</Filter>
@@ -1053,6 +1065,12 @@
     <ClCompile Include="..\Private\CJsonFunction.cpp">
       <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
     </ClCompile>
+    <ClCompile Include="..\Private\CActionFile.cpp">
+      <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CClipFile.cpp">
+      <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
+    </ClCompile>
     <ClCompile Include="..\Private\CCharacterFile.cpp">
       <Filter>00. System\01. Funtion\04. JsonFunction</Filter>
     </ClCompile>
@@ -1210,6 +1228,9 @@
     <ClCompile Include="..\private\CSubscription.cpp">
       <Filter>00. System\00. Manager\16. EventBus\01. Subscription</Filter>
     </ClCompile>
+    <ClCompile Include="..\Private\CCharacterState.cpp">
+      <Filter>01. Utility\04. Component\08. StateMachine</Filter>
+    </ClCompile>
     <ClCompile Include="..\Private\CStateMachine.cpp">
       <Filter>01. Utility\04. Component\08. StateMachine</Filter>
     </ClCompile>
@@ -1221,6 +1242,9 @@
     </ClCompile>
     <ClCompile Include="..\Private\CAvatarParts.cpp">
       <Filter>01. Utility\04. Component\10. Avatar</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CAction.cpp">
+      <Filter>01. Utility\04. Component\11. Clip</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CClip.cpp">
       <Filter>01. Utility\04. Component\11. Clip</Filter>

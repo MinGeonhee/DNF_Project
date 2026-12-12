@@ -126,7 +126,54 @@ dstY = (posY - posZ) + (origin.y - pivot.y)        // y: 깊이, z: 높이
 - `avatar`: 캐릭터가 기본으로 입는 레이어를 부위 이름으로 묶은 것. 키는 엔진 `AVATAR_TYPE`의 이름과 같은 글자 (Skin, Hair, Cap, Face, Neck, Coat, Pants, Belt, Shoes, Weapon)이고 값은 그 부위의 레이어 배열이다. 레이어가 없는 부위는 적지 않는다. 툴은 enum 순서로 적는다.
 - `z` 가 작은 레이어부터 그린다. 부위를 통틀어 하나의 순서다 (같은 부위의 레이어가 다른 부위 앞뒤로 흩어질 수 있다). 툴은 [전체] 탭의 목록 순서대로 0, 1, 2 ...를 적는다. 보스는 레이어 1개.
 - 부위는 키 이름으로만 정해진다 (sprite.json 파일 이름과 상관없다). 모르는 키는 읽을 때 건너뛴다. 예전 배열 형식은 읽지 않는다.
-- `pivot` `[x, y]`: 캐릭터 피벗 (캔버스 좌표). 그릴 때 이 점이 캐릭터 위치(Pos)에 온다. 모든 레이어를 자기 sprite.json의 `pivot` 대신 이 값으로 그린다 (파츠마다 다른 피벗으로 패킹돼 있어도 맞는다). 엔진에는 레이어마다 `Set_PivotOffset(캐릭터 pivot - sprite.json pivot + pivotOffset)`을 넣는다. 없으면 `[0, 0]` (스킨 등 레이어의 피벗을 받아 오지 않는다. Character 탭에서 맞춘다).
+- `pivot` `[x, y]`: 캐릭터 피벗 (캔버스 좌표). 그릴 때 이 점이 캐릭터 위치(Pos)에 온다. 모든 레이어를 자기 sprite.json의 `pivot` 대신 이 값으로 그린다 (파츠마다 다른 피벗으로 패킹돼 있어도 맞는다). 엔진에서는 `CAvatar` 프로토타입이 이 값을 갖고, 그릴 때 레이어마다 `캐릭터 pivot + pivotOffset`을 `CSpriteSheet::Get_FrameWorld`의 `vPivot`으로 넘긴다 (시트의 `vOffset`은 sprite.json `origin` 그대로). 없으면 `[0, 0]` (스킨 등 레이어의 피벗을 받아 오지 않는다. Character 탭에서 맞춘다).
 - `pivotOffset` `[x, y]`: 그 레이어의 피벗 보정 (캔버스 픽셀, y는 아래가 +). 이 레이어만 캐릭터 피벗을 이만큼 옮긴 것으로 본다 (그림은 반대쪽으로 움직인다). 없으면 `[0, 0]`.
 - `anim`은 없으면 빈 문자열.
 - 경로는 이 파일이 있는 폴더 기준 상대 경로, 구분자는 `/`.
+
+## 4. `<이름>.clip.json` : 클립 묶음 (툴이 저장, 직접 고쳐도 된다)
+
+읽고 쓰는 곳은 엔진 `CClipFile` 한 군데다 (`Load` / `Save`). `Save`는 프레임이 1씩 느는 한 구간이면 `start`, `end`로, 아니면 `frames`로 적고 `frameMs`는 항상 적는다 (`defaultFrameMs`는 적지 않는다). 클라는 읽은 값으로 `CClip`을 만들어 ResourceManager에 올린다 (Tag = 클립 이름).
+
+```json
+{
+  "version": 1,
+  "defaultFrameMs": 100,
+  "clips": {
+    "ik_Idle": { "start": 0, "end": 3, "loop": true, "frameMs": 167 },
+    "ik_Etc":  { "frames": [ 4, 5, 7 ] }
+  }
+}
+```
+
+| 키 | 내용 |
+|---|---|
+| `clips`의 키 | 클립 이름. 리소스 Tag로도 쓰므로 전체에서 겹치면 안 된다 (직업 접두사 `ik_` 등) |
+| `start`, `end` | 프레임 범위 (양끝 포함). `frames`가 있으면 무시 |
+| `frames` | 프레임 번호를 직접 나열 |
+| `loop` | 기본 `false` |
+| `frameMs` | 한 칸의 시간(ms). 없으면 `defaultFrameMs`, 그것도 없으면 100 |
+
+Action은 이 파일에 넣지 않는다 (Clip과 Action은 분리).
+
+## 5. `<이름>.action.json` : Action 묶음 (툴이 저장)
+
+읽고 쓰는 곳은 엔진 `CActionFile` 한 군데다 (`Load` / `Save`). 읽은 값으로 `CAction`을 만들어 ResourceManager에 올리는 것은 부른 쪽이다.
+
+```json
+{
+  "version": 1,
+  "actions": {
+    "ik_Walk_Fast": { "speedRate": 1.5 },
+    "ik_Idle_Slow": { "speedRate": 1.0, "frameMs": [ 200, 200, 400, 200 ] }
+  }
+}
+```
+
+| 키 | 내용 |
+|---|---|
+| `actions`의 키 | Action 이름. 전체에서 겹치면 안 된다 |
+| `speedRate` | 전체 속도 배율. 기본 1, 0보다 커야 한다 |
+| `frameMs` | 칸별 시간(ms). 없으면 Clip의 속도를 쓴다. 개수는 짝지을 Clip의 칸 수와 같아야 한다 (재생할 때 확인) |
+
+Action은 Clip을 모른다. Clip 이름과 Action 이름을 짝짓는 것은 쓰는 쪽(State, 스킬)이다.
