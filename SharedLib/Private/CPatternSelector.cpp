@@ -280,7 +280,7 @@ void CPatternSelector::Record(size_t iIndex)
 	}
 
 	// 정리해준다.
-	for(size_t i=0; i = m_vecEntries.size(); ++i)
+	for(size_t i=0; i < m_vecEntries.size(); ++i)
 	{
 		if (eCategory == m_vecEntries[i].eCategory)
 			m_vecUsedInRound[i] = false;
