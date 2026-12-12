@@ -140,6 +140,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="..\Public\Collision.h" />
+    <ClInclude Include="..\public\CPatternSelector.h" />
     <ClInclude Include="..\public\CRoom.h" />
     <ClInclude Include="..\Public\CTileGrid.h" />
     <ClInclude Include="..\public\CTimelineRunner.h" />
@@ -152,6 +153,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\Private\Collision.cpp" />
+    <ClCompile Include="..\private\CPatternSelector.cpp" />
     <ClCompile Include="..\private\CRoom.cpp" />
     <ClCompile Include="..\Private\CTileGrid.cpp" />
     <ClCompile Include="..\private\CTimelineRunner.cpp" />

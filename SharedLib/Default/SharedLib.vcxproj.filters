@@ -49,6 +49,9 @@
     <Filter Include="01. System\Timeline">
       <UniqueIdentifier>{33c6ea09-7316-4ff2-8905-9ea2a4dac191}</UniqueIdentifier>
     </Filter>
+    <Filter Include="01. System\PatternSelector">
+      <UniqueIdentifier>{6cf8b790-864b-4fef-8c84-d8f7b5e1f91e}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="framework.h">
@@ -81,6 +84,9 @@
     <ClInclude Include="..\public\CTimelineRunner.h">
       <Filter>01. System\Timeline</Filter>
     </ClInclude>
+    <ClInclude Include="..\public\CPatternSelector.h">
+      <Filter>01. System\PatternSelector</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -103,6 +109,9 @@
     </ClCompile>
     <ClCompile Include="..\Private\PatternData.cpp">
       <Filter>97. Header\00. Data\Pattern</Filter>
+    </ClCompile>
+    <ClCompile Include="..\private\CPatternSelector.cpp">
+      <Filter>01. System\PatternSelector</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
