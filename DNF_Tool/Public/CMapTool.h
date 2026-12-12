@@ -50,6 +50,24 @@ struct MAP_MOUSE
 	Shared::VEC2	vWorld;
 };
 
+// 칠하기 도구 (3단계). 왼쪽 버튼 = 막힘, 오른쪽 버튼 = 이동 가능
+enum class MAP_PAINT_TOOL : uint8
+{
+	BRUSH,		// 누름~뗌 동안 지나간 칸 (붓 크기 1~3)
+	RECT,		// 누른 칸 ~ 뗀 칸 사각 영역
+	FILL,		// 누른 칸과 같은 값인 4방향 연결 영역
+};
+
+// 칠하기 입력 중 상태 (그리기 쪽 입력 상태. 문서는 CMapState가 고친다)
+struct MAP_PAINT_INPUT
+{
+	bool				bActive{ false };		// Scene에서 누르기 시작해 아직 떼지 않았다
+	ImGuiMouseButton	iButton{ ImGuiMouseButton_Left };
+	bool				bWalkable{ false };		// 이번 입력이 칠하는 값 (iButton으로 정해진다)
+	Shared::CELL_COORD	tStartCell;				// 누른 칸 (사각)
+	Shared::CELL_COORD	tLastCell;				// 지난 프레임의 마우스 칸 (붓 선 잇기, 사각 끝 칸)
+};
+
 // Map 탭: 이동 가능 영역(타일 격자)과 스폰 지점을 편집해 SharedLib 맵 파일로 저장한다 (Docs/Work/tool-map.md).
 // 문서 수정·SharedLib 호출은 CMapState만 한다. 이 클래스는 입력을 상태에 넘기고, 상태를 읽어 그리기만 한다.
 // 보기(팬·줌)와 패널 입력값은 그리기 쪽 상태라 이 클래스가 들고 있는다
@@ -70,10 +88,18 @@ private:
 	void					Fit_ViewToGrid();
 	// Scene 위 보기 조작: 가운데 버튼 드래그 = 팬, 휠 = 마우스 위치 기준 줌
 	void					Handle_ViewInput(const MAP_MOUSE& tMouse);
+	// Scene 위 칠하기: 왼쪽 = 막힘, 오른쪽 = 이동 가능. 팬 중에는 시작하지 않는다
+	void					Handle_PaintInput(const MAP_MOUSE& tMouse);
+	// Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z). Map 탭 창(Scene·패널)에 포커스가 있고 글자 입력 중이 아닐 때만
+	void					Handle_Shortcuts();
 
 	// Scene 이미지 위에 격자를 그린다 (창을 같은 이름으로 다시 열어 이어 그린다)
 	void					Draw_SceneOverlay(const MAP_MOUSE& tMouse) const;
 	void					Draw_Grid(ImDrawList* pDrawList, const MAP_MOUSE& tMouse) const;
+	// 칠할 칸 미리보기: 붓 크기만큼의 테두리, 사각 드래그 중이면 사각 영역
+	void					Draw_PaintPreview(ImDrawList* pDrawList, const MAP_MOUSE& tMouse) const;
+	// 두 칸을 모서리로 하는 영역의 월드 상자 (양 끝 칸 포함)
+	Shared::AABB2			Get_CellRangeBox(const Shared::CELL_COORD& tCornerA, const Shared::CELL_COORD& tCornerB) const;
 
 	void					Draw_Background(ImDrawList* pDrawList) const;
 
@@ -83,6 +109,7 @@ private:
 	void					Draw_PanelWindow(const MAP_MOUSE& tMouse);
 	void					Draw_NewMapPanel();
 	void					Draw_GridInfoPanel(const MAP_MOUSE& tMouse) const;
+	void					Draw_PaintPanel();
 	void					Draw_BackgroundPanel();
 	void					Draw_ViewPanel();
 
@@ -97,6 +124,11 @@ private:
 	bool					m_bPanning{ false };			// Scene에서 가운데 버튼으로 팬을 시작했는가
 	XMFLOAT2				m_vPanLastGame{ 0.f, 0.f };		// 팬 중 지난 프레임의 마우스 (게임 픽셀)
 	float					m_fCellOpacity{ 0.55f };		// 칸 채우기 불투명도 (배경이 비쳐 보이게. 보기 설정)
+
+	MAP_PAINT_TOOL			m_eTool{ MAP_PAINT_TOOL::BRUSH };
+	int32					m_iBrushSize{ 1 };				// 1 ~ 3칸
+	MAP_PAINT_INPUT			m_tPaint;
+	bool					m_bPanelFocused{ false };		// 지난 프레임에 패널 창에 포커스가 있었는가 (단축키)
 
 	ComPtr<Device>						m_pDevice;					// 배경 텍스처 생성
 	ComPtr<ID3D11ShaderResourceView>	m_pBackgroundSRV;			// 배경 이미지 (정보는 m_tState.Get_Background())

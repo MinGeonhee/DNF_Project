@@ -23,6 +23,8 @@ namespace
 	constexpr float			MIN_CELL_FOR_LINES	= 4.f;
 	// 새 맵 크기 한도 (입력 실수로 너무 큰 배열을 만들지 않게)
 	constexpr int32			MAX_GRID_CELLS		= 1000;
+	// 붓 크기 한도 (작업서 3단계: 1·2·3칸)
+	constexpr int32			MAX_BRUSH_SIZE		= 3;
 
 	// 색은 Simulation 탭과 같게 둔다 (tool-map.md 1단계)
 	// 칸 채우기 색의 RGB. 알파는 보기 설정(m_fCellOpacity)으로 정한다 (배경이 비쳐 보이게)
@@ -211,6 +213,8 @@ ImVec2 CMapTool::World_To_Screen(const Shared::VEC2& vWorld) const
 
 void CMapTool::Draw_Windows()
 {
+	Handle_Shortcuts();
+
 	m_pViewport->Draw_Window(WINDOW_SCENE);
 
 	// 마우스는 Scene 이미지 영역이 정해진 뒤(Draw_Window 다음)에 구한다.
@@ -221,9 +225,100 @@ void CMapTool::Draw_Windows()
 	Handle_ViewInput(tMouse);
 	if (tMouse.bInScene)
 		tMouse.vWorld = m_tView.Game_To_World(tMouse.vGame);
+	Handle_PaintInput(tMouse);	// 칸은 월드 좌표로 구하므로 보기 조작 뒤
 
 	Draw_SceneOverlay(tMouse);
 	Draw_PanelWindow(tMouse);
+}
+
+void CMapTool::Handle_PaintInput(const MAP_MOUSE& tMouse)
+{
+	const std::optional<Shared::CTileGrid>& optGrid = m_tState.Get_PreviewGrid();
+	if (!optGrid.has_value())
+	{
+		m_tPaint = MAP_PAINT_INPUT{};
+		return;
+	}
+
+	// 시작: Scene 이미지 위에서 누를 때만 (패널에서 시작한 드래그가 넘어오지 않게). 팬 중이면 시작하지 않는다
+	const bool bOverScene = m_pViewport->Is_Hovered() && tMouse.bInScene;
+	if (!m_tPaint.bActive && bOverScene && !m_bPanning)
+	{
+		ImGuiMouseButton iButton = -1;
+		if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+			iButton = ImGuiMouseButton_Left;
+		else if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+			iButton = ImGuiMouseButton_Right;
+
+		if (iButton >= 0)
+		{
+			const Shared::CELL_COORD tCell = optGrid->Get_Cell(tMouse.vWorld);
+			m_tPaint.bActive = true;
+			m_tPaint.iButton = iButton;
+			m_tPaint.bWalkable = ImGuiMouseButton_Right == iButton;	// 왼쪽 = 막힘, 오른쪽 = 이동 가능
+			m_tPaint.tStartCell = tCell;
+			m_tPaint.tLastCell = tCell;
+
+			switch (m_eTool)
+			{
+			case MAP_PAINT_TOOL::BRUSH:
+				m_tState.Paint_Line(tCell, tCell, m_iBrushSize, m_tPaint.bWalkable);
+				break;
+			case MAP_PAINT_TOOL::FILL:
+				m_tState.Flood_Fill(tCell, m_tPaint.bWalkable);
+				break;
+			case MAP_PAINT_TOOL::RECT:
+				break;	// 뗄 때 채운다
+			}
+			return;
+		}
+	}
+
+	if (!m_tPaint.bActive)
+		return;
+
+	// 진행: 이미지 밖으로 나가면 마지막 칸에서 멈춰 있다가 돌아오면 이어서 칠한다
+	if (tMouse.bInScene)
+	{
+		const Shared::CELL_COORD tCell = optGrid->Get_Cell(tMouse.vWorld);
+		const bool bMoved = tCell.iX != m_tPaint.tLastCell.iX || tCell.iY != m_tPaint.tLastCell.iY;
+		if (bMoved && MAP_PAINT_TOOL::BRUSH == m_eTool)
+			m_tState.Paint_Line(m_tPaint.tLastCell, tCell, m_iBrushSize, m_tPaint.bWalkable);	// 건너뛴 칸까지 잇는다
+		m_tPaint.tLastCell = tCell;
+	}
+
+	// 끝: 누른 버튼을 뗐다
+	if (!ImGui::IsMouseDown(m_tPaint.iButton))
+	{
+		if (MAP_PAINT_TOOL::RECT == m_eTool)
+			m_tState.Fill_Rect(m_tPaint.tStartCell, m_tPaint.tLastCell, m_tPaint.bWalkable);
+		m_tState.End_Stroke();		// 붓 한 번 = 되돌리기 한 단계
+		m_tPaint = MAP_PAINT_INPUT{};
+	}
+}
+
+void CMapTool::Handle_Shortcuts()
+{
+	// 글자 입력 중이면 입력칸 자체의 Ctrl+Z(글자 되돌리기)를 쓰게 둔다 (TOOL.md 3절, CAnimTool과 같음)
+	const ImGuiIO& tIO = ImGui::GetIO();
+	if (tIO.WantTextInput || !tIO.KeyCtrl)
+		return;
+	// 다른 창(셸 메뉴 등)에 포커스가 있으면 받지 않는다. 패널 버튼을 누른 뒤에도 되돌릴 수 있게 패널 포커스도 받는다
+	if (!m_pViewport->Is_Focused() && !m_bPanelFocused)
+		return;
+	// 칠하는 도중에는 받지 않는다 (누른 채 되돌리면 이어지는 칠하기가 새 단계로 쪼개진다)
+	if (m_tPaint.bActive)
+		return;
+
+	if (ImGui::IsKeyPressed(ImGuiKey_Z, false))
+	{
+		if (tIO.KeyShift)
+			m_tState.Redo();
+		else
+			m_tState.Undo();
+	}
+	else if (ImGui::IsKeyPressed(ImGuiKey_Y, false))
+		m_tState.Redo();
 }
 
 void CMapTool::Handle_ViewInput(const MAP_MOUSE& tMouse)
@@ -315,12 +410,7 @@ void CMapTool::Draw_Grid(ImDrawList* pDrawList, const MAP_MOUSE& tMouse) const
 		}
 	}
 
-	// 마우스 아래 칸 (격자 밖이어도 칸 테두리를 보여 준다)
-	if (tMouse.bInScene)
-	{
-		const Shared::AABB2 tBox = optGrid->Get_CellBox(optGrid->Get_Cell(tMouse.vWorld));
-		pDrawList->AddRect(World_To_Screen(tBox.vMin), World_To_Screen(tBox.vMax), COLOR_CELL_HOVER, 0.f, 0, 2.f);
-	}
+	Draw_PaintPreview(pDrawList, tMouse);
 
 	// 0번 칸(왼쪽 위)의 축: +x 오른쪽, +y 아래(깊이)
 	const Shared::VEC2 vGridOrigin = optGrid->Get_Origin();
@@ -334,16 +424,99 @@ void CMapTool::Draw_Grid(ImDrawList* pDrawList, const MAP_MOUSE& tMouse) const
 	pDrawList->AddText(ImVec2(vAxisY.x + 3.f, vAxisY.y), COLOR_AXIS_Y, "+y");
 }
 
+Shared::AABB2 CMapTool::Get_CellRangeBox(const Shared::CELL_COORD& tCornerA, const Shared::CELL_COORD& tCornerB) const
+{
+	const Shared::CTileGrid& tGrid = *m_tState.Get_PreviewGrid();
+	const Shared::CELL_COORD tMin{ (std::min)(tCornerA.iX, tCornerB.iX), (std::min)(tCornerA.iY, tCornerB.iY) };
+	const Shared::CELL_COORD tMax{ (std::max)(tCornerA.iX, tCornerB.iX), (std::max)(tCornerA.iY, tCornerB.iY) };
+	return Shared::AABB2{ tGrid.Get_CellBox(tMin).vMin, tGrid.Get_CellBox(tMax).vMax };
+}
+
+void CMapTool::Draw_PaintPreview(ImDrawList* pDrawList, const MAP_MOUSE& tMouse) const
+{
+	const std::optional<Shared::CTileGrid>& optGrid = m_tState.Get_PreviewGrid();
+
+	// 사각 드래그 중: 채울 영역 (격자 밖 부분도 그대로 보여 준다. 채울 때 상태가 격자 안으로 자른다)
+	if (m_tPaint.bActive && MAP_PAINT_TOOL::RECT == m_eTool)
+	{
+		const Shared::AABB2 tBox = Get_CellRangeBox(m_tPaint.tStartCell, m_tPaint.tLastCell);
+		const ImVec2 vMin = World_To_Screen(tBox.vMin);
+		const ImVec2 vMax = World_To_Screen(tBox.vMax);
+		pDrawList->AddRectFilled(vMin, vMax, With_Alpha(m_tPaint.bWalkable ? COLOR_CELL_WALKABLE : COLOR_CELL_BLOCKED, 0.8f));
+		pDrawList->AddRect(vMin, vMax, COLOR_CELL_HOVER, 0.f, 0, 2.f);
+		return;
+	}
+
+	if (!tMouse.bInScene)
+		return;
+
+	// 마우스 아래 칸 (격자 밖이어도 칸 테두리를 보여 준다). 붓이면 붓 크기만큼 (CMapState::Paint_Line과 같은 범위)
+	const Shared::CELL_COORD tCell = optGrid->Get_Cell(tMouse.vWorld);
+	Shared::CELL_COORD tStart = tCell;
+	Shared::CELL_COORD tEnd = tCell;
+	if (MAP_PAINT_TOOL::BRUSH == m_eTool)
+	{
+		tStart = Shared::CELL_COORD{ tCell.iX - (m_iBrushSize - 1) / 2, tCell.iY - (m_iBrushSize - 1) / 2 };
+		tEnd = Shared::CELL_COORD{ tStart.iX + m_iBrushSize - 1, tStart.iY + m_iBrushSize - 1 };
+	}
+	const Shared::AABB2 tBox = Get_CellRangeBox(tStart, tEnd);
+	pDrawList->AddRect(World_To_Screen(tBox.vMin), World_To_Screen(tBox.vMax), COLOR_CELL_HOVER, 0.f, 0, 2.f);
+}
+
 void CMapTool::Draw_PanelWindow(const MAP_MOUSE& tMouse)
 {
+	m_bPanelFocused = false;
 	if (ImGui::Begin(WINDOW_PANEL))
 	{
+		m_bPanelFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+
 		Draw_NewMapPanel();
 		Draw_GridInfoPanel(tMouse);
+		Draw_PaintPanel();
 		Draw_BackgroundPanel();
 		Draw_ViewPanel();
 	}
 	ImGui::End();
+}
+
+void CMapTool::Draw_PaintPanel()
+{
+	ImGui::SeparatorText("칠하기");
+	if (!m_tState.Get_PreviewGrid().has_value())
+	{
+		ImGui::TextDisabled("격자가 있어야 칠할 수 있습니다.");
+		return;
+	}
+
+	ImGui::TextDisabled("Scene: 왼쪽 버튼 = 막힘, 오른쪽 버튼 = 이동 가능");
+
+	int32 iTool = static_cast<int32>(m_eTool);
+	ImGui::RadioButton("붓", &iTool, static_cast<int32>(MAP_PAINT_TOOL::BRUSH));
+	ImGui::SameLine();
+	ImGui::RadioButton("사각", &iTool, static_cast<int32>(MAP_PAINT_TOOL::RECT));
+	ImGui::SameLine();
+	ImGui::RadioButton("영역 채우기", &iTool, static_cast<int32>(MAP_PAINT_TOOL::FILL));
+	// 칠하는 도중에는 도구를 바꾸지 않는다 (사각이 뗄 때 채워야 하므로)
+	if (!m_tPaint.bActive)
+		m_eTool = static_cast<MAP_PAINT_TOOL>(iTool);
+
+	if (MAP_PAINT_TOOL::BRUSH == m_eTool)
+	{
+		ImGui::SliderInt("붓 크기 (칸)", &m_iBrushSize, 1, MAX_BRUSH_SIZE);
+		m_iBrushSize = std::clamp(m_iBrushSize, 1, MAX_BRUSH_SIZE);	// Ctrl+클릭 직접 입력으로 범위를 넘을 수 있다
+	}
+
+	// 되돌리기 (단축키: Ctrl+Z / Ctrl+Y)
+	ImGui::BeginDisabled(!m_tState.Can_Undo() || m_tPaint.bActive);
+	if (ImGui::Button("되돌리기"))
+		m_tState.Undo();
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!m_tState.Can_Redo() || m_tPaint.bActive);
+	if (ImGui::Button("다시 실행"))
+		m_tState.Redo();
+	ImGui::EndDisabled();
+	ImGui::TextDisabled("%s", m_tState.Can_Undo() ? ("되돌리기: " + m_tState.Get_UndoLabel()).c_str() : "되돌릴 것 없음");
 }
 
 void CMapTool::Draw_NewMapPanel()

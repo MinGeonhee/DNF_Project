@@ -1,7 +1,9 @@
 ﻿#pragma once
 
+#include <functional>
 #include "CTileGrid.h"	// SharedLib
 #include "MapData.h"	// SharedLib (SPAWN_POINT. 5단계에서 저장·열기)
+#include "CEditHistory.h"
 
 NS_BEGIN(Tool)
 
@@ -50,8 +52,28 @@ struct MAP_BACKGROUND
 class CMapState final
 {
 public:
-	// 전부 이동 가능으로 채운 새 맵. 이전 문서는 버린다 (저장 확인은 5단계)
+	// 전부 이동 가능으로 채운 새 맵. 이전 문서와 되돌리기 기록은 버린다 (저장 확인은 5단계)
 	void										Create_NewMap(const MAP_NEW_DESC& tDesc);
+
+	// 칠하기 (3단계). bWalkable = true면 TILE_WALKABLE 비트를 켜고, false면 끈다 (다른 비트는 그대로).
+	// 격자 밖 칸은 무시한다. 바뀐 칸이 없으면 되돌리기 기록을 남기지 않는다.
+	//  - 붓: 누름~뗌 동안의 Paint_Line을 한 단계로 합친다. 떼면 End_Stroke를 부른다
+	//  - 붓 크기 N: 칸 하나를 중심으로 N×N (짝수면 오른쪽·아래로 한 칸 더)
+	//  - Paint_Line: tFrom → tTo 사이 칸을 빠짐없이 칠한다 (마우스가 빨리 움직여 칸을 건너뛰어도 끊기지 않게)
+	void										Paint_Line(const Shared::CELL_COORD& tFrom, const Shared::CELL_COORD& tTo, int32 iBrushSize, bool bWalkable);
+	void										End_Stroke()				{ m_tHistory.End_Merge(); }
+	// 두 칸을 모서리로 하는 사각 영역 (양 끝 포함). 한 번 = 한 단계
+	void										Fill_Rect(const Shared::CELL_COORD& tCornerA, const Shared::CELL_COORD& tCornerB, bool bWalkable);
+	// 시작 칸과 이동 가능 여부가 같은 칸을 4방향 이웃으로만 따라가 바꾼다 (대각선으로 새지 않게). 한 번 = 한 단계
+	void										Flood_Fill(const Shared::CELL_COORD& tStart, bool bWalkable);
+
+	// 되돌리기 (CEditHistory<MAP_DOCUMENT>, 통째 저장, TOOL.md 3절)
+	bool										Undo();
+	bool										Redo();
+	bool										Can_Undo() const			{ return m_tHistory.Can_Undo(); }
+	bool										Can_Redo() const			{ return m_tHistory.Can_Redo(); }
+	std::string									Get_UndoLabel() const		{ return m_tHistory.Get_UndoLabel(); }
+	std::string									Get_RedoLabel() const		{ return m_tHistory.Get_RedoLabel(); }
 
 	const MAP_DOCUMENT&							Get_Document() const		{ return m_tDocument; }
 	// 문서로 격자를 만들지 못했으면(맵 없음, 칸 크기 0 이하 등) nullopt
@@ -67,6 +89,10 @@ public:
 	const MAP_BACKGROUND&						Get_Background() const		{ return m_tBackground; }
 
 private:
+	// 문서 수정은 모두 이 함수를 거친다 (TOOL.md 3절 "원본을 바꾸는 람다를 받는 공통 수정 함수").
+	// fnModify가 true(바뀜)를 돌려주면 수정 전후를 기록하고 On_DocumentChanged. strMergeKey가 같으면 직전 단계에 합친다
+	void										Modify_Document(const std::string& strLabel, const std::string& strMergeKey,
+																const std::function<bool(MAP_DOCUMENT&)>& fnModify);
 	// 문서가 바뀐 뒤 반드시 부른다: 미리보기 격자를 다시 만들고 버전을 올린다
 	void										On_DocumentChanged();
 
@@ -75,6 +101,7 @@ private:
 	std::optional<Shared::CTileGrid>			m_optPreviewGrid;
 	std::string									m_strGridError;
 	size_t										m_iRevision{ 0 };
+	CEditHistory<MAP_DOCUMENT>					m_tHistory;
 
 	MAP_BACKGROUND								m_tBackground;
 };
