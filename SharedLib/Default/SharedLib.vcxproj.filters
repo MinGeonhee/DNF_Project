@@ -123,6 +123,12 @@
     <ClInclude Include="..\Private\BossStates.h">
       <Filter>01. System\Boss</Filter>
     </ClInclude>
+    <ClInclude Include="..\public\Conditions.h">
+      <Filter>01. System\StateMachine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CBossMover.h">
+      <Filter>01. System\Boss</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -159,6 +165,12 @@
       <Filter>01. System\StateMachine</Filter>
     </ClCompile>
     <ClCompile Include="..\private\BossStates.cpp">
+      <Filter>01. System\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\Conditions.cpp">
+      <Filter>01. System\StateMachine</Filter>
+    </ClCompile>
+    <ClCompile Include="..\private\CBossMover.cpp">
       <Filter>01. System\Boss</Filter>
     </ClCompile>
   </ItemGroup>

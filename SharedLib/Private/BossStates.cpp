@@ -9,6 +9,13 @@ void CRepositionState::Enter(BOSS_CONTEXT& tCtx)
 	std::uniform_int_distribution<uint32_t> dist(runtime.iRepositionMinTicks, runtime.iRepositionMaxTicks);
 	const uint32_t iWaitTicks = dist(tCtx.Rng);
 	m_iWaitEndTick = tCtx.Input.iTick + iWaitTicks;
+
+	MOVE_ORDER tOrder;
+	tOrder.eGoal = MOVE_GOAL::ChaseNearest;
+	tOrder.fSpeed = runtime.fWalkSpeed;
+	tOrder.fStopDist = runtime.fApproachDist;
+	tOrder.iEndTick = 0;
+	tCtx.Runtime.Mover.Order(tOrder);
 }
 
 std::optional<COMBAT_STATE> CRepositionState::Step(BOSS_CONTEXT& tCtx)
@@ -33,26 +40,16 @@ std::optional<COMBAT_STATE> CRepositionState::Step(BOSS_CONTEXT& tCtx)
 
 void CRepositionState::Exit(BOSS_CONTEXT& tCtx)
 {
+	tCtx.Runtime.Mover.Stop();
 }
 
 SELECT_CONTEXT CRepositionState::Make_SelectContext(const BOSS_CONTEXT& tCtx) const
 {
-	assert(tCtx.Input.pJoined && tCtx.Input.pPlayers);
 	SELECT_CONTEXT select;
 	select.fHPRatio = tCtx.Runtime.fHp / tCtx.Runtime.fMaxHp;
 	select.iTick = tCtx.Input.iTick;
-	select.fNearestPlayerDist = std::numeric_limits<float>::max();
-	for (uint8_t i = 0; i < MAX_PLAYERS; ++i)
-	{
-		if (tCtx.Input.pJoined->at(i) == false)
-			continue;
-		
-		VEC2 vDist = tCtx.Input.pPlayers->at(i).vFloorPos - tCtx.Runtime.vPos;
-		float fSqrDist = vDist.Dot(vDist);
-		if (fSqrDist < select.fNearestPlayerDist)
-			select.fNearestPlayerDist = fSqrDist;
-	}
-	select.fNearestPlayerDist = std::sqrt(select.fNearestPlayerDist);
+	std::optional<NEAREST_PLAYER> tNearest = Find_NearestPlayer(tCtx.Input, tCtx.Runtime.vPos);
+	select.fNearestPlayerDist = tNearest ? tNearest->fDist : std::numeric_limits<float>::max();
 	return select;
 }
 

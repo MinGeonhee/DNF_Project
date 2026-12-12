@@ -15,6 +15,14 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 		return nullptr;
 	}
 
+	if (tData.vFootSize.fX <= 0.f || tData.vFootSize.fY <= 0.f
+		|| tData.fWalkSpeed < 0.f || tData.fApproachDist < 0.f)
+	{
+		if (pOutError)
+			*pOutError = "CBoss::Create Failed, movement data was invalid. boss id: " + tData.strId;
+		return nullptr;
+	}
+
 	std::unique_ptr<CBoss> pBoss = std::unique_ptr<CBoss>(new CBoss);
 	BOSS_RUNTIME& tRuntime = pBoss->m_tRuntime;
 
@@ -40,12 +48,13 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 		std::optional<COMPILED_PATTERN> compiled = Compile_Pattern(pattern, iTickMs, pOutError);
 		if (compiled.has_value() == false)
 		{
-			*pOutError =
-				"CBoss::Create Failed, compile fail. boss id: "
-				+ tData.strId
-				+ " // pattern id: "
-				+ pattern.strID + " // "
-				+ *pOutError;
+			if(pOutError)
+				*pOutError =
+					"CBoss::Create Failed, compile fail. boss id: "
+					+ tData.strId
+					+ " // pattern id: "
+					+ pattern.strID + " // "
+					+ *pOutError;
 			return nullptr;
 		}
 		tRuntime.vecPatterns.push_back(std::move(*compiled));
@@ -90,6 +99,10 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 	tRuntime.fHp = tData.fMaxHp;
 	tRuntime.fMaxHp = tData.fMaxHp;
 	tRuntime.vPos = vSpawnPos;
+	tRuntime.fApproachDist = tData.fApproachDist;
+	tRuntime.fWalkSpeed = tData.fWalkSpeed;
+	tRuntime.vFootSize = tData.vFootSize;
+	tRuntime.fTickSec = (float)(iTickMs) / 1000.f;
 
 	// 상태 목록
 	std::unique_ptr<CCombatState> pCombat = std::make_unique<CCombatState>();
@@ -115,6 +128,7 @@ void CBoss::Step(const BOSS_STEP_INPUT& tInput, std::mt19937& Rng, std::vector<R
 		m_StateMachine.Start(BOSS_STATE::Combat, context);
 
 	m_StateMachine.Step(context);
+	m_tRuntime.Mover.Step(m_tRuntime.vPos, m_tRuntime.vFootSize, m_tRuntime.fTickSec, tInput);
 }
 
 std::optional<COMBAT_STATE> CBoss::Get_CombatState() const
