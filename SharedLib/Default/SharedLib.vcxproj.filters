@@ -43,9 +43,6 @@
     <Filter Include="97. Header\00. Data">
       <UniqueIdentifier>{dff7d678-6a5c-46a5-a74f-656e96cd08e0}</UniqueIdentifier>
     </Filter>
-    <Filter Include="97. Header\00. Data\RoomEvent">
-      <UniqueIdentifier>{2a3e4745-dea1-4b68-a2c1-512d89f967be}</UniqueIdentifier>
-    </Filter>
     <Filter Include="97. Header\00. Data\Pattern">
       <UniqueIdentifier>{23e676c4-98a7-497a-895e-754fdcf4291d}</UniqueIdentifier>
     </Filter>
@@ -54,6 +51,18 @@
     </Filter>
     <Filter Include="01. System\PatternSelector">
       <UniqueIdentifier>{6cf8b790-864b-4fef-8c84-d8f7b5e1f91e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="97. Header\00. Data\Boss">
+      <UniqueIdentifier>{7c78b2d2-252b-4769-9ceb-7ac07a8b204d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. System\StateMachine">
+      <UniqueIdentifier>{9d0f9b52-2193-4bdc-a6a9-e5aacf06ce57}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. System\StateMachine\IState">
+      <UniqueIdentifier>{34f0b112-14e7-406c-8937-b9ab819857b3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="97. Header\00. Data\Room">
+      <UniqueIdentifier>{2a3e4745-dea1-4b68-a2c1-512d89f967be}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -82,7 +91,7 @@
       <Filter>01. System\Room</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\RoomEvent.h">
-      <Filter>97. Header\00. Data\RoomEvent</Filter>
+      <Filter>97. Header\00. Data\Room</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\PatternData.h">
       <Filter>97. Header\00. Data\Pattern</Filter>
@@ -92,6 +101,27 @@
     </ClInclude>
     <ClInclude Include="..\public\CPatternSelector.h">
       <Filter>01. System\PatternSelector</Filter>
+    </ClInclude>
+    <ClInclude Include="..\public\CBoss.h">
+      <Filter>01. System\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="..\public\BossData.h">
+      <Filter>97. Header\00. Data\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="..\public\CStateMachine.h">
+      <Filter>01. System\StateMachine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\IState.h">
+      <Filter>01. System\StateMachine\IState</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\BossTypes.h">
+      <Filter>97. Header\00. Data\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\RoomTypes.h">
+      <Filter>97. Header\00. Data\Room</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Private\BossStates.h">
+      <Filter>01. System\Boss</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -121,6 +151,15 @@
     </ClCompile>
     <ClCompile Include="..\Private\MapData.cpp">
       <Filter>02. Utill\MapData</Filter>
+    </ClCompile>
+    <ClCompile Include="..\private\CBoss.cpp">
+      <Filter>01. System\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="..\private\CStateMachine.cpp">
+      <Filter>01. System\StateMachine</Filter>
+    </ClCompile>
+    <ClCompile Include="..\private\BossStates.cpp">
+      <Filter>01. System\Boss</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
