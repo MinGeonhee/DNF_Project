@@ -11,6 +11,18 @@
     <ClCompile Include="..\Private\CTestWorld.cpp">
       <Filter>Test</Filter>
     </ClCompile>
+    <ClCompile Include="..\Private\CPlayerState.cpp">
+      <Filter>01. Utility\04. State</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CPlayerState_Idle.cpp">
+      <Filter>01. Utility\04. State</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CPlayerState_Walk.cpp">
+      <Filter>01. Utility\04. State</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CPlayerState_Run.cpp">
+      <Filter>01. Utility\04. State</Filter>
+    </ClCompile>
     <ClCompile Include="..\Private\CLoader.cpp">
       <Filter>01. Utility\03. Loading\Loader</Filter>
     </ClCompile>
@@ -36,6 +48,18 @@
     </ClInclude>
     <ClInclude Include="..\Public\ClientStruct.h">
       <Filter>02. Defines</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPlayerState.h">
+      <Filter>01. Utility\04. State</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPlayerState_Idle.h">
+      <Filter>01. Utility\04. State</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPlayerState_Walk.h">
+      <Filter>01. Utility\04. State</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPlayerState_Run.h">
+      <Filter>01. Utility\04. State</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CLoader.h">
       <Filter>01. Utility\03. Loading\Loader</Filter>
@@ -83,6 +107,9 @@
     </Filter>
     <Filter Include="01. Utility\03. Loading\Loader">
       <UniqueIdentifier>{9f4888b0-3e80-43b2-bc1d-78ec92fca6c0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\04. State">
+      <UniqueIdentifier>{165d9b24-329d-4739-b345-89f9e780c894}</UniqueIdentifier>
     </Filter>
     <Filter Include="01. Utility\02. Scene">
       <UniqueIdentifier>{c53ef29e-dc75-4445-99c1-1ce9d6f42d2f}</UniqueIdentifier>

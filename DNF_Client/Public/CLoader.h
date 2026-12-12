@@ -18,20 +18,6 @@ private:
 	virtual ~CLoader() = default;
 	HRESULT					Initialize(const CreateScene_Desc& tCreateSceneDesc);
 public:
-	/* character.json의 아바타 한 줄 (형식 : Docs/FORMAT.md) */
-	typedef struct Avatar_Layer
-	{
-		AVATAR_TYPE	eType{ AVATAR_TYPE::END };
-		wstring		wstrSheetTag;		/* ResourceManager에 올릴 CSpriteSheet Tag */
-		wstring		wstrSpritePath;		/* sprite.json 경로 */
-		uint32		iDepth{ 0 };		/* 작을수록 뒤에 그려짐 */
-		Float2		vPivot{ 0.f, 0.f };	/* 이 레이어의 기준점 (캔버스 픽셀) = 캐릭터 피벗 + 레이어 pivotOffset. sprite.json의 피벗 대신 씀 */
-	}AVATAR_LAYER;
-
-	/* character.json을 엔진 CCharacterFile::Load로 읽어, Client가 쓰는 모양(Tag, 깊이, 기준점)으로 풀어 돌려줌 */
-	/* 로더(시트 등록)와 씬(CLONE_DESC 채우기)이 같이 씀. 실패하면 빈 목록 */
-	static vector<AVATAR_LAYER>	Read_CharacterData(const wstring& wstrJsonPath);
-public:
 	HRESULT					Loading();		/* 로딩 스레드가 부름 */
 private:
 	HRESULT					Loading_Title();

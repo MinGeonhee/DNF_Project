@@ -2,7 +2,6 @@
 #include "CTitle_Scene.h"
 #include "CTestWorld.h"
 #include "CGameManager.h"
-#include "CLoader.h"
 #include "CCharacter.h"
 
 USING(Client)
@@ -26,17 +25,16 @@ HRESULT CTitle_Scene::Initialize(const CreateScene_Desc& tCreateSceneDesc)
 	m_pTestWorld = CTestWorld::Create(m_pDevice, m_pDeviceContext);
 	NULLPTR_RETURN_EFAIL(m_pTestWorld);
 
-	/* [테스트] 제국기사를 화면 가운데(Transform 기본값)에 세워 둠. 입힐 아바타는 character.json 그대로 */
+	/* [테스트] 제국기사를 화면 가운데(Transform 기본값)에 세워 둠. 입은 아바타는 Avatar 프로토타입(character.json) 그대로 */
 	CCharacter::CLONE_DESC tPlayerDesc{};
 	tPlayerDesc.GameObect_Desc_strGameObjectName	= L"Player";
 	tPlayerDesc.eCharacterType						= CHARACTER_TYPE::Player;
-	for (const CLoader::AVATAR_LAYER& tLayer : CLoader::Read_CharacterData(L"../../Data/Character/Imperialknight.character.json"))
-		tPlayerDesc.umapAvatarLayerData[tLayer.eType].emplace_back(tLayer.wstrSheetTag, tLayer.iDepth);
+	tPlayerDesc.wstrStateMachineProtoTag				= L"Proto_Component_StateMachine_Player";
+	tPlayerDesc.iStartState							= Cast_Uint(CHARACTER_STATE::Idle);
 
 	CCharacter* pPlayer = static_cast<CCharacter*>(m_pGameManager->GameObjectManager_Add_GameObject_ByGlobalProto(
 		L"Proto_GameObject_Character_Imperialknight", L"Layer_Player", &tPlayerDesc, Cast_Uint(SCENEID::TITLE)));
 	NULLPTR_RETURN_EFAIL(pPlayer);
-	pPlayer->Play_Clip(L"Idle");
 
 	return S_OK;
 }
