@@ -90,10 +90,10 @@ public:
 												  const CConditionRegistry& registry,
 												  std::string* pOutError = nullptr);
 	std::optional<size_t> Select(const SELECT_CONTEXT& context, std::mt19937& rng);
-	const PATTERN_ENTRY& Get_Entry(size_t iIndex) {
+	const PATTERN_ENTRY* Get_Entry(size_t iIndex) {
 		if (iIndex >= m_vecEntries.size())
-			return {};
-		return m_vecEntries[iIndex];
+			return nullptr;
+		return &m_vecEntries[iIndex];
 	}
 	void Reset();
 private:
