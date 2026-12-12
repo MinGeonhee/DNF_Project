@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "CPatternSelector.h"
+#include "CTimelineRunner.h"
 #include <array>
 #include <deque>
 #include <functional>
@@ -23,9 +24,18 @@ struct BOSS_SELECT_STATS
 	std::optional<Shared::PATTERN_CATEGORY>	optLastCategory;		// 직전 성공 선택의 카테고리
 };
 
+// 타임라인 실행기가 꺼낸 액션 하나 (표시용)
+struct BOSS_TIMELINE_LOG
+{
+	uint32			iElapsedTick{ 0 };	// 패턴 시작부터 지난 틱 (꺼낸 시점)
+	std::string		strText;
+};
+
 // Simulation 탭의 보스 로직 검사 상태 ("서버 역할"). SharedLib 보스 부품을 부르는 곳은 여기뿐이다.
 // 충돌 검사 상태(CSimulationState)와 책임이 달라 따로 둔다.
-// 지금은 1단계: 패턴 선택기 분포 (항목 편집 → 선택기 생성 → 고정 문맥으로 N회 선택 → 집계)
+// 1단계: 패턴 선택기 분포 (항목 편집 → 선택기 생성 → 고정 문맥으로 N회 선택 → 집계)
+// 2단계: 타임라인 (시간표 편집 → Compile_Pattern → CTimelineRunner로 틱 진행)
+// 4단계에서 두 데이터를 묶어 보스에 넘기므로 한 상태 타입에 둔다
 class CBossSimState final
 {
 public:
@@ -63,12 +73,48 @@ public:
 	// "한 번만" 항목 중 2회 이상 나온 항목 수
 	uint32		Count_OnceRepeated() const;
 
+	// ---- 2단계: 타임라인 ----
+	// 편집본은 "변환" 전까지 실행기에 반영되지 않는다
+	const Shared::PATTERN_DATA&	Get_EditTimeline() const	{ return m_tEditTimeline; }
+	void		Modify_EditTimeline(const std::function<void(Shared::PATTERN_DATA&)>& fnModify);
+	void		Restore_DefaultTimeline();
+	bool		Is_TimelineDirty() const	{ return m_bTimelineDirty; }
+	uint32		Get_TickMs() const			{ return m_iTickMs; }
+	void		Set_TickMs(uint32 iTickMs);	// 바꾸면 다시 변환해야 한다 (dirty)
+
+	// 편집본을 Compile_Pattern. 실행기를 멈추고 진행 기록을 지운다.
+	// 실패하면 이전 변환 결과도 버린다 (편집본과 다른 시간표로 진행되지 않게)
+	bool		Compile_Timeline();
+	const std::optional<Shared::COMPILED_PATTERN>&	Get_Compiled() const	{ return m_optCompiled; }
+	const std::string&	Get_CompileError() const	{ return m_strCompileError; }
+
+	// 지금 틱에서 시작하고 경과 0틱의 액션을 바로 꺼낸다
+	void		Start_Timeline();
+	// 지금 틱을 1 올리고 그 틱에 꺼낼 액션을 꺼낸다
+	void		Step_Timeline();
+	// 멈추고 지금 틱·기록을 0으로
+	void		Rewind_Timeline();
+	void		Set_TimelinePlaying(bool bPlaying);
+	bool		Is_TimelinePlaying() const	{ return m_bTimelinePlaying; }
+	// 재생 중이면 틱 길이(ms)마다 Step. 끝나면 스스로 멈춘다
+	void		Update_Timeline(float fTimeDelta);
+
+	bool		Is_TimelineRunning() const	{ return m_tRunner.Is_Running(); }
+	bool		Is_TimelineFinished() const	{ return m_tRunner.Is_Finished(m_iTimelineNowTick); }
+	uint32		Get_TimelineNowTick() const	{ return m_iTimelineNowTick; }
+	uint32		Get_TimelineElapsed() const	{ return m_iTimelineNowTick - m_iTimelineStartTick; }
+	// 꺼낸 액션 수. 변환 결과는 틱 순으로 정렬되어 있어 앞에서부터 이만큼이 꺼낸 것이다
+	size_t		Get_TimelinePoppedCount() const	{ return m_vecTimelineLog.size(); }
+	const std::vector<BOSS_TIMELINE_LOG>&	Get_TimelineLog() const	{ return m_vecTimelineLog; }
+
 private:
 	// 선택기를 처음 상태로: m_vecBuiltEntries로 다시 만든다.
 	// CPatternSelector::Reset은 선언만 있고 정의가 없어 부를 수 없다 (정의되면 그것으로 바꾼다)
 	bool		Recreate_Selector(const std::vector<Shared::PATTERN_ENTRY>& vecEntries);
 	void		Clear_Stats();
 	void		Record_Select(const std::optional<size_t>& optIndex);
+	// 실행기에서 지금 틱까지의 액션을 꺼내 기록에 쌓는다
+	void		Pop_TimelineActions();
 
 private:
 	Shared::CConditionRegistry				m_tRegistry;
@@ -82,6 +128,19 @@ private:
 	uint32									m_iSeed{ 12345 };
 	std::mt19937							m_tRng;
 	BOSS_SELECT_STATS						m_tStats;
+
+	// 2단계: 타임라인. 실행기는 m_optCompiled를 포인터로 들고 있으므로 다시 변환하기 전에 반드시 Stop
+	Shared::PATTERN_DATA					m_tEditTimeline;
+	bool									m_bTimelineDirty{ false };
+	uint32									m_iTickMs{ 33 };				// 30틱
+	std::optional<Shared::COMPILED_PATTERN>	m_optCompiled;
+	std::string								m_strCompileError;
+	Shared::CTimelineRunner					m_tRunner;
+	uint32									m_iTimelineNowTick{ 0 };
+	uint32									m_iTimelineStartTick{ 0 };	// 실행기 시작 틱 (실행기가 공개하지 않아 따로 둔다)
+	bool									m_bTimelinePlaying{ false };
+	float									m_fTimelineAcc{ 0.f };		// 재생 시간 누적 (초)
+	std::vector<BOSS_TIMELINE_LOG>			m_vecTimelineLog;
 };
 
 NS_END

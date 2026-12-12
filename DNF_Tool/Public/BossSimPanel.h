@@ -7,4 +7,7 @@ FD CBossSimState;
 // 1단계: 패턴 선택기 분포 (항목 편집 / 문맥·실행 / 결과)
 void	Draw_BossSimWindow(const char* pWindowName, CBossSimState& rState);
 
+// Simulation 탭 "보스 타임라인" 창. 2단계: 시간표 편집 → 변환 → 틱 진행
+void	Draw_BossTimelineWindow(const char* pWindowName, CBossSimState& rState);
+
 NS_END

@@ -341,6 +341,289 @@ namespace
 		ImGui::Text("선택 실패 (nullopt): %u회", tStats.iFailCount);
 		ImGui::TextDisabled("규칙 완화로 연속이 생길 수 있다. 0이 아니어도 오류는 아니다");
 	}
+
+	// ---- 2단계: 타임라인 ----
+
+	constexpr ImU32			COLOR_TL_BAR		= IM_COL32(55, 60, 70, 255);
+	constexpr ImU32			COLOR_TL_TICK		= IM_COL32(110, 115, 125, 255);
+	constexpr ImU32			COLOR_TL_POPPED		= IM_COL32(110, 190, 110, 255);	// 꺼낸 액션
+	constexpr ImU32			COLOR_TL_PENDING	= IM_COL32(150, 150, 150, 255);	// 아직 안 꺼낸 액션
+	constexpr ImU32			COLOR_TL_CURSOR		= IM_COL32(230, 80, 70, 255);	// 지금 경과 틱
+
+	void Draw_TimelineEditSection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("시간표");
+		const float fFont = ImGui::GetFontSize();
+
+		const Shared::PATTERN_DATA& tEdit = rState.Get_EditTimeline();
+		Shared::PATTERN_DATA tCopy = tEdit;
+		bool bChanged = false;
+
+		ImGui::TextUnformatted("패턴 ID");
+		ImGui::SameLine();
+		bChanged |= Input_String("##TimelineID", tCopy.strID, fFont * 6.f);
+		ImGui::SameLine();
+		int32 iLengthMs = static_cast<int32>(tCopy.iLengthMs);
+		ImGui::SetNextItemWidth(fFont * 6.f);
+		if (ImGui::DragInt("길이(ms)", &iLengthMs, 1.f, 0, 600000))
+		{
+			tCopy.iLengthMs = static_cast<uint32>((std::max)(iLengthMs, 0));
+			bChanged = true;
+		}
+		ImGui::SameLine();
+		uint32 iTickMs = rState.Get_TickMs();
+		ImGui::SetNextItemWidth(fFont * 5.f);
+		if (ImGui::InputScalar("틱 길이(ms)", ImGuiDataType_U32, &iTickMs))
+			rState.Set_TickMs(iTickMs);
+
+		// 액션 표: 입력 순서 그대로 (정렬은 Compile_Pattern이 한다)
+		int32 iDeleteIndex = -1;
+		const ImGuiTableFlags eFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
+		if (ImGui::BeginTable("##TimelineActions", 4, eFlags))
+		{
+			ImGui::TableSetupColumn("#");
+			ImGui::TableSetupColumn("시각(ms)", ImGuiTableColumnFlags_WidthFixed, fFont * 6.f);
+			ImGui::TableSetupColumn("로그", ImGuiTableColumnFlags_WidthFixed, fFont * 14.f);
+			ImGui::TableSetupColumn("");
+			ImGui::TableHeadersRow();
+
+			for (size_t i = 0; i < tCopy.vecActions.size(); ++i)
+			{
+				Shared::TIMELINE_ACTION& tAction = tCopy.vecActions[i];
+				ImGui::PushID(static_cast<int32>(i));
+				ImGui::TableNextRow();
+
+				ImGui::TableNextColumn();
+				ImGui::Text("%zu", i);
+
+				ImGui::TableNextColumn();
+				int32 iTimeMs = static_cast<int32>(tAction.iTimeMs);
+				ImGui::SetNextItemWidth(-FLT_MIN);
+				if (ImGui::DragInt("##Time", &iTimeMs, 1.f, 0, 600000))
+				{
+					tAction.iTimeMs = static_cast<uint32>((std::max)(iTimeMs, 0));
+					bChanged = true;
+				}
+
+				// 지금 액션 종류는 로그뿐이다. 종류가 늘면 여기에 종류 선택과 종류별 입력을 둔다
+				ImGui::TableNextColumn();
+				if (Shared::LOG_ACTION* pLog = std::get_if<Shared::LOG_ACTION>(&tAction.data))
+					bChanged |= Input_String("##Log", pLog->strText, -FLT_MIN);
+
+				ImGui::TableNextColumn();
+				if (ImGui::SmallButton("삭제"))
+					iDeleteIndex = static_cast<int32>(i);
+
+				ImGui::PopID();
+			}
+			ImGui::EndTable();
+		}
+
+		if (iDeleteIndex >= 0)
+		{
+			tCopy.vecActions.erase(tCopy.vecActions.begin() + iDeleteIndex);
+			bChanged = true;
+		}
+		if (ImGui::Button("액션 추가"))
+		{
+			tCopy.vecActions.push_back({ 0, Shared::LOG_ACTION{ "새 액션" } });
+			bChanged = true;
+		}
+
+		if (bChanged)
+			rState.Modify_EditTimeline([&tCopy](Shared::PATTERN_DATA& tData) { tData = std::move(tCopy); });
+
+		ImGui::SameLine();
+		if (ImGui::Button("기본 시간표로"))
+			rState.Restore_DefaultTimeline();
+		ImGui::SameLine();
+		if (ImGui::Button("변환"))
+			rState.Compile_Timeline();
+
+		if (rState.Is_TimelineDirty())
+		{
+			ImGui::PushStyleColor(ImGuiCol_Text, COLOR_WARN_TEXT);
+			ImGui::TextUnformatted("편집 내용이 변환 결과에 반영되지 않음 (변환)");
+			ImGui::PopStyleColor();
+		}
+		if (!rState.Get_Compiled().has_value())
+		{
+			ImGui::PushStyleColor(ImGuiCol_Text, COLOR_ERROR_TEXT);
+			ImGui::TextWrapped("변환 실패: %s", rState.Get_CompileError().c_str());
+			ImGui::PopStyleColor();
+		}
+	}
+
+	void Draw_TimelineControlSection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("진행");
+
+		ImGui::BeginDisabled(!rState.Get_Compiled().has_value());
+		if (ImGui::Button("시작"))
+			rState.Start_Timeline();
+		ImGui::SameLine();
+		ImGui::BeginDisabled(!rState.Is_TimelineRunning());
+		if (ImGui::Button("한 틱"))
+			rState.Step_Timeline();
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		if (ImGui::Button(rState.Is_TimelinePlaying() ? "정지" : "재생"))
+			rState.Set_TimelinePlaying(!rState.Is_TimelinePlaying());
+		ImGui::SameLine();
+		if (ImGui::Button("처음으로"))
+			rState.Rewind_Timeline();
+		ImGui::EndDisabled();
+
+		if (!rState.Is_TimelineRunning())
+		{
+			ImGui::TextDisabled("시작 전 (시작 = 경과 0틱 액션을 바로 꺼낸다, 한 틱 = 1틱 진행 후 꺼낸다)");
+			return;
+		}
+
+		const Shared::COMPILED_PATTERN& tCompiled = *rState.Get_Compiled();
+		ImGui::Text("지금 틱 %u  경과 %u / 길이 %u틱", rState.Get_TimelineNowTick(), rState.Get_TimelineElapsed(), tCompiled.iLengthTicks);
+		ImGui::SameLine();
+		const bool bFinished = rState.Is_TimelineFinished();
+		ImGui::PushStyleColor(ImGuiCol_Text, bFinished ? COLOR_TL_POPPED : COLOR_TL_PENDING);
+		ImGui::Text("Is_Finished = %s", bFinished ? "true" : "false");
+		ImGui::PopStyleColor();
+	}
+
+	// 틱 눈금 막대 + 액션 점(꺼낸 것/아직) + 지금 경과 틱 세로선
+	void Draw_TimelineBar(const CBossSimState& rState)
+	{
+		const Shared::COMPILED_PATTERN& tCompiled = *rState.Get_Compiled();
+		const float fFont = ImGui::GetFontSize();
+		const float fWidth = (std::max)(ImGui::GetContentRegionAvail().x - fFont, fFont * 10.f);
+		const float fBarHeight = fFont * 0.6f;
+		const float fDotRadius = fFont * 0.3f;
+
+		// 같은 틱 액션은 위로 쌓으므로 가장 많이 겹친 수만큼 높이를 잡는다
+		size_t iMaxStack = 1;
+		for (size_t i = 0; i < tCompiled.vecActions.size();)
+		{
+			size_t j = i;
+			while (j < tCompiled.vecActions.size() && tCompiled.vecActions[j].iTick == tCompiled.vecActions[i].iTick)
+				++j;
+			iMaxStack = (std::max)(iMaxStack, j - i);
+			i = j;
+		}
+		const float fDotArea = fDotRadius * 2.5f * static_cast<float>(iMaxStack);
+
+		const ImVec2 vStart = ImGui::GetCursorScreenPos();
+		const float fLeft = vStart.x + fFont * 0.5f;
+		const float fBarTop = vStart.y + fDotArea;
+		const uint32 iLength = (std::max)(tCompiled.iLengthTicks, 1u);
+		auto Tick_To_X = [&](uint32 iTick) { return fLeft + fWidth * static_cast<float>((std::min)(iTick, iLength)) / static_cast<float>(iLength); };
+
+		ImDrawList* pDrawList = ImGui::GetWindowDrawList();
+		pDrawList->AddRectFilled(ImVec2(fLeft, fBarTop), ImVec2(fLeft + fWidth, fBarTop + fBarHeight), COLOR_TL_BAR);
+
+		// 눈금: 매 틱 짧게, 5틱마다 길게 + 숫자
+		for (uint32 iTick = 0; iTick <= iLength; ++iTick)
+		{
+			const float fX = Tick_To_X(iTick);
+			const bool bMajor = (0 == iTick % 5) || iTick == iLength;
+			pDrawList->AddLine(ImVec2(fX, fBarTop + fBarHeight), ImVec2(fX, fBarTop + fBarHeight + (bMajor ? fFont * 0.5f : fFont * 0.25f)), COLOR_TL_TICK);
+			if (bMajor)
+			{
+				char szTick[16]{};
+				sprintf_s(szTick, "%u", iTick);
+				pDrawList->AddText(ImVec2(fX - ImGui::CalcTextSize(szTick).x * 0.5f, fBarTop + fBarHeight + fFont * 0.5f), COLOR_TL_TICK, szTick);
+			}
+		}
+
+		// 액션 점. 정렬된 순서라 앞에서부터 꺼낸 개수만큼이 꺼낸 것
+		const size_t iPopped = rState.Get_TimelinePoppedCount();
+		size_t iStack = 0;
+		for (size_t i = 0; i < tCompiled.vecActions.size(); ++i)
+		{
+			iStack = (i > 0 && tCompiled.vecActions[i].iTick == tCompiled.vecActions[i - 1].iTick) ? iStack + 1 : 0;
+			const float fX = Tick_To_X(tCompiled.vecActions[i].iTick);
+			const float fY = fBarTop - fDotRadius * 1.2f - fDotRadius * 2.5f * static_cast<float>(iStack);
+			pDrawList->AddCircleFilled(ImVec2(fX, fY), fDotRadius, i < iPopped ? COLOR_TL_POPPED : COLOR_TL_PENDING);
+		}
+
+		// 지금 경과 틱
+		if (rState.Is_TimelineRunning())
+		{
+			const float fX = Tick_To_X(rState.Get_TimelineElapsed());
+			pDrawList->AddLine(ImVec2(fX, vStart.y), ImVec2(fX, fBarTop + fBarHeight + fFont * 0.5f), COLOR_TL_CURSOR, 2.f);
+		}
+
+		ImGui::Dummy(ImVec2(fWidth + fFont, fDotArea + fBarHeight + fFont * 1.6f));
+	}
+
+	void Draw_TimelineResultSection(const CBossSimState& rState)
+	{
+		ImGui::SeparatorText("변환 결과");
+		if (!rState.Get_Compiled().has_value())
+		{
+			ImGui::TextDisabled("변환된 시간표 없음");
+			return;
+		}
+
+		const Shared::COMPILED_PATTERN& tCompiled = *rState.Get_Compiled();
+		ImGui::Text("%s  길이 %u틱 (틱 %ums)", tCompiled.strID.c_str(), tCompiled.iLengthTicks, rState.Get_TickMs());
+		Draw_TimelineBar(rState);
+
+		// 정렬된 액션 목록. 꺼낸 것은 초록
+		const size_t iPopped = rState.Get_TimelinePoppedCount();
+		const ImGuiTableFlags eFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
+		if (ImGui::BeginTable("##CompiledActions", 3, eFlags))
+		{
+			ImGui::TableSetupColumn("순서");
+			ImGui::TableSetupColumn("틱");
+			ImGui::TableSetupColumn("로그");
+			ImGui::TableHeadersRow();
+			for (size_t i = 0; i < tCompiled.vecActions.size(); ++i)
+			{
+				const Shared::TIMED_ACTION& tAction = tCompiled.vecActions[i];
+				ImGui::TableNextRow();
+				ImGui::PushStyleColor(ImGuiCol_Text, i < iPopped ? COLOR_TL_POPPED : IM_COL32(220, 220, 220, 255));
+				ImGui::TableNextColumn();
+				ImGui::Text("%zu", i);
+				ImGui::TableNextColumn();
+				ImGui::Text("%u", tAction.iTick);
+				ImGui::TableNextColumn();
+				const Shared::LOG_ACTION* pLog = std::get_if<Shared::LOG_ACTION>(&tAction.data);
+				ImGui::TextUnformatted(pLog ? pLog->strText.c_str() : "?");
+				ImGui::PopStyleColor();
+			}
+			ImGui::EndTable();
+		}
+	}
+
+	void Draw_TimelineLogSection(const CBossSimState& rState)
+	{
+		ImGui::SeparatorText("꺼낸 액션");
+		if (!rState.Is_TimelineRunning())
+			return;
+
+		const std::vector<BOSS_TIMELINE_LOG>& vecLog = rState.Get_TimelineLog();
+		const uint32 iElapsed = rState.Get_TimelineElapsed();
+
+		// 이번 틱에 꺼낸 것
+		ImGui::Text("이번 틱(경과 %u):", iElapsed);
+		bool bAny = false;
+		for (const BOSS_TIMELINE_LOG& tLog : vecLog)
+		{
+			if (tLog.iElapsedTick != iElapsed)
+				continue;
+			ImGui::SameLine();
+			ImGui::TextColored(ImColor(COLOR_TL_POPPED), "[%s]", tLog.strText.c_str());
+			bAny = true;
+		}
+		if (!bAny)
+		{
+			ImGui::SameLine();
+			ImGui::TextDisabled("없음");
+		}
+
+		// 전체 기록 (최근 것이 위)
+		for (auto itr = vecLog.rbegin(); itr != vecLog.rend(); ++itr)
+			ImGui::Text("경과 %3u  %s", itr->iElapsedTick, itr->strText.c_str());
+	}
 }
 
 void Tool::Draw_BossSimWindow(const char* pWindowName, CBossSimState& rState)
@@ -350,6 +633,18 @@ void Tool::Draw_BossSimWindow(const char* pWindowName, CBossSimState& rState)
 		Draw_EntrySection(rState);
 		Draw_RunSection(rState);
 		Draw_StatsSection(rState);
+	}
+	ImGui::End();
+}
+
+void Tool::Draw_BossTimelineWindow(const char* pWindowName, CBossSimState& rState)
+{
+	if (ImGui::Begin(pWindowName))
+	{
+		Draw_TimelineEditSection(rState);
+		Draw_TimelineControlSection(rState);
+		Draw_TimelineResultSection(rState);
+		Draw_TimelineLogSection(rState);
 	}
 	ImGui::End();
 }
