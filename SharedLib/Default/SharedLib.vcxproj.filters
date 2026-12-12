@@ -28,6 +28,9 @@
     <Filter Include="97. Header">
       <UniqueIdentifier>{0719981a-7d98-49ef-a2b6-97f95b095e3f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="02. Utill\MapData">
+      <UniqueIdentifier>{95ac0da9-83da-45f2-8ae2-612d33b76283}</UniqueIdentifier>
+    </Filter>
     <Filter Include="97. Header\Macro">
       <UniqueIdentifier>{60c39945-3fc4-43f6-b17a-8e66b985c9e1}</UniqueIdentifier>
     </Filter>
@@ -65,6 +68,9 @@
     </ClInclude>
     <ClInclude Include="..\Public\CTileGrid.h">
       <Filter>02. Utill\TileGrid</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\MapData.h">
+      <Filter>02. Utill\MapData</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\SharedMath.h">
       <Filter>97. Header\Math</Filter>
@@ -112,6 +118,9 @@
     </ClCompile>
     <ClCompile Include="..\private\CPatternSelector.cpp">
       <Filter>01. System\PatternSelector</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\MapData.cpp">
+      <Filter>02. Utill\MapData</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

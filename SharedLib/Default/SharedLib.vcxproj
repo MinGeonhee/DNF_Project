@@ -146,6 +146,7 @@
     <ClInclude Include="..\public\CTimelineRunner.h" />
     <ClInclude Include="..\Public\PatternData.h" />
     <ClInclude Include="..\Public\RoomEvent.h" />
+    <ClInclude Include="..\Public\MapData.h" />
     <ClInclude Include="..\Public\SharedLib_Macro.h" />
     <ClInclude Include="..\Public\SharedMath.h" />
     <ClInclude Include="framework.h" />
@@ -158,6 +159,7 @@
     <ClCompile Include="..\Private\CTileGrid.cpp" />
     <ClCompile Include="..\private\CTimelineRunner.cpp" />
     <ClCompile Include="..\Private\PatternData.cpp" />
+    <ClCompile Include="..\Private\MapData.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
