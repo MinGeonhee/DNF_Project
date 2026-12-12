@@ -50,22 +50,27 @@ struct MAP_MOUSE
 	Shared::VEC2	vWorld;
 };
 
-// 칠하기 도구 (3단계). 왼쪽 버튼 = 막힘, 오른쪽 버튼 = 이동 가능
-enum class MAP_PAINT_TOOL : uint8
+// Scene 편집 도구. 칠하기(3단계): 왼쪽 버튼 = 막힘, 오른쪽 버튼 = 이동 가능. 스폰·origin(4단계): 왼쪽 버튼만
+enum class MAP_EDIT_TOOL : uint8
 {
 	BRUSH,		// 누름~뗌 동안 지나간 칸 (붓 크기 1~3)
 	RECT,		// 누른 칸 ~ 뗀 칸 사각 영역
 	FILL,		// 누른 칸과 같은 값인 4방향 연결 영역
+	SPAWN,		// 빈 곳 클릭 = 추가, 스폰 클릭 = 선택, 드래그 = 이동
+	ORIGIN,		// 드래그 = 격자 전체 이동 (origin)
 };
 
-// 칠하기 입력 중 상태 (그리기 쪽 입력 상태. 문서는 CMapState가 고친다)
-struct MAP_PAINT_INPUT
+// Scene에서 누른 뒤 떼기 전까지의 입력 상태 (그리기 쪽 입력 상태. 문서는 CMapState가 고친다)
+struct MAP_EDIT_INPUT
 {
 	bool				bActive{ false };		// Scene에서 누르기 시작해 아직 떼지 않았다
 	ImGuiMouseButton	iButton{ ImGuiMouseButton_Left };
-	bool				bWalkable{ false };		// 이번 입력이 칠하는 값 (iButton으로 정해진다)
-	Shared::CELL_COORD	tStartCell;				// 누른 칸 (사각)
-	Shared::CELL_COORD	tLastCell;				// 지난 프레임의 마우스 칸 (붓 선 잇기, 사각 끝 칸)
+	bool				bWalkable{ false };		// 칠하기: 이번 입력이 칠하는 값 (iButton으로 정해진다)
+	Shared::CELL_COORD	tStartCell;				// 칠하기: 누른 칸 (사각)
+	Shared::CELL_COORD	tLastCell;				// 칠하기: 지난 프레임의 마우스 칸 (붓 선 잇기, 사각 끝 칸)
+	int32				iSpawn{ -1 };			// 스폰: 끌고 있는 스폰 순번 (-1이면 없음)
+	Shared::VEC2		vStartMouse;			// 스폰·origin: 누른 곳 (월드)
+	Shared::VEC2		vStartValue;			// 스폰·origin: 누를 때의 스폰 위치·origin
 };
 
 // Map 탭: 이동 가능 영역(타일 격자)과 스폰 지점을 편집해 SharedLib 맵 파일로 저장한다 (Docs/Work/tool-map.md).
@@ -88,16 +93,27 @@ private:
 	void					Fit_ViewToGrid();
 	// Scene 위 보기 조작: 가운데 버튼 드래그 = 팬, 휠 = 마우스 위치 기준 줌
 	void					Handle_ViewInput(const MAP_MOUSE& tMouse);
-	// Scene 위 칠하기: 왼쪽 = 막힘, 오른쪽 = 이동 가능. 팬 중에는 시작하지 않는다
-	void					Handle_PaintInput(const MAP_MOUSE& tMouse);
-	// Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z). Map 탭 창(Scene·패널)에 포커스가 있고 글자 입력 중이 아닐 때만
+	// Scene 위 편집 입력 (도구별). 팬 중에는 시작하지 않는다
+	void					Handle_EditInput(const MAP_MOUSE& tMouse);
+	// 누를 때 도구별 처리. 칠하기·스폰 추가 등 바로 일어나는 수정도 여기서
+	void					Begin_EditInput(const MAP_MOUSE& tMouse, ImGuiMouseButton iButton);
+	// Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z), Delete(선택한 스폰 삭제).
+	// Map 탭 창(Scene·패널)에 포커스가 있고 글자 입력 중이 아닐 때만
 	void					Handle_Shortcuts();
+	// 되돌리기 등으로 스폰 수가 줄었으면 선택을 푼다
+	void					Validate_Selection();
+	// 화면에서 마우스에 가장 가까운 스폰 (SPAWN_PICK_RADIUS 안). 없으면 -1
+	int32					Pick_Spawn(const MAP_MOUSE& tMouse) const;
 
 	// Scene 이미지 위에 격자를 그린다 (창을 같은 이름으로 다시 열어 이어 그린다)
 	void					Draw_SceneOverlay(const MAP_MOUSE& tMouse) const;
 	void					Draw_Grid(ImDrawList* pDrawList, const MAP_MOUSE& tMouse) const;
-	// 칠할 칸 미리보기: 붓 크기만큼의 테두리, 사각 드래그 중이면 사각 영역
+	// 칠할 칸 미리보기: 붓 크기만큼의 테두리, 사각 드래그 중이면 사각 영역 (칠하기 도구일 때만)
 	void					Draw_PaintPreview(ImDrawList* pDrawList, const MAP_MOUSE& tMouse) const;
+	// 스폰 점과 ID. 막힌 칸·격자 밖이거나 ID가 비면 빨강 (저장 때 Parse_Map이 막을 것의 미리보기)
+	void					Draw_Spawns(ImDrawList* pDrawList) const;
+	// 스폰이 저장 검증을 통과할지 (위치가 이동 가능 칸, ID가 비지 않음). 미리보기 격자가 없으면 false
+	bool					Is_SpawnValid(const Shared::SPAWN_POINT& tSpawn) const;
 	// 두 칸을 모서리로 하는 영역의 월드 상자 (양 끝 칸 포함)
 	Shared::AABB2			Get_CellRangeBox(const Shared::CELL_COORD& tCornerA, const Shared::CELL_COORD& tCornerB) const;
 
@@ -109,7 +125,9 @@ private:
 	void					Draw_PanelWindow(const MAP_MOUSE& tMouse);
 	void					Draw_NewMapPanel();
 	void					Draw_GridInfoPanel(const MAP_MOUSE& tMouse) const;
-	void					Draw_PaintPanel();
+	void					Draw_ToolPanel();
+	void					Draw_GridEditPanel();
+	void					Draw_SpawnPanel();
 	void					Draw_BackgroundPanel();
 	void					Draw_ViewPanel();
 
@@ -125,9 +143,10 @@ private:
 	XMFLOAT2				m_vPanLastGame{ 0.f, 0.f };		// 팬 중 지난 프레임의 마우스 (게임 픽셀)
 	float					m_fCellOpacity{ 0.55f };		// 칸 채우기 불투명도 (배경이 비쳐 보이게. 보기 설정)
 
-	MAP_PAINT_TOOL			m_eTool{ MAP_PAINT_TOOL::BRUSH };
+	MAP_EDIT_TOOL			m_eTool{ MAP_EDIT_TOOL::BRUSH };
 	int32					m_iBrushSize{ 1 };				// 1 ~ 3칸
-	MAP_PAINT_INPUT			m_tPaint;
+	MAP_EDIT_INPUT			m_tInput;
+	int32					m_iSelectedSpawn{ -1 };			// 선택한 스폰 순번 (UI 상태. 문서가 바뀌면 Validate_Selection)
 	bool					m_bPanelFocused{ false };		// 지난 프레임에 패널 창에 포커스가 있었는가 (단축키)
 
 	ComPtr<Device>						m_pDevice;					// 배경 텍스처 생성

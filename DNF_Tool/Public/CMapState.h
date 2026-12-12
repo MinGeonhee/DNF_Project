@@ -23,6 +23,18 @@ struct MAP_DOCUMENT
 	bool								Has_Map() const { return iWidth > 0 && iHeight > 0; }
 };
 
+// 가로·세로 칸 수 한도 (입력 실수로 너무 큰 배열을 만들지 않게. 새 맵·행·열 추가 모두)
+constexpr int32		MAP_MAX_GRID_CELLS = 1000;
+
+// 행·열을 더하거나 뺄 쪽 (4단계)
+enum class MAP_GRID_SIDE : uint8
+{
+	LEFT,		// 0번 열 앞 (origin x가 칸 크기만큼 옮겨진다)
+	RIGHT,
+	TOP,		// 0번 행 앞 (origin y가 칸 크기만큼 옮겨진다)
+	BOTTOM,
+};
+
 // 새 맵 만들기 입력 (패널 입력값)
 struct MAP_NEW_DESC
 {
@@ -61,11 +73,26 @@ public:
 	//  - 붓 크기 N: 칸 하나를 중심으로 N×N (짝수면 오른쪽·아래로 한 칸 더)
 	//  - Paint_Line: tFrom → tTo 사이 칸을 빠짐없이 칠한다 (마우스가 빨리 움직여 칸을 건너뛰어도 끊기지 않게)
 	void										Paint_Line(const Shared::CELL_COORD& tFrom, const Shared::CELL_COORD& tTo, int32 iBrushSize, bool bWalkable);
-	void										End_Stroke()				{ m_tHistory.End_Merge(); }
+	// 연속 수정(붓 드래그, origin·스폰 드래그, 입력칸 타이핑)이 끝났다. 다음 수정은 새 단계가 된다
+	void										End_Merge()					{ m_tHistory.End_Merge(); }
 	// 두 칸을 모서리로 하는 사각 영역 (양 끝 포함). 한 번 = 한 단계
 	void										Fill_Rect(const Shared::CELL_COORD& tCornerA, const Shared::CELL_COORD& tCornerB, bool bWalkable);
 	// 시작 칸과 이동 가능 여부가 같은 칸을 4방향 이웃으로만 따라가 바꾼다 (대각선으로 새지 않게). 한 번 = 한 단계
 	void										Flood_Fill(const Shared::CELL_COORD& tStart, bool bWalkable);
+
+	// 격자 편집 (4단계). 한 번 = 한 단계.
+	// 행·열 하나를 더하거나(bAdd) 뺀다. 더한 칸은 이동 가능. 왼쪽·위를 바꾸면 기존 칸이 월드에서 제자리에 있도록 origin을 칸 크기만큼 옮긴다.
+	// 스폰은 월드 좌표라 그대로 둔다. 1칸 미만·MAP_MAX_GRID_CELLS 초과가 되면 하지 않는다
+	void										Resize_Grid(MAP_GRID_SIDE eSide, bool bAdd);
+	// origin만 옮긴다 (칸 플래그는 그대로 = 격자 전체가 월드에서 움직인다). 드래그·입력칸은 bMerge로 한 단계로 합친다
+	void										Set_Origin(const Shared::VEC2& vOrigin, bool bMerge);
+
+	// 스폰 (4단계). 순번은 문서 vecSpawns의 순번. 잘못된 순번은 무시한다.
+	// 추가: 기본 ID "spawn_<n>"(겹치지 않는 가장 작은 n). 추가한 순번을 돌려준다 (맵이 없으면 -1)
+	int32										Add_Spawn(const Shared::VEC2& vPos);
+	void										Move_Spawn(int32 iIndex, const Shared::VEC2& vPos, bool bMerge);
+	void										Remove_Spawn(int32 iIndex);
+	void										Set_SpawnId(int32 iIndex, const std::string& strId, bool bMerge);
 
 	// 되돌리기 (CEditHistory<MAP_DOCUMENT>, 통째 저장, TOOL.md 3절)
 	bool										Undo();

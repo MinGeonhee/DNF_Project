@@ -7,6 +7,26 @@ namespace
 {
 	// 되돌리기 병합 키: 붓 한 번(누름~뗌) 동안의 칠하기를 한 단계로 합친다 (끝은 End_Stroke)
 	constexpr const char*	MERGE_KEY_BRUSH	= "Map_Brush";
+	constexpr const char*	MERGE_KEY_ORIGIN	= "Map_Origin";
+	// 스폰은 순번별로 키를 나눈다 (다른 스폰을 고친 것이 앞 단계에 합쳐지지 않게)
+	std::string Make_SpawnMergeKey(const char* pKind, int32 iIndex) { return std::format("Map_Spawn{}_{}", pKind, iIndex); }
+
+	const char* Get_SideName(MAP_GRID_SIDE eSide)
+	{
+		switch (eSide)
+		{
+		case MAP_GRID_SIDE::LEFT:	return "왼쪽";
+		case MAP_GRID_SIDE::RIGHT:	return "오른쪽";
+		case MAP_GRID_SIDE::TOP:	return "위";
+		case MAP_GRID_SIDE::BOTTOM:	return "아래";
+		}
+		return "";
+	}
+
+	bool Is_ValidSpawnIndex(const MAP_DOCUMENT& tDocument, int32 iIndex)
+	{
+		return iIndex >= 0 && static_cast<size_t>(iIndex) < tDocument.vecSpawns.size();
+	}
 
 	// 칸 하나의 TILE_WALKABLE 비트를 바꾼다. 격자 밖이거나 이미 같으면 false.
 	// 다른 비트는 건드리지 않는다 (지금은 비트 0만 쓰지만 형식은 4비트까지 둔다, SHARED.md 5절)
@@ -153,6 +173,120 @@ void CMapState::Flood_Fill(const Shared::CELL_COORD& tStart, bool bWalkable)
 				vecStack.push_back(Shared::CELL_COORD{ iX, iY });
 			}
 		}
+		return true;
+	});
+}
+
+void CMapState::Resize_Grid(MAP_GRID_SIDE eSide, bool bAdd)
+{
+	const std::string strLabel = std::format("{} {} {}", Get_SideName(eSide),
+		(MAP_GRID_SIDE::LEFT == eSide || MAP_GRID_SIDE::RIGHT == eSide) ? "열" : "행", bAdd ? "추가" : "삭제");
+
+	Modify_Document(strLabel, std::string(), [&](MAP_DOCUMENT& tDocument)
+	{
+		const bool bColumn = MAP_GRID_SIDE::LEFT == eSide || MAP_GRID_SIDE::RIGHT == eSide;
+		const int32 iDelta = bAdd ? 1 : -1;
+		const int32 iNewWidth = tDocument.iWidth + (bColumn ? iDelta : 0);
+		const int32 iNewHeight = tDocument.iHeight + (bColumn ? 0 : iDelta);
+		if (iNewWidth < 1 || iNewHeight < 1 || iNewWidth > MAP_MAX_GRID_CELLS || iNewHeight > MAP_MAX_GRID_CELLS)
+			return false;
+
+		// 새 칸 (x, y)가 옛 칸의 어디에서 왔는지: 왼쪽·위에 더하면 한 칸 밀리고, 빼면 한 칸 당겨진다
+		const int32 iShiftX = MAP_GRID_SIDE::LEFT == eSide ? iDelta : 0;
+		const int32 iShiftY = MAP_GRID_SIDE::TOP == eSide ? iDelta : 0;
+
+		std::vector<uint8> vecNewFlags(static_cast<size_t>(iNewWidth) * iNewHeight, Shared::CTileGrid::TILE_WALKABLE);
+		for (int32 y = 0; y < iNewHeight; ++y)
+		{
+			for (int32 x = 0; x < iNewWidth; ++x)
+			{
+				const int32 iOldX = x - iShiftX;
+				const int32 iOldY = y - iShiftY;
+				if (iOldX < 0 || iOldY < 0 || iOldX >= tDocument.iWidth || iOldY >= tDocument.iHeight)
+					continue;	// 새로 생긴 칸 = 이동 가능
+				vecNewFlags[static_cast<size_t>(y) * iNewWidth + x] = tDocument.vecFlags[static_cast<size_t>(iOldY) * tDocument.iWidth + iOldX];
+			}
+		}
+
+		// 0번 칸이 한 칸 밀리거나 당겨진 만큼 origin을 반대로 옮긴다 → 남은 칸의 월드 위치가 그대로다
+		tDocument.vOrigin.fX -= static_cast<float>(iShiftX) * tDocument.fTileSize;
+		tDocument.vOrigin.fY -= static_cast<float>(iShiftY) * tDocument.fTileSize;
+		tDocument.iWidth = iNewWidth;
+		tDocument.iHeight = iNewHeight;
+		tDocument.vecFlags = std::move(vecNewFlags);
+		return true;
+	});
+}
+
+void CMapState::Set_Origin(const Shared::VEC2& vOrigin, bool bMerge)
+{
+	Modify_Document("origin 이동", bMerge ? MERGE_KEY_ORIGIN : std::string(), [&](MAP_DOCUMENT& tDocument)
+	{
+		if (tDocument.vOrigin.fX == vOrigin.fX && tDocument.vOrigin.fY == vOrigin.fY)
+			return false;
+		tDocument.vOrigin = vOrigin;
+		return true;
+	});
+}
+
+int32 CMapState::Add_Spawn(const Shared::VEC2& vPos)
+{
+	int32 iAdded = -1;
+	Modify_Document("스폰 추가", std::string(), [&](MAP_DOCUMENT& tDocument)
+	{
+		// 겹치지 않는 가장 작은 번호 (ID 중복은 Parse_Map이 막지 않지만, 기본값부터 겹칠 이유는 없다)
+		std::string strId;
+		for (int32 n = 0; ; ++n)
+		{
+			strId = std::format("spawn_{}", n);
+			const bool bUsed = std::any_of(tDocument.vecSpawns.begin(), tDocument.vecSpawns.end(),
+										   [&](const Shared::SPAWN_POINT& tSpawn) { return tSpawn.strId == strId; });
+			if (!bUsed)
+				break;
+		}
+
+		tDocument.vecSpawns.push_back(Shared::SPAWN_POINT{ strId, vPos });
+		iAdded = static_cast<int32>(tDocument.vecSpawns.size()) - 1;
+		return true;
+	});
+	return iAdded;
+}
+
+void CMapState::Move_Spawn(int32 iIndex, const Shared::VEC2& vPos, bool bMerge)
+{
+	Modify_Document("스폰 이동", bMerge ? Make_SpawnMergeKey("Move", iIndex) : std::string(), [&](MAP_DOCUMENT& tDocument)
+	{
+		if (!Is_ValidSpawnIndex(tDocument, iIndex))
+			return false;
+		Shared::VEC2& vSpawnPos = tDocument.vecSpawns[static_cast<size_t>(iIndex)].vPos;
+		if (vSpawnPos.fX == vPos.fX && vSpawnPos.fY == vPos.fY)
+			return false;
+		vSpawnPos = vPos;
+		return true;
+	});
+}
+
+void CMapState::Remove_Spawn(int32 iIndex)
+{
+	Modify_Document("스폰 삭제", std::string(), [&](MAP_DOCUMENT& tDocument)
+	{
+		if (!Is_ValidSpawnIndex(tDocument, iIndex))
+			return false;
+		tDocument.vecSpawns.erase(tDocument.vecSpawns.begin() + iIndex);
+		return true;
+	});
+}
+
+void CMapState::Set_SpawnId(int32 iIndex, const std::string& strId, bool bMerge)
+{
+	Modify_Document("스폰 ID", bMerge ? Make_SpawnMergeKey("Id", iIndex) : std::string(), [&](MAP_DOCUMENT& tDocument)
+	{
+		if (!Is_ValidSpawnIndex(tDocument, iIndex))
+			return false;
+		std::string& strSpawnId = tDocument.vecSpawns[static_cast<size_t>(iIndex)].strId;
+		if (strSpawnId == strId)
+			return false;
+		strSpawnId = strId;		// 빈 ID도 받는다 (편집 중일 수 있다). 저장 때 Parse_Map이 막는다
 		return true;
 	});
 }
