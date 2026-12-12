@@ -31,7 +31,7 @@ DNF_Tool 안의 **모든 툴**(애니메이션, 이펙트, 맵 …)이 지키는
 │   CToolShell      ImGui 초기화, 도킹스페이스, 상단 탭, 메뉴, 상태바
 │   CToolBase       툴 하나의 인터페이스
 │   CToolContext    툴들이 공유하는 서비스 묶음 (Device, Context, CGameManager*, 뷰포트, 렌더러)
-│   CToolViewport   Scene 창 (백버퍼 복사, 종횡비 유지, 마우스 좌표 변환)
+│   CToolViewport   Scene 창 (백버퍼 복사, 종횡비 유지, 마우스 좌표 변환, 게임 픽셀 → 화면 좌표)
 │   CToolSpriteRenderer  2D 그리기 (그리기 명령 하나 → 엔진 셰이더, 사각형 버퍼). 지금은 Anim 툴 소유, 두 번째 툴이 쓰면 셸 소유로
 │   CEditHistory    Undo/Redo (툴 종류와 무관)
 ├ 02. Object      엔진 기반 툴 오브젝트 (CGameObject 상속)
@@ -92,6 +92,7 @@ ImGui는 즉시 모드다. 화면 요소를 객체로 들고 있지 않는다.
 - 창은 **고정 크기**이고 해상도는 상수 하나로 정의한다 (기본 2560×1440, 16:9). 게임 해상도 = 백버퍼 = 창 클라이언트 크기.
 - DPI 인식은 코드로 켠다 (`ImGui_ImplWin32_EnableDpiAwareness`, 창 생성 전). 폰트는 DPI 배율을 곱한다.
 - Scene 창은 종횡비를 유지하고 남는 영역은 검정으로 둔다. 마우스 좌표는 ImGui 좌표 기준으로 계산해 백버퍼 픽셀로 바꾼다 (`CToolViewport::Get_MouseInGame`).
+- Scene 위에 디버그 도형을 그릴 때는 반대 방향 `CToolViewport::Game_To_Screen`(백버퍼 픽셀 → ImGui 화면 좌표)을 쓰고, 같은 창 이름으로 `ImGui::Begin`을 다시 불러 그 창의 그리기 목록에 그린다 (이미지 영역으로 클립). 월드 ↔ 게임 픽셀 변환은 툴마다 한 곳에 둔다 (예: Simulation의 `SIMULATION_VIEW`).
 - 한계: 화면이 하나뿐이라 한 툴 안에서 미리보기 여러 개를 동시에 띄울 수 없다. `CToolViewport`는 SRV를 어디서 가져오는지 내부에서만 결정해, 나중에 엔진 오프스크린 SRV로 바꿀 수 있게 둔다.
 
 ## 6. 함정 (실제로 겪은 문제)

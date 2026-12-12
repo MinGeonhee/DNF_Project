@@ -9,8 +9,9 @@
 |---|---|---|
 | `Docs/Tool/TOOL.md` | DNF_Tool 공통 구조·규칙 (모든 툴), 6절 함정, 7절 엔진 요청 | DNF_Tool 작업 전 |
 | `Docs/Tool/TOOL_USAGE.md` | DNF_Tool 사용법 (Rabi → Packer → Animation) | 툴을 처음 쓸 때·테스트 전 |
-| `Docs/Tool/<툴>/<툴>_TOOL.md` | 툴별 사양 + 현재 상태·남은 작업 (`Anim/ANIM_TOOL.md` 11절, `Packer/PACKER_TOOL.md` 6절) | 해당 툴 작업 전 |
+| `Docs/Tool/<툴>/<툴>_TOOL.md` | 툴별 사양 + 현재 상태·남은 작업 (`Anim/ANIM_TOOL.md` 11절, `Packer/PACKER_TOOL.md` 6절, `Simulation/SIMULATION_TOOL.md` 3절) | 해당 툴 작업 전 |
 | `Docs/Work/<작업명>.md` | 작업 단위 문서: 단계 계획, 진행 상태, 결정 기록, 미결 질문, 엔진 요청 | 작업 재개 시 가장 먼저 |
+| `Docs/Shared/SHARED.md` | SharedLib 경계·좌표·타일 격자·맵 충돌 규칙 | SharedLib 코드를 읽거나 리뷰하기 전, 맵·충돌을 다룰 때 |
 | `Docs/Engine/ENGINE.md` | 엔진 매니저·컴포넌트 구조 | DNF_Engine 코드를 읽거나 리뷰하기 전 |
 | `Docs/FORMAT.md` | anim.json / sprite.json / character.json 형식 | 애니메이션 데이터를 다룰 때 |
 
