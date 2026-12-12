@@ -29,7 +29,7 @@ public:
 protected:
     explicit CStateMachine(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
     explicit CStateMachine(const CStateMachine& Prototype);
-    virtual ~CStateMachine();
+    virtual ~CStateMachine() = default;
 protected:
     virtual HRESULT         Proto_Initialize(void* pProtoArg)override;
     virtual HRESULT         Clone_Initialize(void* pArg)override;

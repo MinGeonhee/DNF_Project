@@ -4,7 +4,7 @@
 
 NS_BEGIN(Engine)
 
-/* 혹시 StateMachine을 가진 GameObject를 사용해야할 경우 pStateMachine->Owner() 호출 */
+/* 혹시 StateMachine을 가진 GameObject를 사용해야할 경우 pMyStateMachine->Get_Owner() 호출 */
 class ENGINE_DLL CState abstract : public CBase
 {
 public:

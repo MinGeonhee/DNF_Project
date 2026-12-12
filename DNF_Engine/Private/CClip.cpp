@@ -14,7 +14,6 @@ CClip::CClip(const CClip& Proto)
 	, m_vecFrames{ Proto.m_vecFrames }
 	, m_fFPS{ Proto.m_fFPS }
 	, m_isLoop{ Proto.m_isLoop }
-	, m_iMaxFrame{ Proto.m_iMaxFrame }
 {
 }
 
@@ -33,14 +32,8 @@ HRESULT CClip::Initialize(const wstring& wstrName, const vector<uint32>& vecFram
 	m_vecFrames	= vecFrames;
 	m_fFPS		= fFPS;
 	m_isLoop	= isLoop;
-	m_iMaxFrame	= *std::max_element(m_vecFrames.begin(), m_vecFrames.end());
 
 	return S_OK;
-}
-
-HRESULT CClip::Copy_Initialize(void* pArg)
-{
-	return Super::Copy_Initialize(pArg);
 }
 
 CClip* CClip::Create(const wstring& wstrName, const vector<uint32>& vecFrames, float fFPS, bool isLoop, ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
