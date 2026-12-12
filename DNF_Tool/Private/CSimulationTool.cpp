@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "CSimulationTool.h"
 #include "CToolViewport.h"
+#include "BossSimPanel.h"
 
 // SharedLib 타입은 Shared::를 붙여 쓴다 (엔진에도 RAY_HIT 등 같은 이름이 있어 USING(Shared)를 하지 않는다)
 
@@ -11,6 +12,7 @@ namespace
 	// 창 이름은 툴마다 달라야 한다 (TOOL.md 6절)
 	constexpr const char*	WINDOW_SCENE	= "Scene##Simulation";
 	constexpr const char*	WINDOW_PANEL	= "시뮬레이션##Simulation";
+	constexpr const char*	WINDOW_BOSS		= "보스 검사##Simulation";
 
 	// 모드 이름 표 (SIMULATION_MODE 순서)
 	constexpr const char*	MODE_NAMES[] = { "레이 대 박스", "박스 스윕", "격자 스윕", "이동과 슬라이드", "Dummy 이동" };
@@ -103,6 +105,7 @@ HRESULT CSimulationTool::Initialize(const CToolContext& tContext)
 
 	m_tState.Build_TestGrid();
 	Fit_ViewToGrid();
+	m_tBossState.Initialize();
 
 	return S_OK;
 }
@@ -153,6 +156,7 @@ void CSimulationTool::Draw_Windows()
 	Handle_DummyKeys();
 	Draw_SceneOverlay(tMouse);
 	Draw_PanelWindow(tMouse);
+	Draw_BossSimWindow(WINDOW_BOSS, m_tBossState);
 }
 
 void CSimulationTool::Handle_SceneInput(const SIMULATION_MOUSE& tMouse)
@@ -631,10 +635,13 @@ void CSimulationTool::Draw_DummyPanel()
 
 void CSimulationTool::Build_DefaultLayout(ImGuiID iDockspaceID)
 {
-	// 왼쪽 75% Scene, 오른쪽 25% 패널
+	// 왼쪽 75% Scene(위) + 보스 검사(아래 40%), 오른쪽 25% 패널
 	ImGuiID iRightID = 0;
 	ImGuiID iCenterID = 0;
+	ImGuiID iBottomID = 0;
 	ImGui::DockBuilderSplitNode(iDockspaceID, ImGuiDir_Right, 0.25f, &iRightID, &iCenterID);
+	ImGui::DockBuilderSplitNode(iCenterID, ImGuiDir_Down, 0.4f, &iBottomID, &iCenterID);
 	ImGui::DockBuilderDockWindow(WINDOW_SCENE, iCenterID);
+	ImGui::DockBuilderDockWindow(WINDOW_BOSS, iBottomID);
 	ImGui::DockBuilderDockWindow(WINDOW_PANEL, iRightID);
 }

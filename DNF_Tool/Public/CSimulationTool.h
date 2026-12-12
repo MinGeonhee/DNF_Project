@@ -2,6 +2,7 @@
 
 #include "CToolBase.h"
 #include "CSimulationState.h"
+#include "CBossSimState.h"
 
 NS_BEGIN(Tool)
 FD CToolViewport;
@@ -75,6 +76,7 @@ private:
 private:
 	CToolViewport*			m_pViewport{ nullptr };			// 셸 소유, 빌려 씀
 	CSimulationState		m_tState;
+	CBossSimState			m_tBossState;					// 보스 로직 검사 (충돌 검사와 책임이 달라 따로)
 	SIMULATION_VIEW			m_tView;
 	int32					m_iDragButton{ -1 };			// Scene에서 누르기 시작한 마우스 버튼 (없으면 -1)
 
