@@ -661,17 +661,34 @@ namespace
 		if (!rState.Has_Room())
 			return;
 
+		const float fFont = ImGui::GetFontSize();
+		const Shared::CBoss* pBoss = rState.Get_Boss();
 		for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
 		{
 			ImGui::PushID(iSlot);
 			const bool bJoined = rState.Is_SlotJoined(iSlot);
-			ImGui::Text("슬롯 %u: %s", static_cast<uint32>(iSlot), bJoined ? "참가 중" : "비어 있음");
+			ImGui::Text("슬롯 %u: %s", static_cast<uint32>(iSlot), bJoined ? "참가 중  " : "비어 있음");
 			ImGui::SameLine();
 			if (ImGui::SmallButton("참가"))
 				rState.Join_RoomPlayer(iSlot);
 			ImGui::SameLine();
 			if (ImGui::SmallButton("퇴장"))
 				rState.Leave_RoomPlayer(iSlot);
+
+			// 바닥 위치 (보스 선택 문맥의 "가장 가까운 플레이어 거리"에 쓰인다)
+			ImGui::SameLine();
+			Shared::VEC2 vPos = rState.Get_PlayerPos(iSlot);
+			float arrPos[2]{ vPos.fX, vPos.fY };
+			ImGui::SetNextItemWidth(fFont * 9.f);
+			if (ImGui::DragFloat2("위치", arrPos, 1.f, 0.f, 0.f, "%.0f"))
+				rState.Set_PlayerPos(iSlot, Shared::VEC2{ arrPos[0], arrPos[1] });
+			if (pBoss)
+			{
+				// 표시용 거리 (선택 판정은 보스가 한다)
+				const Shared::VEC2 vDiff = rState.Get_PlayerPos(iSlot) - pBoss->Get_Pos();
+				ImGui::SameLine();
+				ImGui::TextDisabled("보스까지 %.0f", std::sqrt(vDiff.fX * vDiff.fX + vDiff.fY * vDiff.fY));
+			}
 			ImGui::PopID();
 		}
 
@@ -682,6 +699,89 @@ namespace
 			rState.Set_RoomPlaying(!rState.Is_RoomPlaying());
 		ImGui::SameLine();
 		ImGui::Text("방 틱 %u", rState.Get_RoomTick());
+	}
+
+	void Draw_RoomBossSection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("보스");
+		if (!rState.Has_Room())
+			return;
+		const float fFont = ImGui::GetFontSize();
+
+		// 소환 입력 (다음 소환에서 반영). 항목은 보스 검사 창의 선택기, 시간표는 타임라인 창에서 변환한 것
+		BOSS_SPAWN_DESC tDesc = rState.Get_BossDesc();
+		bool bDescChanged = false;
+		ImGui::SetNextItemWidth(fFont * 5.f);
+		bDescChanged |= ImGui::DragFloat("최대 HP", &tDesc.fMaxHp, 10.f, 1.f, 1000000.f, "%.0f");
+		ImGui::SameLine();
+		int32 arrWait[2]{ static_cast<int32>(tDesc.iRepositionMinMs), static_cast<int32>(tDesc.iRepositionMaxMs) };
+		ImGui::SetNextItemWidth(fFont * 9.f);
+		if (ImGui::DragInt2("재정비 대기 최소/최대(ms)", arrWait, 10.f, 0, 600000))
+		{
+			tDesc.iRepositionMinMs = static_cast<uint32>((std::max)(arrWait[0], 0));
+			tDesc.iRepositionMaxMs = static_cast<uint32>((std::max)(arrWait[1], 0));
+			bDescChanged = true;
+		}
+		float arrSpawn[2]{ tDesc.vSpawnPos.fX, tDesc.vSpawnPos.fY };
+		ImGui::SetNextItemWidth(fFont * 9.f);
+		if (ImGui::DragFloat2("소환 위치", arrSpawn, 1.f, 0.f, 0.f, "%.0f"))
+		{
+			tDesc.vSpawnPos = Shared::VEC2{ arrSpawn[0], arrSpawn[1] };
+			bDescChanged = true;
+		}
+		if (bDescChanged)
+			rState.Set_BossDesc(tDesc);
+
+		ImGui::SameLine();
+		ImGui::BeginDisabled(rState.Has_Boss());
+		if (ImGui::Button("보스 소환"))
+			rState.Spawn_Boss();
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		if (ImGui::Button("방 다시 만들고 소환"))
+			rState.Respawn_Boss();
+
+		if (!rState.Get_BossError().empty())
+		{
+			ImGui::PushStyleColor(ImGuiCol_Text, COLOR_ERROR_TEXT);
+			ImGui::TextWrapped("보스 소환 실패: %s", rState.Get_BossError().c_str());
+			ImGui::PopStyleColor();
+		}
+
+		const Shared::CBoss* pBoss = rState.Get_Boss();
+		if (!pBoss)
+		{
+			ImGui::TextDisabled("보스 없음");
+			return;
+		}
+
+		if (!rState.Get_PlaceholderIDs().empty())
+		{
+			std::string strIDs;
+			for (const std::string& strID : rState.Get_PlaceholderIDs())
+				strIDs += strID + " ";
+			ImGui::TextDisabled("[임시] 시간표 (1000ms, 0ms 시작·500ms 타격): %s", strIDs.c_str());
+		}
+
+		// 상태
+		const std::optional<Shared::BOSS_STATE> optState = pBoss->Get_State();
+		const std::optional<Shared::COMBAT_STATE> optCombat = pBoss->Get_CombatState();
+		ImGui::Text("상태 %s / %s", optState ? Get_BossStateName(*optState) : "(시작 전)", optCombat ? Get_CombatStateName(*optCombat) : "-");
+		ImGui::SameLine();
+		const Shared::VEC2 vBossPos = pBoss->Get_Pos();
+		ImGui::Text("  위치 (%.0f, %.0f)", vBossPos.fX, vBossPos.fY);
+
+		// 진행 (꺼낸 이벤트로 툴이 기록한 것)
+		if (rState.Get_CurrentPatternID().has_value())
+			ImGui::Text("패턴 %s 실행 중, 경과 %u틱", rState.Get_CurrentPatternID()->c_str(), rState.Get_PatternElapsed());
+		else
+			ImGui::Text("패턴 없음, 재정비 경과 %u틱", rState.Get_RepositionElapsed());
+
+		// HP: 슬라이더를 움직일 때만 보스에 넣는다 (매 프레임 덮어쓰지 않게)
+		float fHpRatio = pBoss->Get_HpRatio();
+		ImGui::SetNextItemWidth(fFont * 12.f);
+		if (ImGui::SliderFloat("HP 비율##Boss", &fHpRatio, 0.f, 1.f, "%.2f"))
+			rState.Set_BossHpRatio(fHpRatio);
 	}
 
 	void Draw_RoomLogSection(CBossSimState& rState)
@@ -743,6 +843,7 @@ void Tool::Draw_RoomEventWindow(const char* pWindowName, CBossSimState& rState)
 	{
 		Draw_RoomCreateSection(rState);
 		Draw_RoomControlSection(rState);
+		Draw_RoomBossSection(rState);
 		Draw_RoomLogSection(rState);
 	}
 	ImGui::End();

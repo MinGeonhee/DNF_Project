@@ -39,11 +39,25 @@ struct BOSS_ROOM_LOG
 	std::string		strText;
 };
 
+// 보스 소환 입력 (BOSS_DATA의 수치 부분 + 소환 위치). 항목·시간표는 1·2단계 것을 쓴다
+struct BOSS_SPAWN_DESC
+{
+	float			fMaxHp{ 1000.f };
+	uint32			iRepositionMinMs{ 500 };
+	uint32			iRepositionMaxMs{ 1000 };
+	Shared::VEC2	vSpawnPos{ 300.f, 150.f };
+};
+
+// 보스 상태 이름 (이벤트 문자열·창 표시 공용)
+const char*	Get_BossStateName(Shared::BOSS_STATE eState);
+const char*	Get_CombatStateName(Shared::COMBAT_STATE eState);
+
 // Simulation 탭의 보스 로직 검사 상태 ("서버 역할"). SharedLib 보스 부품을 부르는 곳은 여기뿐이다.
 // 충돌 검사 상태(CSimulationState)와 책임이 달라 따로 둔다.
 // 1단계: 패턴 선택기 분포 (항목 편집 → 선택기 생성 → 고정 문맥으로 N회 선택 → 집계)
 // 2단계: 타임라인 (시간표 편집 → Compile_Pattern → CTimelineRunner로 틱 진행)
 // 3단계: 방 이벤트 로그 (CRoom 생성 → 슬롯 참가/퇴장·틱 진행 → Drain_Events 기록)
+// 4단계: 보스 연결 (1·2단계 데이터로 BOSS_DATA → CBoss::Create → 방에 소환, 방 Step이 보스를 진행)
 // 4단계에서 두 데이터를 묶어 보스에 넘기므로 한 상태 타입에 둔다
 class CBossSimState final
 {
@@ -143,6 +157,32 @@ public:
 	const std::vector<BOSS_ROOM_LOG>&	Get_RoomLog() const	{ return m_vecRoomLog; }
 	void		Clear_RoomLog()				{ m_vecRoomLog.clear(); }
 
+	// ---- 4단계: 보스 ----
+	const BOSS_SPAWN_DESC&	Get_BossDesc() const	{ return m_tBossDesc; }
+	void		Set_BossDesc(const BOSS_SPAWN_DESC& tDesc)	{ m_tBossDesc = tDesc; }	// 다음 소환에서 반영
+
+	// 지금 방에 보스 소환. 방에 이미 보스가 있으면 실패 (방은 보스를 하나만 받는다)
+	bool		Spawn_Boss();
+	// 방을 다시 만들고(참가 중이던 슬롯은 다시 참가) 보스 소환. 같은 시드 = 같은 진행
+	bool		Respawn_Boss();
+	bool		Has_Boss() const				{ return m_pRoom && m_pRoom->Get_Boss(); }
+	const Shared::CBoss*	Get_Boss() const	{ return m_pRoom ? m_pRoom->Get_Boss() : nullptr; }
+	const std::string&	Get_BossError() const	{ return m_strBossError; }
+	// 마지막 소환에서 툴이 [임시] 시간표를 만들어 넣은 패턴 ID
+	const std::vector<std::string>&	Get_PlaceholderIDs() const	{ return m_vecPlaceholderIDs; }
+	// 툴 테스트용 HP (CBoss::Set_Hp). 비율 × 소환 때 최대 HP
+	void		Set_BossHpRatio(float fRatio);
+
+	// 플레이어 바닥 위치 (Set_PlayerInput으로 방에 넣는다. 참가 중일 때만 방이 받는다)
+	Shared::VEC2	Get_PlayerPos(uint8 iSlot) const	{ return iSlot < Shared::MAX_PLAYERS ? m_arrPlayerPos[iSlot] : Shared::VEC2{}; }
+	void		Set_PlayerPos(uint8 iSlot, Shared::VEC2 vPos);
+
+	// 꺼낸 보스 이벤트로 툴이 기록하는 진행 (CBoss가 공개하지 않는다)
+	const std::optional<std::string>&	Get_CurrentPatternID() const	{ return m_optCurrentPattern; }
+	// 마지막 보스 Step 기준 경과 틱 (방 Step은 보스 Step 뒤에 틱을 올린다)
+	uint32		Get_PatternElapsed() const		{ return Elapsed_Since(m_iPatternStartTick); }
+	uint32		Get_RepositionElapsed() const	{ return Elapsed_Since(m_iRepositionStartTick); }
+
 private:
 	// 선택기를 처음 상태로: m_vecBuiltEntries로 다시 만든다.
 	// CPatternSelector::Reset은 선언만 있고 정의가 없어 부를 수 없다 (정의되면 그것으로 바꾼다)
@@ -153,6 +193,11 @@ private:
 	void		Pop_TimelineActions();
 	// 방에 쌓인 이벤트를 꺼내 기록에 쌓는다 (참가/퇴장·틱 진행 직후에 부른다)
 	void		Drain_RoomEvents();
+	// 1단계 항목 + 2단계 변환한 시간표 + [임시] 시간표로 보스 데이터를 묶는다
+	bool		Build_BossData(Shared::BOSS_DATA& tOut);
+	void		Apply_PlayerInput(uint8 iSlot);
+	void		Clear_BossTracking();
+	uint32		Elapsed_Since(uint32 iStartTick) const;
 
 private:
 	Shared::CConditionRegistry				m_tRegistry;
@@ -172,6 +217,7 @@ private:
 	bool									m_bTimelineDirty{ false };
 	uint32									m_iTickMs{ 33 };				// 30틱
 	std::optional<Shared::COMPILED_PATTERN>	m_optCompiled;
+	std::optional<Shared::PATTERN_DATA>		m_optCompiledSource;		// 마지막으로 변환에 성공한 편집본 (4단계 보스 데이터용)
 	std::string								m_strCompileError;
 	Shared::CTimelineRunner					m_tRunner;
 	uint32									m_iTimelineNowTick{ 0 };
@@ -191,6 +237,19 @@ private:
 	std::array<bool, Shared::MAX_PLAYERS>	m_arrSlotJoined{};
 	std::vector<BOSS_ROOM_LOG>				m_vecRoomLog;
 	std::vector<Shared::ROOM_EVENT>			m_vecDrainBuffer;			// Drain_Events에 넘기는 빈 버퍼 (매번 할당하지 않게)
+
+	// 4단계: 보스
+	BOSS_SPAWN_DESC							m_tBossDesc;
+	float									m_fSpawnedMaxHp{ 0.f };
+	// [임시] HP 슬라이더용. CRoom::Get_Boss()가 const라 Set_Hp를 부를 수 없어, 소환 직전 unique_ptr에서 꺼낸 날 포인터를 둔다.
+	// 방이 보스를 바꾸지 않으므로 방이 살아 있는 동안 유효. 방을 다시 만들면 버린다 (작업 문서 SharedLib 요청)
+	Shared::CBoss*							m_pBossForHp{ nullptr };
+	std::string								m_strBossError;
+	std::vector<std::string>				m_vecPlaceholderIDs;
+	std::array<Shared::VEC2, Shared::MAX_PLAYERS>	m_arrPlayerPos{ Shared::VEC2{ 450.f, 150.f }, Shared::VEC2{ 700.f, 150.f } };
+	std::optional<std::string>				m_optCurrentPattern;
+	uint32									m_iPatternStartTick{ 0 };
+	uint32									m_iRepositionStartTick{ 0 };
 };
 
 NS_END

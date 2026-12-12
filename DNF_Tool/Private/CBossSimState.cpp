@@ -54,6 +54,17 @@ namespace
 		return vecEntries;
 	}
 
+	// [임시] 2단계에서 편집하지 않은 패턴 ID용 시간표 (보스는 선택 항목 ID마다 시간표가 있어야 생성된다)
+	Shared::PATTERN_DATA Make_PlaceholderTimeline(const std::string& strID)
+	{
+		Shared::PATTERN_DATA tData;
+		tData.strID = strID;
+		tData.iLengthMs = 1000;
+		tData.vecActions.push_back({ 0, Shared::LOG_ACTION{ strID + " 시작" } });
+		tData.vecActions.push_back({ 500, Shared::LOG_ACTION{ strID + " 타격" } });
+		return tData;
+	}
+
 	// 작업 문서 확인 목록 5번: 순서를 일부러 섞어 입력 (정렬·같은 시각 순서 유지 확인용)
 	Shared::PATTERN_DATA Make_DefaultTimeline()
 	{
@@ -87,6 +98,11 @@ namespace
 			[](const Shared::PLAYER_JOINED_EVENT& tEvent) -> std::string { return "PlayerJoined " + std::to_string(tEvent.iSlot); },
 			[](const Shared::PLAYER_LEFT_EVENT& tEvent) -> std::string { return "PlayerLeft " + std::to_string(tEvent.iSlot); },
 			[](const Shared::LOG_EVENT& tEvent) -> std::string { return "Log " + tEvent.strText; },
+			[](const Shared::PATTERN_STARTED_EVENT& tEvent) -> std::string { return "PatternStarted " + tEvent.strPatternID; },
+			[](const Shared::PATTERN_ENDED_EVENT& tEvent) -> std::string { return "PatternEnded " + tEvent.strPatternID; },
+			[](const Shared::BOSS_STATE_CHANGED_EVENT& tEvent) -> std::string {
+				return std::string("BossState ") + Get_BossStateName(tEvent.ePrev) + " → " + Get_BossStateName(tEvent.eNext);
+			},
 		}, tData);
 	}
 }
@@ -235,6 +251,10 @@ bool CBossSimState::Compile_Timeline()
 
 	m_strCompileError.clear();
 	m_optCompiled = Shared::Compile_Pattern(m_tEditTimeline, m_iTickMs, &m_strCompileError);
+	if (m_optCompiled.has_value())
+		m_optCompiledSource = m_tEditTimeline;
+	else
+		m_optCompiledSource.reset();
 	return m_optCompiled.has_value();
 }
 
@@ -313,6 +333,10 @@ bool CBossSimState::Create_Room()
 	m_fRoomAcc = 0.f;
 	m_arrSlotJoined.fill(false);
 	m_vecRoomLog.clear();
+	// 방이 보스를 들고 있으므로 방을 바꾸면 보스 관련 기록도 버린다
+	m_pBossForHp = nullptr;
+	m_strBossError.clear();
+	Clear_BossTracking();
 
 	Shared::ROOM_DESC tDesc{};
 	tDesc.iTickMs = m_iRoomTickMs;
@@ -329,6 +353,7 @@ void CBossSimState::Join_RoomPlayer(uint8 iSlot)
 	if (!m_pRoom)
 		return;
 	m_pRoom->Join_Player(iSlot);
+	Apply_PlayerInput(iSlot);		// 방은 참가 중인 슬롯의 입력만 받는다
 	Drain_RoomEvents();
 }
 
@@ -382,7 +407,165 @@ void CBossSimState::Drain_RoomEvents()
 			if (pLeft->iSlot < Shared::MAX_PLAYERS)
 				m_arrSlotJoined[pLeft->iSlot] = false;
 		}
+		// 보스 진행 표시용 기록 (CBoss가 현재 패턴·시작 틱을 공개하지 않는다)
+		else if (const Shared::PATTERN_STARTED_EVENT* pStarted = std::get_if<Shared::PATTERN_STARTED_EVENT>(&tEvent.data))
+		{
+			m_optCurrentPattern = pStarted->strPatternID;
+			m_iPatternStartTick = tEvent.iTick;
+		}
+		else if (std::holds_alternative<Shared::PATTERN_ENDED_EVENT>(tEvent.data))
+		{
+			m_optCurrentPattern.reset();
+			m_iRepositionStartTick = tEvent.iTick;
+		}
 
 		m_vecRoomLog.push_back(BOSS_ROOM_LOG{ tEvent.iTick, Describe_RoomEvent(tEvent.data) });
 	}
+}
+
+// ---- 4단계: 보스 ----
+
+const char* Tool::Get_BossStateName(Shared::BOSS_STATE eState)
+{
+	switch (eState)
+	{
+	case Shared::BOSS_STATE::Combat:	return "Combat";
+	case Shared::BOSS_STATE::Groggy:	return "Groggy";
+	case Shared::BOSS_STATE::Dead:		return "Dead";
+	default:							return "?";
+	}
+}
+
+const char* Tool::Get_CombatStateName(Shared::COMBAT_STATE eState)
+{
+	switch (eState)
+	{
+	case Shared::COMBAT_STATE::Reposition:	return "Reposition";
+	case Shared::COMBAT_STATE::Execute:		return "Execute";
+	default:								return "?";
+	}
+}
+
+bool CBossSimState::Build_BossData(Shared::BOSS_DATA& tOut)
+{
+	if (m_vecBuiltEntries.empty())
+	{
+		m_strBossError = "선택기가 없다 (보스 검사 창에서 선택기 다시 만들기)";
+		return false;
+	}
+
+	tOut = Shared::BOSS_DATA{};
+	tOut.strId = "TestBoss";
+	tOut.fMaxHp = m_tBossDesc.fMaxHp;
+	tOut.iRepositionMinMs = m_tBossDesc.iRepositionMinMs;
+	tOut.iRepositionMaxMs = m_tBossDesc.iRepositionMaxMs;
+	tOut.vecEntries = m_vecBuiltEntries;
+
+	// 시간표: 2단계에서 변환한 것 + 나머지 항목 ID는 [임시]
+	m_vecPlaceholderIDs.clear();
+	if (m_optCompiledSource.has_value())
+		tOut.vecPatterns.push_back(*m_optCompiledSource);
+
+	for (const Shared::PATTERN_ENTRY& tEntry : tOut.vecEntries)
+	{
+		const bool bHasPattern = std::any_of(tOut.vecPatterns.begin(), tOut.vecPatterns.end(),
+			[&tEntry](const Shared::PATTERN_DATA& tPattern) { return tPattern.strID == tEntry.strPatternID; });
+		if (bHasPattern)
+			continue;
+
+		tOut.vecPatterns.push_back(Make_PlaceholderTimeline(tEntry.strPatternID));
+		m_vecPlaceholderIDs.push_back(tEntry.strPatternID);
+	}
+	return true;
+}
+
+bool CBossSimState::Spawn_Boss()
+{
+	m_strBossError.clear();
+	if (!m_pRoom)
+	{
+		m_strBossError = "방이 없다";
+		return false;
+	}
+	if (m_pRoom->Get_Boss())
+	{
+		m_strBossError = "방에 이미 보스가 있다 (방 다시 만들고 소환)";
+		return false;
+	}
+
+	Shared::BOSS_DATA tData;
+	if (!Build_BossData(tData))
+		return false;
+
+	std::unique_ptr<Shared::CBoss> pBoss = Shared::CBoss::Create(tData, m_tRegistry, m_pRoom->Get_TickMs(), m_tBossDesc.vSpawnPos, &m_strBossError);
+	if (!pBoss)
+		return false;
+
+	Shared::CBoss* pRaw = pBoss.get();
+	if (!m_pRoom->Spawn_Boss(std::move(pBoss)))
+	{
+		m_strBossError = "CRoom::Spawn_Boss 실패";
+		return false;
+	}
+
+	m_pBossForHp = pRaw;
+	m_fSpawnedMaxHp = tData.fMaxHp;
+	Clear_BossTracking();
+	m_iRepositionStartTick = m_pRoom->Get_Tick();	// 첫 Step에서 Reposition으로 시작한다
+	return true;
+}
+
+bool CBossSimState::Respawn_Boss()
+{
+	const std::array<bool, Shared::MAX_PLAYERS> arrWasJoined = m_arrSlotJoined;
+	if (!Create_Room())
+		return false;
+
+	for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+	{
+		if (arrWasJoined[iSlot])
+			Join_RoomPlayer(iSlot);
+	}
+	return Spawn_Boss();
+}
+
+void CBossSimState::Set_BossHpRatio(float fRatio)
+{
+	if (!m_pBossForHp || !Has_Boss())
+		return;
+	m_pBossForHp->Set_Hp(std::clamp(fRatio, 0.f, 1.f) * m_fSpawnedMaxHp);
+}
+
+void CBossSimState::Set_PlayerPos(uint8 iSlot, Shared::VEC2 vPos)
+{
+	if (iSlot >= Shared::MAX_PLAYERS)
+		return;
+	m_arrPlayerPos[iSlot] = vPos;
+	Apply_PlayerInput(iSlot);
+}
+
+void CBossSimState::Apply_PlayerInput(uint8 iSlot)
+{
+	if (!m_pRoom || iSlot >= Shared::MAX_PLAYERS)
+		return;
+
+	Shared::PLAYER_INPUT tInput{};
+	tInput.vFloorPos = m_arrPlayerPos[iSlot];
+	m_pRoom->Set_PlayerInput(iSlot, tInput);
+}
+
+void CBossSimState::Clear_BossTracking()
+{
+	m_optCurrentPattern.reset();
+	m_iPatternStartTick = 0;
+	m_iRepositionStartTick = 0;
+}
+
+uint32 CBossSimState::Elapsed_Since(uint32 iStartTick) const
+{
+	// 방 Step은 보스 Step 뒤에 틱을 올리므로 마지막 보스 Step의 틱 = 방 틱 - 1
+	const uint32 iRoomTick = Get_RoomTick();
+	if (0 == iRoomTick || iRoomTick - 1 < iStartTick)
+		return 0;
+	return iRoomTick - 1 - iStartTick;
 }
