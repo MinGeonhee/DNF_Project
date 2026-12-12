@@ -4,6 +4,7 @@
 #include <vector>
 #include <array>
 #include <random>
+#include "CBoss.h"
 #include "RoomEvent.h"
 #include "CTileGrid.h"
 #include "RoomTypes.h"
@@ -33,6 +34,8 @@ private:
 	std::array<PLAYER_INPUT, MAX_PLAYERS> m_arrInputs{};
 	std::mt19937 m_rng;
 	std::vector<ROOM_EVENT> m_vecEvents;
+	std::unique_ptr<CBoss> m_pBoss;
+	std::vector<ROOM_EVENT_DATA> m_vecBossEvents;
 
 	CRoom() = default;
 public:
@@ -50,8 +53,10 @@ public:
 		m_vecEvents.clear();
 	}
 
+	bool Spawn_Boss(std::unique_ptr<CBoss> pBoss);
+	const CBoss* Get_Boss() const { return m_pBoss.get(); }
 	uint32_t Get_Tick() const { return m_iTick; }
-	uint32_t Get_TickMs() const { return m_tDesc.iTickMs; }
+	uint32_t Get_TickMs() const { return m_tDesc.iTickMs; }	
 private:
 	void Push_Event(ROOM_EVENT_DATA&& data) {
 		m_vecEvents.push_back(ROOM_EVENT{ m_iTick, std::move(data) });

@@ -27,6 +27,15 @@ std::unique_ptr<CRoom> CRoom::Create(const ROOM_DESC& tDesc, std::string* pOutEr
 
 void CRoom::Step()
 {
+	if (m_pBoss != nullptr)
+	{
+		BOSS_STEP_INPUT input = { m_iTick, &m_arrJoined, &m_arrInputs };
+		m_vecBossEvents.clear();
+		m_pBoss->Step(input, m_rng, m_vecBossEvents);
+		for (auto& event : m_vecBossEvents)
+			Push_Event(std::move(event));
+	}
+
 	++m_iTick;
 }
 
@@ -56,6 +65,15 @@ void CRoom::Set_PlayerInput(uint8_t iSlot, const PLAYER_INPUT& tInput)
 		return;
 
 	m_arrInputs[iSlot] = tInput;
+}
+
+bool CRoom::Spawn_Boss(std::unique_ptr<CBoss> pBoss)
+{
+	if (m_pBoss || pBoss == nullptr)
+		return false;
+
+	m_pBoss = std::move(pBoss);
+	return true;
 }
 
 NS_END

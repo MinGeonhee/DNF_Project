@@ -139,25 +139,35 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="..\Private\BossStates.h" />
+    <ClInclude Include="..\public\BossData.h" />
+    <ClInclude Include="..\Public\BossTypes.h" />
+    <ClInclude Include="..\public\CBoss.h" />
     <ClInclude Include="..\Public\Collision.h" />
     <ClInclude Include="..\public\CPatternSelector.h" />
     <ClInclude Include="..\public\CRoom.h" />
     <ClInclude Include="..\Public\CTileGrid.h" />
     <ClInclude Include="..\public\CTimelineRunner.h" />
+    <ClInclude Include="..\Public\IState.h" />
+    <ClInclude Include="..\public\CStateMachine.h" />
     <ClInclude Include="..\Public\PatternData.h" />
     <ClInclude Include="..\Public\RoomEvent.h" />
     <ClInclude Include="..\Public\MapData.h" />
+    <ClInclude Include="..\Public\RoomTypes.h" />
     <ClInclude Include="..\Public\SharedLib_Macro.h" />
     <ClInclude Include="..\Public\SharedMath.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\private\BossStates.cpp" />
+    <ClCompile Include="..\private\CBoss.cpp" />
     <ClCompile Include="..\Private\Collision.cpp" />
     <ClCompile Include="..\private\CPatternSelector.cpp" />
     <ClCompile Include="..\private\CRoom.cpp" />
     <ClCompile Include="..\Private\CTileGrid.cpp" />
     <ClCompile Include="..\private\CTimelineRunner.cpp" />
+    <ClCompile Include="..\private\CStateMachine.cpp" />
     <ClCompile Include="..\Private\PatternData.cpp" />
     <ClCompile Include="..\Private\MapData.cpp" />
     <ClCompile Include="pch.cpp">

@@ -2,9 +2,20 @@
 #include <cstdint>
 #include <string>
 #include <variant>
+#include "BossTypes.h"
 #include "SharedMath.h"
 
 NS_BEGIN(Shared)
+
+struct PATTERN_STARTED_EVENT
+{
+	std::string strPatternID;
+};
+
+struct PATTERN_ENDED_EVENT
+{
+	std::string strPatternID;
+};
 
 struct PLAYER_JOINED_EVENT
 {
@@ -22,7 +33,20 @@ struct LOG_EVENT
 	std::string strText;
 };
 
-using ROOM_EVENT_DATA = std::variant<PLAYER_JOINED_EVENT, PLAYER_LEFT_EVENT, LOG_EVENT>;
+struct BOSS_STATE_CHANGED_EVENT
+{
+	BOSS_STATE ePrev;
+	BOSS_STATE eNext;
+};
+
+#pragma region ROOM EVENT DATA
+using ROOM_EVENT_DATA
+= std::variant<
+	PLAYER_JOINED_EVENT, PLAYER_LEFT_EVENT, LOG_EVENT, PATTERN_STARTED_EVENT,
+	PATTERN_ENDED_EVENT, BOSS_STATE_CHANGED_EVENT
+>;
+
+#pragma endregion
 
 struct ROOM_EVENT
 {
