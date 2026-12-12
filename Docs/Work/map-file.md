@@ -21,8 +21,8 @@ CLAUDE.md 3절에서 SharedLib는 리뷰만 한다. 이 작업에 한해 아래�
 | 1 | `MapData.h` 인터페이스 작성 (아래 그대로) + 빈 구현으로 빌드 | 완료 — 등록(필터 `01. Utill\MapData`), MSBuild Release·Debug x64 경고·오류 없음. 사용자 VS 빌드 확인 필요 |
 | 2 | `Read_TextFile`, `Write_TextFile` | 완료 — MSBuild Release·Debug 통과, 임시 콘솔(프로젝트 밖)로 한글 경로·바이트 왕복·덮어쓰기·빈 파일·없는 파일/폴더 확인. 사용자 VS 빌드 확인 필요 |
 | 3 | `Parse_Map` + 검증 규칙 | 완료 — MSBuild Release·Debug 통과, 임시 콘솔(프로젝트 밖) 35항목 통과 (확인 목록 1·3~7 포함). 사용자 VS 빌드 확인 필요 |
-| 4 | `Serialize_Map`, `Load_Map` | 대기 |
-| 5 | (선택, 승인 필요) 왕복 확인용 콘솔 프로젝트 `SharedLib_Test` | 대기 |
+| 4 | `Serialize_Map`, `Load_Map` | 완료 — MSBuild Release·Debug 통과, 임시 콘솔(프로젝트 밖) 22항목 통과 (확인 목록 2·8 포함). 사용자 VS 빌드 확인 필요 |
+| 5 | (선택, 승인 필요) 왕복 확인용 콘솔 프로젝트 `SharedLib_Test` | 하지 않음 (사용자 결정, 2026-12-10). 확인은 프로젝트 밖 임시 콘솔로 대신함 |
 
 단계마다 멈추고 보고한다 (CLAUDE.md 5절).
 
@@ -136,13 +136,13 @@ NS_END
 | # | 시나리오 | 기대 결과 | 결과 |
 |---|---|---|---|
 | 1 | 위 예시 JSON을 `Parse_Map` | 가로 12, 세로 2, (4,1)·(5,1) 막힘, 스폰 1개 | Claude 임시 콘솔 OK, 사용자 확인 필요 |
-| 2 | `Serialize_Map` → `Parse_Map` → `Serialize_Map` | 두 문자열이 같다 (왕복) | 사용자 확인 필요 |
+| 2 | `Serialize_Map` → `Parse_Map` → `Serialize_Map` | 두 문자열이 같다 (왕복) | Claude 임시 콘솔 OK, 사용자 확인 필요 |
 | 3 | 줄 길이가 다른 파일 | nullopt, 오류에 몇 번째 줄인지 | Claude 임시 콘솔 OK, 사용자 확인 필요 |
 | 4 | `'G'` 같은 문자 | nullopt, 오류에 행·열 | Claude 임시 콘솔 OK (한글 글자는 byte 0xEA로 보고), 사용자 확인 필요 |
 | 5 | 스폰이 막힌 칸 위 / 격자 밖 | nullopt, 오류에 스폰 번호와 위치 | Claude 임시 콘솔 OK, 사용자 확인 필요 |
 | 6 | 모르는 필드 `"bgm": "x"` 추가 | 정상 해석 | Claude 임시 콘솔 OK, 사용자 확인 필요 |
 | 7 | 깨진 JSON (쉼표 누락) | 크래시·예외 없이 nullopt + 오류 | Claude 임시 콘솔 OK (줄·열 포함), 사용자 확인 필요 |
-| 8 | 한글이 들어간 경로에서 `Load_Map` | 정상 | 사용자 확인 필요 |
+| 8 | 한글이 들어간 경로에서 `Load_Map` | 정상 | Claude 임시 콘솔 OK, 사용자 확인 필요 |
 
 ## 결정 기록
 
@@ -157,9 +157,14 @@ NS_END
 | 2026-12-10 | `Read_TextFile`은 BOM을 지우지 않고 바이트 그대로 돌려준다. BOM 허용은 `Parse_Map`이 맡는다 | 문자열만으로 `Parse_Map`을 테스트할 때도 같은 규칙이 적용된다 | 이 문서 |
 | 2026-12-10 | `Write_TextFile`은 폴더를 만들지 않는다 (없으면 실패 보고) | 경로 오타로 엉뚱한 폴더가 생기지 않게. 필요하면 호출하는 쪽(편집기)이 만든다 | 이 문서 |
 | 2026-12-10 | 오류 문자열의 경로는 `path::u8string()`으로 UTF-8 변환 | `path::string()`은 CP949 변환 중 예외를 던질 수 있다 | 이 문서 |
+| 2026-12-10 | `Serialize_Map`은 쓸 수 없는 맵이면 빈 문자열 (플래그 > 0x0F, tileSize·origin·스폰 위치가 inf/NaN, 스폰 ID가 깨진 UTF-8) | 시그니처에 오류 출력이 없다. 정상 출력은 비어 있을 수 없어 구분된다. 오류 이유가 필요해지면 `std::string* pOutError` 추가를 검토 | `MapData.h` 주석 |
+| 2026-12-10 | `Serialize_Map`의 version은 `tMap.iVersion`이 아니라 `MAP_FORMAT_VERSION` | 직렬화기는 그 버전의 형식으로만 쓴다 | 이 문서 |
+| 2026-12-10 | float는 가장 짧은 10진 표현으로 쓴다 (`0.1f` → `0.1`) | 그냥 double로 넓히면 `0.10000000149011612`. 짧은 표현도 float로 다시 읽으면 같은 값이라 왕복 보장 | 이 문서 |
+| 2026-12-10 | 출력: `origin`·스폰도 여러 줄로 펼친다(nlohmann `dump(2)` 그대로), `spawns`는 비어도 `[]`로 쓴다, 줄바꿈 LF, 끝에 줄바꿈 하나 | 출력 모양 고정. 위 "파일 형식" 예시는 한 줄 객체지만 읽기는 둘 다 된다 | (옮길 곳: FORMAT.md 맵 절) |
+| 2026-12-10 | `Load_Map` 해석 오류는 `"Load_Map: <경로>: Parse_Map: ..."`, 읽기 오류는 `Read_TextFile` 문자열 그대로 | 어느 파일이 잘못됐는지 알 수 있게. 읽기 오류에는 이미 경로가 있다 | 이 문서 |
 | 2026-12-10 | 구현은 Claude Code (MapData 두 파일 한정 예외), 구조·검증 규칙은 사용자 | 기계적 구현은 위임, 설계는 직접 | 이 문서 "권한" |
 
 ## 메모
 
 - 형식이 확정되면 FORMAT.md에 "맵 파일" 절을 추가한다 (위 형식·검증 규칙).
-- `SharedLib_Test`가 생기면 위 확인 목록 1~7을 그대로 테스트로 옮긴다.
+- 테스트 프로젝트(`SharedLib_Test`)는 만들지 않는다 (사용자 결정). 확인 목록 1~8은 Claude가 프로젝트 밖 임시 콘솔(scratchpad, 커밋 안 함)로 확인했다. 나중에 테스트 프로젝트를 만들게 되면 확인 목록을 그대로 옮긴다.
