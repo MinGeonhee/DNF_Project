@@ -15,21 +15,24 @@
 
 
 
-row_major matrix g_matWorld : register(b0) =
+cbuffer g_TransformBuffer : register(b0)
 {
+    row_major matrix g_matWorld =
+    {
         1, 0, 0, 0,
         0, 1, 0, 0,
         0, 0, 1, 0,
         0, 0, 0, 1
-};
+    };
 
-row_major matrix g_matCanvas : register(b4) =
-{
+    row_major matrix g_matCanvas =
+    {
         1, 0, 0, 0,
         0, 1, 0, 0,
         0, 0, 1, 0,
         0, 0, 0, 1
-};
+    };
+}
 
 
 struct CameraInfo
@@ -138,12 +141,14 @@ Texture2D           g_Textures[128] : register(t30);
 
 Texture2DArray      g_TextureArray;
 
-float               g_UIAlpha = 1.f;
-float               g_DT = 0.f;
+cbuffer g_CommonBuffer : register(b2)
+{
+    float               g_UIAlpha = 1.f;
+    float               g_DT = 0.f;
 
-
-float4              g_Color = { 1.f, 1.f , 1.f , 1.f };
-float               g_Ratio = 0.f;
+    float4              g_Color = { 1.f, 1.f , 1.f , 1.f };
+    float               g_Ratio = 0.f;
+}
 
 /* Render State를 정의해보자 */ 
 

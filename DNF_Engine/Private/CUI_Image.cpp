@@ -72,7 +72,7 @@ HRESULT CUI_Image::Ready_Buffer()
 
 HRESULT CUI_Image::Ready_Resource(const wstring& wstrTextureKey)
 {
-	m_pTexture = static_cast<CTexture*>(CGameManager::GetInstance()->ResourceManager_Get_Resource(wstrTextureKey, RESOURCE_TYPE::TEXTURE, false, nullptr));
+	m_pTexture = CGameManager::GetInstance()->ResourceManager_Get_Resource<CTexture>(wstrTextureKey, false, nullptr);
 	NULLPTR_RETURN_EFAIL(m_pTexture);
 
 	return S_OK;

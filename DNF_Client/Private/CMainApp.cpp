@@ -1,9 +1,10 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "CMainApp.h"
 #include "CGameManager.h"
 #include "Packet.h"
 #include "CLoading.h"
 #include "CTitle_Scene.h"
+#include "CShader.h"
 
 USING(Client)
 USING(Engine)
@@ -39,14 +40,35 @@ HRESULT CMainApp::Initialize()
 	if (FAILED(m_pGameManager->Reaydy_Default(m_pDevice, m_pContext)))
 		return E_FAIL;
 
+	/* 화면 전체를 찍는 직교 투영 기본 카메라. 카메라가 하나도 없으면 아무것도 그려지지 않음 */
+	/* 월드 1 = 화면 1픽셀, 화면 가운데가 (0, 0). 엔진의 직교 카메라는 뷰 행렬이 단위 행렬이라 카메라 위치는 아직 반영되지 않음 */
+	CDefaultCameraObject::MAKE_DESC tCameraDesc{};
+	tCameraDesc.GameObect_Desc_strGameObjectName		= L"MainCamera";
+	tCameraDesc.CameraObjectBase_pRTVCom				= m_pGameManager->GraphicDevice_Get_RTV();
+	tCameraDesc.CameraObjectBase_pDepthStencilViewCom	= m_pGameManager->GraphicDevice_Get_DSV();
+	tCameraDesc.CameraObjectBase_eCameraUpdateDepth		= CAMERA_UPDATE_DEPTH::DEPTH_1;
+	tCameraDesc.CameraObjectBase_eCameraRenderDepth		= CAMERA_RENDER_DEPTH::DEPTH_1;
+	tCameraDesc.CameraObjectBase_eProjectonType			= PROJECTION_TYPE::ORTHOGRAPHIC;
+	tCameraDesc.CameraObjectBase_fFilmingSizeX			= static_cast<float>(WINCX);
+	tCameraDesc.CameraObjectBase_fFilmingSizeY			= static_cast<float>(WINCY);
+	tCameraDesc.CameraObjectBase_fNear					= 0.f;
+	tCameraDesc.CameraObjectBase_fFar					= 100.f;
+	tCameraDesc.eCameraType								= CAMERA_TYPE::FREE;
+	tCameraDesc.eMoveType								= MOVE_TYPE::NORMAL;
+	if (FAILED(m_pGameManager->CameraManager_MakeDefaultCamera(&tCameraDesc)))
+		return E_FAIL;
+
 	/* server off = keep running offline (values are sent once a connection exists) */
 	m_pGameManager->Net_Connect(Net::DEFAULT_SERVER_IP, Proto::SERVER_PORT);
 
-	/* Scene Register ��� */
+	if (FAILED(Ready_Shader()))
+		return E_FAIL;
+
+	/* Scene Register 등록 */
 	if (FAILED(Ready_RegisterSceneFactory()))
 		return E_FAIL;
 
-	/* �ε� ���� ���ļ� Title �� �� */
+	/* 로딩 씬을 거쳐서 Title 로 들어감 */
 	if (FAILED(Ready_Scene(SCENEID::TITLE)))
 		return E_FAIL;
 
@@ -71,6 +93,16 @@ HRESULT CMainApp::Render()
 	m_pGameManager->EndFrame();
 
 	return S_OK;
+}
+
+HRESULT CMainApp::Ready_Shader()
+{
+	/* 셰이더 생성은 DeviceContext를 씀. 로더 스레드에서 만들면 그리는 중인 메인 스레드와 Context가 겹침 */
+	/* 리소스 매니저가 원본을 소유 */
+	CShader* pShader = CShader::Create(L"../../DNF_Client/Bin/Shader/Shader_Sprite.hlsl", VTXPOSTEX().GetInputElementDesc().data(), VTXPOSTEX().GetInputElementDescSize(), m_pDevice, m_pContext);
+	NULLPTR_RETURN_EFAIL(pShader);
+
+	return m_pGameManager->ResourceManager_Add_Resource(L"Shader_Sprite", pShader);
 }
 
 HRESULT CMainApp::Ready_RegisterSceneFactory()

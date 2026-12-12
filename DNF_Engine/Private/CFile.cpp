@@ -22,7 +22,7 @@ HRESULT CFile::Initialize(const wstring& wstrPath, ComPtr<Device> pDevice, ComPt
     if (m_tInfo.wstrFileEXT == L".png" || m_tInfo.wstrFileEXT == L".jpg" || m_tInfo.wstrFileEXT == L".jpeg"
         || m_tInfo.wstrFileEXT == L".bmp" || m_tInfo.wstrFileEXT == L".dds")
     {
-        m_pTexture = static_cast<CTexture*>(CGameManager::GetInstance()->ResourceManager_Get_Resource(m_tInfo.wstrFileNameEXT,RESOURCE_TYPE::TEXTURE,false));
+        m_pTexture = CGameManager::GetInstance()->ResourceManager_Get_Resource<CTexture>(m_tInfo.wstrFileNameEXT,false);
         /* 파일이 없다면 */
         if (m_pTexture == nullptr)
         {
@@ -39,7 +39,7 @@ HRESULT CFile::Initialize(const wstring& wstrPath, ComPtr<Device> pDevice, ComPt
         wstring FileName = m_tInfo.wstrFileName;
         /* json 확장자 명일때 */
 
-        m_pTexture = static_cast<CTexture*>(CGameManager::GetInstance()->ResourceManager_Get_Resource(L".json",RESOURCE_TYPE::TEXTURE,false));
+        m_pTexture = CGameManager::GetInstance()->ResourceManager_Get_Resource<CTexture>(L".json",false);
 
         /* 모델 정보가 존재한다면 */ /* 내가 이 모델 정보를 뽑아 올때..그냥 단순모델로도 뽑고싶은데... */
         /* ,,,,흠 조진거같은데......어카지 */
@@ -50,7 +50,7 @@ HRESULT CFile::Initialize(const wstring& wstrPath, ComPtr<Device> pDevice, ComPt
             wstring EraseKey = L"_ModelInfo";
             FileName = FileName.erase(FileName.find(EraseKey),EraseKey.length());
       
-            m_pModel = static_cast<CModel*>(CGameManager::GetInstance()->ResourceManager_Get_Resource(FileName, RESOURCE_TYPE::MODEL, true));
+            m_pModel = CGameManager::GetInstance()->ResourceManager_Get_Resource<CModel>(FileName, true);
 
             if (m_pModel == nullptr)
             {
@@ -74,12 +74,12 @@ HRESULT CFile::Initialize(const wstring& wstrPath, ComPtr<Device> pDevice, ComPt
         if (m_tInfo.wstrFileEXT == L".fbx")
             m_eFileType = FILE_TYPE::MODEL;
 
-        m_pTexture = static_cast<CTexture*>(CGameManager::GetInstance()->ResourceManager_Get_Resource(m_tInfo.wstrFileEXT,RESOURCE_TYPE::TEXTURE,false));
+        m_pTexture = CGameManager::GetInstance()->ResourceManager_Get_Resource<CTexture>(m_tInfo.wstrFileEXT,false);
     }
     if (m_pTexture == nullptr)
     {
         wstring wstrEXT = L"NoImage";
-        m_pTexture = static_cast<CTexture*>(CGameManager::GetInstance()->ResourceManager_Get_Resource(wstrEXT, RESOURCE_TYPE::TEXTURE, false));
+        m_pTexture = CGameManager::GetInstance()->ResourceManager_Get_Resource<CTexture>(wstrEXT, false);
     }
 
 

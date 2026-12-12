@@ -448,9 +448,9 @@ void CGameManager::CGraphicDevice_Set_ScissorRectsOrigin()
 
 #pragma region ResourceManager
 
-CResource* CGameManager::ResourceManager_Get_Resource(const wstring& wstrKey, RESOURCE_TYPE eResourceType, bool isCopy, void* pArg)
+CResource* CGameManager::ResourceManager_Get_Resource_ByType(type_index tType, const wstring& wstrKey, bool isCopy, void* pArg)
 {
-	return m_pResourceManager->Get_Resource(wstrKey, eResourceType, isCopy, pArg);
+	return m_pResourceManager->Get_Resource(tType, wstrKey, isCopy, pArg);
 }
 
 HRESULT CGameManager::ResourceManager_Add_Resource(const wstring& wstrKey, CResource* pResource)

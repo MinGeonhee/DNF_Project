@@ -19,9 +19,6 @@
     <Filter Include="10. Anim\01. Tool">
       <UniqueIdentifier>{7e2b9d4c-1f5a-4b3e-8c6d-0a9f2e7b5c41}</UniqueIdentifier>
     </Filter>
-    <Filter Include="13. Packer">
-      <UniqueIdentifier>{b6d3f0a2-7c41-4e9b-a5d8-2f1c9e6b4a73}</UniqueIdentifier>
-    </Filter>
     <Filter Include="14. Simulation">
       <UniqueIdentifier>{c2feb59f-c90c-4331-a520-c319ff57a20c}</UniqueIdentifier>
     </Filter>
@@ -33,6 +30,15 @@
     </Filter>
     <Filter Include="98. pch">
       <UniqueIdentifier>{90ab7210-02b6-45c3-ba42-cfdc81521a37}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="10. Anim\13. Packer">
+      <UniqueIdentifier>{b6d3f0a2-7c41-4e9b-a5d8-2f1c9e6b4a73}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="14. Npk">
+      <UniqueIdentifier>{8f4e2b6a-1d37-4c95-b2a8-5e9c7d3f1a60}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="15. Character">
+      <UniqueIdentifier>{2c9a5e71-4b3d-4f8a-9e06-7d1b3a5c8f42}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -90,11 +96,32 @@
     <ClInclude Include="..\Public\CToolShell.h">
       <Filter>01. Framework</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CCharacterTool.h">
+      <Filter>15. Character</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CPackTool.h">
-      <Filter>13. Packer</Filter>
+      <Filter>10. Anim\13. Packer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Bc7Prep.h">
+      <Filter>14. Npk</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\ImgFile.h">
+      <Filter>14. Npk</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Inflate.h">
+      <Filter>14. Npk</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\NpkFile.h">
+      <Filter>14. Npk</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\Oodle.h">
+      <Filter>14. Npk</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CNpkSource.h">
+      <Filter>10. Anim\13. Packer</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CSpritePacker.h">
-      <Filter>13. Packer</Filter>
+      <Filter>10. Anim\13. Packer</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CSimulationTool.h">
       <Filter>14. Simulation</Filter>
@@ -155,11 +182,32 @@
     <ClCompile Include="..\Private\CToolShell.cpp">
       <Filter>01. Framework</Filter>
     </ClCompile>
+    <ClCompile Include="..\Private\CCharacterTool.cpp">
+      <Filter>15. Character</Filter>
+    </ClCompile>
     <ClCompile Include="..\Private\CPackTool.cpp">
-      <Filter>13. Packer</Filter>
+      <Filter>10. Anim\13. Packer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\Bc7Prep.cpp">
+      <Filter>14. Npk</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\ImgFile.cpp">
+      <Filter>14. Npk</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\Inflate.cpp">
+      <Filter>14. Npk</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\NpkFile.cpp">
+      <Filter>14. Npk</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\Oodle.cpp">
+      <Filter>14. Npk</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CNpkSource.cpp">
+      <Filter>10. Anim\13. Packer</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CSpritePacker.cpp">
-      <Filter>13. Packer</Filter>
+      <Filter>10. Anim\13. Packer</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CSimulationTool.cpp">
       <Filter>14. Simulation</Filter>

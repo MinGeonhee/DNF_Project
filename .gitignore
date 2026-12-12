@@ -429,4 +429,9 @@ Docs/ref/
 
 # Not redistributable: extracted game assets (keep local copies)
 Resource/Character/
+Resource/Avatar/
+Rabi_Resource/
 imperialknight_*.txt
+
+# GPL v3 (ooz, Oodle 해제). 저장소에 올리지 않고 팀 안에서 따로 공유한다
+Library/ooz/

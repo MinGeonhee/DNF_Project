@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CBase.h"
 
@@ -20,6 +20,7 @@ public:
 	void						Update(float DT);
 	HRESULT						Render();
 private:
+	HRESULT						Ready_Shader();		/* 모든 씬이 같이 쓰는 셰이더. 로더 스레드가 아니라 여기(메인 스레드)에서 만듦 */
 	HRESULT						Ready_RegisterSceneFactory();
 	HRESULT						Ready_Scene(SCENEID eType);
 

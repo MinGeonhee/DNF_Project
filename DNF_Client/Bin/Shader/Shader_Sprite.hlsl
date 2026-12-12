@@ -1,7 +1,13 @@
 #include "../../../Shader/Default.hlsl"
 
-/* 2D sprite quad : world (pixel units) -> g_matCanvas (ortho). Alpha blend, no cull (X flip)            */
+/* 2D sprite quad : world (pixel units) -> g_matViewProj (camera). Alpha blend, no cull (X flip)            */
 /* Depth buffer decides front / back. Transparent pixels are discarded so they do not write depth.     */
+
+/* Area inside the sheet (u0, v0, u1, v1). Default = whole texture */
+cbuffer g_SpriteBuffer
+{
+    float4 g_vUVRect = { 0.f, 0.f, 1.f, 1.f };
+};
 
 struct VS_IN
 {
@@ -20,8 +26,8 @@ VS_OUT VS_MAIN(VS_IN In)
     VS_OUT Out;
 
     vector vPosition = mul(vector(In.vPosition, 1.f), g_matWorld);
-    Out.vPosition = mul(vPosition, g_matCanvas);
-    Out.vTexcoord = In.vTexcoord;
+    Out.vPosition = mul(vPosition, g_matViewProj);
+    Out.vTexcoord = lerp(g_vUVRect.xy, g_vUVRect.zw, In.vTexcoord);
 
     return Out;
 }

@@ -19,7 +19,10 @@
 #define Box      1   
 #define RotBox   2
 
-int g_ColliderType = { 0.f };
+cbuffer g_ColliderTypeBuffer
+{
+    int g_ColliderType = { 0.f };
+};
 
 cbuffer g_ColliderBufferBox
 {

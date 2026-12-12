@@ -27,8 +27,8 @@ extern HWND			g_hWnd;
 extern HINSTANCE	g_hInst;
 
 // 툴 창 = 백버퍼 = 게임 해상도 (고정, 16:9). TOOL.md 5절
-constexpr unsigned int TOOL_WINCX = 1600;
-constexpr unsigned int TOOL_WINCY = 900;
+constexpr unsigned int TOOL_WINCX = 2560;
+constexpr unsigned int TOOL_WINCY = 1440;
 
 NS_BEGIN(Tool)
 // 엔진 씬은 툴 전체에 하나만 쓴다 (TOOL.md 4절 임시 구조)

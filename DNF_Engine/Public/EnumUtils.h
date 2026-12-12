@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "Engine_Define.h"
 
 
@@ -109,6 +109,10 @@ public:
 	/* Collider Type */
 	static COLLIDER_TYPE		COLLIDER_TYPE_String_To_Enum(CONST string& strType);
 	static string				COLLIDER_TYPE_Enum_To_String(COLLIDER_TYPE eType);
+
+	/* Avatar Type : character.json 의 부위 키 이름 (Skin, Hair ...). enum 이름과 같은 글자 */
+	static AVATAR_TYPE			AVATAR_TYPE_String_To_Enum(CONST string& strType);
+	static string				AVATAR_TYPE_Enum_To_String(AVATAR_TYPE eType);
 
 
 	template<class T>

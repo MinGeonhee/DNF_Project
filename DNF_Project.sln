@@ -14,6 +14,9 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ServerLib", "ServerLib\Default\ServerLib.vcxproj", "{1FD4AA7B-43A7-42FE-AC75-6CC15B508A3B}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DNF_Tool", "DNF_Tool\Default\DNF_Tool.vcxproj", "{1E24FFBA-2B41-47BA-B839-6575CB34D1A4}"
+	ProjectSection(ProjectDependencies) = postProject
+		{0F2942CC-D70C-4CFA-80CF-B8D2F57F17EF} = {0F2942CC-D70C-4CFA-80CF-B8D2F57F17EF}
+	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SharedLib", "SharedLib\Default\SharedLib.vcxproj", "{492648BA-F1D6-46FC-BBC0-21169745F526}"
 EndProject

@@ -41,7 +41,7 @@ HRESULT CNavigation::Clone_Initialize(void* pArg)
 	m_vecCell = CGameManager::GetInstance()->CellManager_Get_Cells(m_wstrKey);
 
 #ifdef _DEBUG
-	m_pShader = static_cast<CShader*>(CGameManager::GetInstance()->ResourceManager_Get_Resource(L"Shader_Cell", RESOURCE_TYPE::SHADER, false));
+	m_pShader = CGameManager::GetInstance()->ResourceManager_Get_Resource<CShader>(L"Shader_Cell", false);
 #endif // _DEBUG
 	return S_OK;
 }

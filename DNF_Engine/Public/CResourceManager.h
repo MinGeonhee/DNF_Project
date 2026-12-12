@@ -17,7 +17,7 @@ private:
 	virtual ~CResourceManager() {}
 
 private:
-	CResource* Find_Resrouce(const wstring& wstrKey, RESOURCE_TYPE eResourceType);
+	CResource* Find_Resrouce(type_index tType, const wstring& wstrKey);
 
 	HRESULT		Ready_Default_Shader();
 	HRESULT		Ready_Default_Texture();
@@ -30,10 +30,10 @@ public:
 
 
 
-	CResource* Get_Resource(const wstring& wstrKey, RESOURCE_TYPE eResourceType, bool isCopy, void* pArg = nullptr);
+	CResource* Get_Resource(type_index tType, const wstring& wstrKey, bool isCopy, void* pArg = nullptr);
 	HRESULT    Add_Resource(const wstring& wstrKey, CResource* pResource);
 private:
-	array<unordered_map<wstring, CResource*>, Cast_Uint(RESOURCE_TYPE::END)>	m_arrayResourceUMap;
+	unordered_map<type_index, unordered_map<wstring, CResource*>>	m_umapResource;
 private:
 	CGameManager*			m_pGameManager;
 

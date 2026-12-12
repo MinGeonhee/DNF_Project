@@ -1,12 +1,15 @@
 ﻿#include "pch.h"
 #include "CAnimSpriteSet.h"
 
+#include "CSpriteSheet.h"
 #include "CTexture.h"
 
 USING(Tool)
 
 namespace
 {
+	const string SHEET_SUFFIX_FIRST = "_0.png";
+
 	wstring Utf8_To_Wide(const string& strText)
 	{
 		if (strText.empty())
@@ -24,6 +27,29 @@ namespace
 		iOutA = tArray.at(0).get<int32_t>();
 		iOutB = tArray.at(1).get<int32_t>();
 	}
+
+	// 시트 한 장의 픽셀 크기 (UV 계산용)
+	Float2 Get_SheetSize(ID3D11ShaderResourceView* pSRV)
+	{
+		ComPtr<ID3D11Resource> pResource;
+		pSRV->GetResource(pResource.GetAddressOf());
+		ComPtr<ID3D11Texture2D> pTexture2D;
+		if (FAILED(pResource.As(&pTexture2D)))
+			return Float2(1.f, 1.f);
+
+		D3D11_TEXTURE2D_DESC tDesc{};
+		pTexture2D->GetDesc(&tDesc);
+		return Float2(static_cast<float>(tDesc.Width), static_cast<float>(tDesc.Height));
+	}
+
+	// json에 적힌 그대로의 프레임 (픽셀). 시트 크기를 알아야 UV로 바꿀 수 있어 잠깐 들고 있는다
+	struct RAW_FRAME
+	{
+		bool	bValid{ false };	// false = 빈 프레임 (null)
+		int32_t	iSheet{ 0 };
+		int32_t	iSrcX{ 0 }, iSrcY{ 0 }, iSrcW{ 0 }, iSrcH{ 0 };
+		int32_t	iOriginX{ 0 }, iOriginY{ 0 };
+	};
 }
 
 CAnimSpriteSet::CAnimSpriteSet(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
@@ -49,7 +75,7 @@ bool CAnimSpriteSet::Load(const wstring& wstrJsonPath, string* pOutError)
 	string strName;
 	int32_t iCanvasW = 0, iCanvasH = 0, iPivotX = 0, iPivotY = 0;
 	vector<string> vecSheetNames;
-	vector<FRAME> vecFrames;
+	vector<RAW_FRAME> vecRawFrames;
 	try
 	{
 		std::ifstream tFile(tJsonPath);
@@ -63,7 +89,7 @@ bool CAnimSpriteSet::Load(const wstring& wstrJsonPath, string* pOutError)
 
 		for (const json& tFrame : tRoot.at("frames"))
 		{
-			FRAME tOut;
+			RAW_FRAME tOut;
 			if (!tFrame.is_null())
 			{
 				const json& tSrc = tFrame.at("src");
@@ -76,9 +102,9 @@ bool CAnimSpriteSet::Load(const wstring& wstrJsonPath, string* pOutError)
 				Read_Int2(tFrame.at("origin"), tOut.iOriginX, tOut.iOriginY);
 
 				if (tOut.iSheet < 0 || tOut.iSheet >= static_cast<int32_t>(vecSheetNames.size()))
-					return Fail(std::to_string(vecFrames.size()) + "번 프레임의 sheet 번호가 범위를 벗어났습니다");
+					return Fail(std::to_string(vecRawFrames.size()) + "번 프레임의 sheet 번호가 범위를 벗어났습니다");
 			}
-			vecFrames.push_back(tOut);
+			vecRawFrames.push_back(tOut);
 		}
 	}
 	catch (const json::exception& tException)
@@ -86,51 +112,66 @@ bool CAnimSpriteSet::Load(const wstring& wstrJsonPath, string* pOutError)
 		return Fail(string("json 형식 오류: ") + tException.what());
 	}
 
-	if (vecFrames.empty())
+	if (vecRawFrames.empty())
 		return Fail("프레임이 없습니다");
+	if (vecSheetNames.empty())
+		return Fail("시트가 없습니다");
 
-	// 2) 시트 텍스처 올리기 (json과 같은 폴더 기준)
-	vector<SHEET> vecSheets;
-	for (const string& strSheetName : vecSheetNames)
+	// 2) 시트 텍스처 올리기 (json과 같은 폴더 기준).
+	// 엔진 CTexture는 "<앞부분>_%d.png" 꼴 하나로 여러 장을 읽으므로, 시트 이름이 패커 규칙(<이름>_0.png, _1.png ...)인지 확인한다
+	const string& strFirst = vecSheetNames.front();
+	if (strFirst.size() <= SHEET_SUFFIX_FIRST.size() || 0 != strFirst.compare(strFirst.size() - SHEET_SUFFIX_FIRST.size(), SHEET_SUFFIX_FIRST.size(), SHEET_SUFFIX_FIRST))
+		return Fail("시트 이름이 <이름>_0.png 꼴이 아닙니다: " + strFirst);
+
+	const string strPrefix = strFirst.substr(0, strFirst.size() - SHEET_SUFFIX_FIRST.size());
+	for (size_t i = 0; i < vecSheetNames.size(); ++i)
 	{
-		const path tSheetPath = tJsonPath.parent_path() / Utf8_To_Wide(strSheetName);
-		const wstring wstrSheetPath = tSheetPath.wstring();
+		if (vecSheetNames[i] != strPrefix + "_" + std::to_string(i) + ".png")
+			return Fail("시트 이름이 번호 순서(<이름>_번호.png)가 아닙니다: " + vecSheetNames[i]);
 
 		// CTexture::Create는 실패하면 메시지 박스를 띄우므로 미리 걸러 낸다.
 		// 경로를 서식 문자열로 쓰므로(wsprintf) '%'가 들어간 경로도 막는다
-		if (!exists(tSheetPath) || wstring::npos != wstrSheetPath.find(L'%'))
-		{
-			Release_Sheets(vecSheets);
-			return Fail("시트 파일이 없거나 경로에 '%'가 있습니다: " + strSheetName);
-		}
-
-		SHEET tSheet;
-		tSheet.pTexture = CTexture::Create(wstrSheetPath, 1, m_pDevice, m_pContext);
-		if (nullptr == tSheet.pTexture)
-		{
-			Release_Sheets(vecSheets);
-			return Fail("시트를 읽지 못했습니다: " + strSheetName);
-		}
-		tSheet.pSRV = tSheet.pTexture->GetShaderResourceView(0);
-
-		// UV 계산에 시트 크기가 필요하다
-		ComPtr<ID3D11Resource> pResource;
-		tSheet.pSRV->GetResource(pResource.GetAddressOf());
-		ComPtr<ID3D11Texture2D> pTexture2D;
-		if (SUCCEEDED(pResource.As(&pTexture2D)))
-		{
-			D3D11_TEXTURE2D_DESC tDesc{};
-			pTexture2D->GetDesc(&tDesc);
-			tSheet.fWidth = static_cast<float>(tDesc.Width);
-			tSheet.fHeight = static_cast<float>(tDesc.Height);
-		}
-		vecSheets.push_back(tSheet);
+		const path tSheetPath = tJsonPath.parent_path() / Utf8_To_Wide(vecSheetNames[i]);
+		if (!exists(tSheetPath) || wstring::npos != tSheetPath.wstring().find(L'%'))
+			return Fail("시트 파일이 없거나 경로에 '%'가 있습니다: " + vecSheetNames[i]);
 	}
 
-	// 3) 모두 성공: 교체
-	Release_Sheets(m_vecSheets);
-	m_vecSheets = std::move(vecSheets);
-	m_vecFrames = std::move(vecFrames);
+	const wstring wstrPattern = (tJsonPath.parent_path() / (Utf8_To_Wide(strPrefix) + L"_%d.png")).wstring();
+	CTexture* pTexture = CTexture::Create(wstrPattern, static_cast<uint32>(vecSheetNames.size()), m_pDevice, m_pContext);
+	if (nullptr == pTexture)
+		return Fail("시트를 읽지 못했습니다: " + strFirst);
+
+	// 3) 엔진 CSpriteSheet에 넘길 값 만들기: 픽셀 영역 -> UV, origin - pivot -> 기준점에서의 거리 (FORMAT.md 1절)
+	vector<Float2> vecSheetSizes;
+	for (uint32 i = 0; i < pTexture->Get_TextureCnt(); ++i)
+		vecSheetSizes.push_back(Get_SheetSize(pTexture->GetShaderResourceView(i)));
+
+	CSpriteSheet::PROTO_DESC tSheetDesc;
+	tSheetDesc.pTexture = pTexture;
+	for (const RAW_FRAME& tRaw : vecRawFrames)
+	{
+		SPRITE_FRAME tFrame;
+		if (tRaw.bValid)
+		{
+			const Float2& vSheetSize = vecSheetSizes[static_cast<size_t>(tRaw.iSheet)];
+			tFrame.isValid = true;
+			tFrame.iSheet = static_cast<uint32>(tRaw.iSheet);
+			tFrame.vUVRect = Float4(tRaw.iSrcX / vSheetSize.x, tRaw.iSrcY / vSheetSize.y,
+				(tRaw.iSrcX + tRaw.iSrcW) / vSheetSize.x, (tRaw.iSrcY + tRaw.iSrcH) / vSheetSize.y);
+			tFrame.vSize = Float2(static_cast<float>(tRaw.iSrcW), static_cast<float>(tRaw.iSrcH));
+			tFrame.vOffset = Float2(static_cast<float>(tRaw.iOriginX - iPivotX), static_cast<float>(tRaw.iOriginY - iPivotY));
+		}
+		tSheetDesc.vecFrames.push_back(tFrame);
+	}
+
+	CSpriteSheet* pSheet = CSpriteSheet::Create(m_pDevice, m_pContext, &tSheetDesc);
+	Safe_Release(pTexture);		// 시트가 AddRef 했다
+	if (nullptr == pSheet)
+		return Fail("스프라이트 시트를 만들지 못했습니다");
+
+	// 4) 모두 성공: 교체
+	Safe_Release(m_pSheet);
+	m_pSheet = pSheet;
 	m_strName = strName;
 	m_iCanvasWidth = iCanvasW;
 	m_iCanvasHeight = iCanvasH;
@@ -142,75 +183,51 @@ bool CAnimSpriteSet::Load(const wstring& wstrJsonPath, string* pOutError)
 
 void CAnimSpriteSet::Unload()
 {
-	Release_Sheets(m_vecSheets);
-	m_vecFrames.clear();
+	Safe_Release(m_pSheet);
 	m_strName.clear();
 }
 
-bool CAnimSpriteSet::Get_Frame(int32_t iIndex, ANIM_SPRITE_FRAME& tOutFrame) const
+int32_t CAnimSpriteSet::Get_FrameCount() const
 {
-	if (iIndex < 0 || iIndex >= Get_FrameCount())
-		return false;
-
-	const FRAME& tFrame = m_vecFrames[static_cast<size_t>(iIndex)];
-	if (!tFrame.bValid)
-		return false;
-
-	const SHEET& tSheet = m_vecSheets[static_cast<size_t>(tFrame.iSheet)];
-	tOutFrame.pSRV = tSheet.pSRV;
-	tOutFrame.fU0 = static_cast<float>(tFrame.iSrcX) / tSheet.fWidth;
-	tOutFrame.fV0 = static_cast<float>(tFrame.iSrcY) / tSheet.fHeight;
-	tOutFrame.fU1 = static_cast<float>(tFrame.iSrcX + tFrame.iSrcW) / tSheet.fWidth;
-	tOutFrame.fV1 = static_cast<float>(tFrame.iSrcY + tFrame.iSrcH) / tSheet.fHeight;
-	tOutFrame.iWidth = tFrame.iSrcW;
-	tOutFrame.iHeight = tFrame.iSrcH;
-	tOutFrame.iOriginX = tFrame.iOriginX;
-	tOutFrame.iOriginY = tFrame.iOriginY;
-	return true;
+	return nullptr != m_pSheet ? static_cast<int32_t>(m_pSheet->Get_FrameCnt()) : 0;
 }
 
 bool CAnimSpriteSet::Is_EmptyFrame(int32_t iIndex) const
 {
-	return iIndex >= 0 && iIndex < Get_FrameCount() && !m_vecFrames[static_cast<size_t>(iIndex)].bValid;
+	return iIndex >= 0 && iIndex < Get_FrameCount() && nullptr == m_pSheet->Get_Frame(static_cast<uint32>(iIndex));
+}
+
+void CAnimSpriteSet::Set_PivotOffset(int32_t iX, int32_t iY)
+{
+	m_iPivotOffsetX = iX;
+	m_iPivotOffsetY = iY;
 }
 
 bool CAnimSpriteSet::Build_DrawCmd(int32_t iIndex, float fPivotX, float fPivotY, bool bFlip, TOOL_SPRITE_DRAW& tOutDraw) const
 {
-	ANIM_SPRITE_FRAME tFrame;
-	if (!Get_Frame(iIndex, tFrame))
+	if (nullptr == m_pSheet || iIndex < 0)
 		return false;
 
-	// 피벗이 캐릭터 위치. 그림은 (origin - pivot)만큼 떨어진 곳에 src 크기로 놓는다
-	const float fOffsetX = static_cast<float>(tFrame.iOriginX - m_iPivotX);
-	const float fOffsetY = static_cast<float>(tFrame.iOriginY - m_iPivotY);
-	const float fWidth = static_cast<float>(tFrame.iWidth);
-	const float fHeight = static_cast<float>(tFrame.iHeight);
+	const SPRITE_FRAME* pFrame = m_pSheet->Get_Frame(static_cast<uint32>(iIndex));
+	if (nullptr == pFrame)
+		return false;
 
-	tOutDraw.pSRV = tFrame.pSRV;
-	// 반전: 피벗 세로선 기준으로 위치를 뒤집고 UV 좌우도 바꾼다
-	tOutDraw.fX = bFlip ? fPivotX - (fOffsetX + fWidth) : fPivotX + fOffsetX;
-	tOutDraw.fY = fPivotY + fOffsetY;
-	tOutDraw.fWidth = fWidth;
-	tOutDraw.fHeight = fHeight;
-	tOutDraw.fU0 = bFlip ? tFrame.fU1 : tFrame.fU0;
-	tOutDraw.fU1 = bFlip ? tFrame.fU0 : tFrame.fU1;
-	tOutDraw.fV0 = tFrame.fV0;
-	tOutDraw.fV1 = tFrame.fV1;
+	// 주인의 월드: 피벗 위치에 서 있고, 툴 월드는 y 아래가 +라 y를 뒤집는다 (엔진 계산은 y 위가 +).
+	// 반전은 x 크기 -1 (피벗 세로선 기준으로 뒤집힌다)
+	Float4x4 matOwner{};
+	XMStoreFloat4x4(&matOwner, XMMatrixScaling(bFlip ? -1.f : 1.f, -1.f, 1.f) * XMMatrixTranslation(fPivotX, fPivotY, 0.f));
+
+	tOutDraw.pSRV = m_pSheet->Get_Texture()->GetShaderResourceView(pFrame->iSheet);
+	tOutDraw.vUVRect = pFrame->vUVRect;
+	tOutDraw.matWorld = m_pSheet->Get_FrameWorld(*pFrame, matOwner, Float2(static_cast<float>(m_iPivotOffsetX), static_cast<float>(m_iPivotOffsetY)));
 	return true;
-}
-
-void CAnimSpriteSet::Release_Sheets(vector<SHEET>& vecSheets)
-{
-	for (SHEET& tSheet : vecSheets)
-		Safe_Release(tSheet.pTexture);
-	vecSheets.clear();
 }
 
 void CAnimSpriteSet::Free()
 {
 	__super::Free();
 
-	Release_Sheets(m_vecSheets);
+	Safe_Release(m_pSheet);
 }
 
 CAnimSpriteSet* CAnimSpriteSet::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)

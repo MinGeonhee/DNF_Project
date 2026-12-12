@@ -51,7 +51,14 @@ namespace Engine
 		END,
 	};
 	enum class MAKE_TYPE { PROTOTYPE, CLONE , END};
-	enum class RESOURCE_TYPE { TEXTURE , SHADER , MODEL , MATERIAL , END };
+	enum class RESOURCE_TYPE { TEXTURE , SHADER , MODEL , MATERIAL , SPRITESHEET , CLIP , END };
+	/* 아바타 부위 (CAvatar가 부위를 구분하는 키). 툴 character.json의 "type"과 같은 이름 */
+	/* 원작 sprite/character/<직업>/equipment/avatar 아래 폴더 9개 + 무기(equipment/weapon) */
+	enum class AVATAR_TYPE { Skin , Hair , Cap , Face , Neck , Coat , Pants , Belt , Shoes , Weapon , END };
+	/* 캐릭터 타입 (CCharacter) */
+	enum class CHARACTER_TYPE { Player, Monster, NPC, END };
+	/* 캐릭터 State (CStateMachine의 Key). 직업과 무관한 공용 목록. State를 만들 때마다 추가 */
+	enum class CHARACTER_STATE { Idle, Walk, Run, END };
 
 	/* 카메라 관련 */
 	enum class PROJECTION_TYPE { PERSPECTIVE, ORTHOGRAPHIC, END };

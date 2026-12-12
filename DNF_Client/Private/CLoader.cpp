@@ -1,14 +1,105 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "CLoader.h"
 #include "CGameManager.h"
-#include "CShader.h"
 #include "CTexture.h"
 #include "CSpriteAnimation.h"
-#include "CAvatar.h"
+#include "CClip.h"
+#include "CSpriteSheet.h"
 #include "CCharacter.h"
+#include "CAvatar.h"
+#include "CCharacterFile.h"
+#include "CClipFile.h"
+#include "CStateMachine.h"
+#include "CPlayerState_Idle.h"
+#include "CPlayerState_Walk.h"
+#include "CPlayerState_Run.h"
 
 USING(Client)
 USING(Engine)
+
+namespace
+{
+	/* 시트 한 장의 픽셀 크기 (UV 계산용) */
+	Float2 Get_SheetSize(ShaderResourceView* pSRV)
+	{
+		ComPtr<ID3D11Resource> pResource;
+		pSRV->GetResource(pResource.GetAddressOf());
+		ComPtr<ID3D11Texture2D> pTexture2D;
+		if (FAILED(pResource.As(&pTexture2D)))
+			return Float2(1.f, 1.f);
+
+		D3D11_TEXTURE2D_DESC tDesc{};
+		pTexture2D->GetDesc(&tDesc);
+		return Float2(static_cast<float>(tDesc.Width), static_cast<float>(tDesc.Height));
+	}
+
+	/* 패커가 만든 sprite.json을 읽어 CSpriteSheet 리소스를 만듦 (형식 : Docs/FORMAT.md 1절). 실패하면 nullptr */
+	/* TODO : 툴 CAnimSpriteSet::Load와 같은 계산. 공용 로직 자리가 생기면 그쪽으로 옮기고 툴도 같은 함수를 쓰게 할 것 */
+	/* 기준점(피벗)은 굽지 않음 : vOffset = origin (캔버스 좌표) 그대로. 기준점은 그릴 때 CAvatarParts가 정함 */
+	CSpriteSheet* Create_SpriteSheet(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, const wstring& wstrJsonPath)
+	{
+		const std::filesystem::path tJsonPath(wstrJsonPath);
+		std::ifstream tFile(tJsonPath);
+		if (!tFile.is_open())
+			return nullptr;
+
+		CTexture*		pTexture{ nullptr };
+		CSpriteSheet*	pSheet{ nullptr };
+		try
+		{
+			const json	tRoot	= json::parse(tFile);
+			const json&	tSheets	= tRoot.at("sheets");
+
+			/* 시트 이름은 <이름>_0.png, _1.png ... : CTexture는 "<이름>_%d.png" 하나로 여러 장을 읽음 */
+			const string	strFirst	= tSheets.at(0).get<string>();
+			const string	strSuffix	= "_0.png";
+			if (strFirst.size() <= strSuffix.size() || 0 != strFirst.compare(strFirst.size() - strSuffix.size(), strSuffix.size(), strSuffix))
+				return nullptr;
+
+			const wstring wstrPrefix = String_To_WString(strFirst.substr(0, strFirst.size() - strSuffix.size()));
+			pTexture = CTexture::Create((tJsonPath.parent_path() / (wstrPrefix + L"_%d.png")).wstring(), Cast_Uint(tSheets.size()), pDevice, pContext);
+			if (nullptr == pTexture)
+				return nullptr;
+
+			vector<Float2> vecSheetSizes;
+			for (uint32 i = 0; i < pTexture->Get_TextureCnt(); ++i)
+				vecSheetSizes.push_back(Get_SheetSize(pTexture->GetShaderResourceView(i)));
+
+			/* 픽셀 영역 -> UV, origin -> 캔버스에서 조각 왼쪽 위 위치. null은 빈 프레임 */
+			CSpriteSheet::PROTO_DESC tSheetDesc;
+			tSheetDesc.pTexture = pTexture;
+			for (const json& tFrame : tRoot.at("frames"))
+			{
+				SPRITE_FRAME tOut;
+				if (!tFrame.is_null())
+				{
+					const json&		tSrc	= tFrame.at("src");
+					const float		fX		= tSrc.at(0).get<float>();
+					const float		fY		= tSrc.at(1).get<float>();
+					const float		fW		= tSrc.at(2).get<float>();
+					const float		fH		= tSrc.at(3).get<float>();
+					const Float2&	vSheet	= vecSheetSizes.at(tFrame.at("sheet").get<uint32>());	/* 범위 밖이면 예외 -> 아래 catch */
+
+					tOut.isValid	= true;
+					tOut.iSheet		= tFrame.at("sheet").get<uint32>();
+					tOut.vUVRect	= Float4(fX / vSheet.x, fY / vSheet.y, (fX + fW) / vSheet.x, (fY + fH) / vSheet.y);
+					tOut.vSize		= Float2(fW, fH);
+					tOut.vOffset	= Float2(tFrame.at("origin").at(0).get<float>(), tFrame.at("origin").at(1).get<float>());
+				}
+				tSheetDesc.vecFrames.push_back(tOut);
+			}
+
+			pSheet = CSpriteSheet::Create(pDevice, pContext, &tSheetDesc);
+		}
+		catch (const std::exception&)	/* json 형식 오류, 없는 시트 번호 */
+		{
+			pSheet = nullptr;
+		}
+
+		Safe_Release(pTexture);		/* 시트가 AddRef 했음 */
+		return pSheet;
+	}
+}
 
 CLoader::CLoader(ComPtr<Device> pDevice, ComPtr<DeviceContext> pDeviceContext)
 	: m_pDevice(pDevice), m_pDeviceContext(pDeviceContext), m_isFinished(false)
@@ -21,7 +112,7 @@ HRESULT CLoader::Initialize(const CreateScene_Desc& tCreateSceneDesc)
 {
 	m_tCreateSceneInfo = tCreateSceneDesc;
 
-	/* �ε� ������ ����. �����⸦ ��ٸ��� ���� Free �� join */
+	/* 로딩 스레드 시작. 끝나기를 기다리는 것은 Free 의 join */
 	m_Thread = std::thread([this]() { Loading(); });
 
 	return S_OK;
@@ -29,7 +120,7 @@ HRESULT CLoader::Initialize(const CreateScene_Desc& tCreateSceneDesc)
 
 HRESULT CLoader::Loading()
 {
-	/* Device, Context �� D11 ���� Com ��ü�� �� �����忡�� ���� ���� �ݵ�� �ʱ�ȭ */
+	/* Device, Context 등 D11 관련 Com 객체를 이 스레드에서 쓰기 전에 반드시 초기화 */
 	CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
 	HRESULT hr = { E_FAIL };
@@ -58,16 +149,30 @@ HRESULT CLoader::Loading()
 
 HRESULT CLoader::Loading_Title()
 {
-	m_iMaxWorkCount = 5;
+	/* 제국기사 character.json. 파일 형식은 엔진 CCharacterFile만 앎. 경로는 전체 경로로, 레이어는 그리는 순서(z)로 줄 세워져 나옴 */
+	CHARACTER_DATA tCharacterData;
+	if (!CCharacterFile::Load(L"../../Data/Character/Imperialknight.character.json", tCharacterData) || tCharacterData.vecAvatars.empty())
+		return E_FAIL;
+
+	/* 제국기사 클립. 파일 형식은 엔진 CClipFile만 앎 */
+	vector<CLIP_DATA> vecClipData;
+	if (!CClipFile::Load(L"../../Data/Clip/Imperialknight.clip.json", vecClipData) || vecClipData.empty())
+		return E_FAIL;
+
+	m_iMaxWorkCount = 4 + Cast_Int(tCharacterData.vecAvatars.size());	/* 재생기 + 상태 머신 + 아바타 + 캐릭터 프로토타입 + 시트들 */
 
 #pragma region Component Prototype
 
-	/* Ŭ�� ǥ�� ����� ������Ÿ���� ����. TODO : Tool�� ���� json���� �о� ���� ���� �۾� */
+	/* 클립은 리소스(CClip). 재생기 프로토타입은 Tag로 받아 감. Tag와 클립 이름은 같은 글자 (ik_Idle ...) */
 	CSpriteAnimation::PROTO_DESC tSpriteAnimDesc{};
-	tSpriteAnimDesc.vecClip = {
-		CLIP{ L"Idle", { 0, 1, 2, 3 }, 6.f },
-		CLIP{ L"Walk", { 10, 11, 12, 13, 14, 15, 16, 17 }, 12.f },
-	};
+	for (const CLIP_DATA& tClip : vecClipData)
+	{
+		CClip* pClip = CClip::Create(tClip.wstrName, tClip.vecFrames, tClip.fFPS, tClip.isLoop, m_pDevice, m_pDeviceContext);
+		NULLPTR_RETURN_EFAIL(pClip);
+		if (FAILED(m_pGameManager->ResourceManager_Add_Resource(tClip.wstrName, pClip)))
+			return E_FAIL;
+		tSpriteAnimDesc.vecClipTags.push_back(tClip.wstrName);
+	}
 
 	CSpriteAnimation* pProtoAnim = CSpriteAnimation::Create(m_pDevice, m_pDeviceContext, &tSpriteAnimDesc);
 	NULLPTR_RETURN_EFAIL(pProtoAnim);
@@ -75,21 +180,65 @@ HRESULT CLoader::Loading_Title()
 		return E_FAIL;
 	++m_iCurWorkCount;
 
+	/* 플레이어 상태 머신. State 클래스는 모든 직업이 같이 쓰고, 직업마다 다른 것은 여기서 넘기는 (Clip, Action) 짝 */
+	/* TODO : 짝을 character.json 에서 읽어 오기. Action 은 아직 없어서 비워 둠 */
+	CCharacterState::MAKE_DESC tIdleDesc{}, tWalkDesc{}, tRunDesc{};
+	tIdleDesc.vecClipPlay	= { { L"ik_Idle", L"" } };	/* 0번 = 기본 대기. 뒤에 더 넣으면 가끔 섞여 나옴 */
+	tWalkDesc.vecClipPlay	= { { L"ik_Walk", L"" } };
+	tRunDesc.vecClipPlay	= { { L"ik_Run",  L"" } };
+
+	CStateMachine::PROTO_DESC tStateMachineDesc{};
+	tStateMachineDesc.vecStateData = {
+		{ CPlayerState_Idle::Create(tIdleDesc),	Cast_Uint(CHARACTER_STATE::Idle) },
+		{ CPlayerState_Walk::Create(tWalkDesc),	Cast_Uint(CHARACTER_STATE::Walk) },
+		{ CPlayerState_Run::Create(tRunDesc),	Cast_Uint(CHARACTER_STATE::Run) },
+	};
+
+	/* 넘긴 State 는 머신 프로토타입이 소유 */
+	CStateMachine* pProtoStateMachine = CStateMachine::Create(m_pDevice, m_pDeviceContext, &tStateMachineDesc);
+	NULLPTR_RETURN_EFAIL(pProtoStateMachine);
+	if (FAILED(m_pGameManager->PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, L"Proto_Component_StateMachine_Player", pProtoStateMachine)))
+		return E_FAIL;
+	++m_iCurWorkCount;
+
 #pragma endregion
 
 #pragma region Resource
 
-	/* ���ҽ� �Ŵ����� ������ ���� */
-	CShader* pShader = CShader::Create(L"../../DNF_Client/Bin/Shader/Shader_Sprite.hlsl", VTXPOSTEX().GetInputElementDesc().data(), VTXPOSTEX().GetInputElementDescSize(), m_pDevice, m_pDeviceContext);
-	NULLPTR_RETURN_EFAIL(pShader);
-	if (FAILED(m_pGameManager->ResourceManager_Add_Resource(L"Shader_Sprite", pShader)))
-		return E_FAIL;
-	++m_iCurWorkCount;
+	/* 셰이더(Shader_Sprite)는 여기서 만들지 않음 : CMainApp::Ready_Shader (메인 스레드) */
 
-	/* ���� Ŭ���� ���� 0 ~ 17���� �ø� (��ü�� 150��) */
-	CTexture* pTexture = CTexture::Create(L"../../Resource/Character/Imperialknight/Skin/frame_%03d.png", 18, m_pDevice, m_pDeviceContext);
-	NULLPTR_RETURN_EFAIL(pTexture);
-	if (FAILED(m_pGameManager->ResourceManager_Add_Resource(L"Texture_Imperialknight_Skin", pTexture)))
+	/* 아바타 시트. sprite.json 하나가 CSpriteSheet 리소스 하나 (텍스처는 시트가 소유). CAvatarParts가 Tag로 받아 씀 */
+	/* 같은 레이어 줄로 아바타 프로토타입 정보(부위 -> 시트 Tag, 깊이, 피벗 보정)도 같이 채움 */
+	CAvatar::PROTO_DESC tAvatarDesc{};
+	tAvatarDesc.vPivot = Float2(static_cast<float>(tCharacterData.iPivotX), static_cast<float>(tCharacterData.iPivotY));
+	for (size_t i = 0; i < tCharacterData.vecAvatars.size(); ++i)
+	{
+		const CHARACTER_AVATAR& tAvatar = tCharacterData.vecAvatars[i];
+
+		/* Tag = "SpriteSheet_" + 파일 이름 (ik_body0000.sprite.json -> ik_body0000) */
+		const wstring wstrSheetTag = L"SpriteSheet_" + std::filesystem::path(tAvatar.wstrSpritePath).stem().stem().wstring();
+
+		CSpriteSheet* pSheet = Create_SpriteSheet(m_pDevice, m_pDeviceContext, tAvatar.wstrSpritePath);
+		NULLPTR_RETURN_EFAIL(pSheet);
+		if (FAILED(m_pGameManager->ResourceManager_Add_Resource(wstrSheetTag, pSheet)))
+			return E_FAIL;
+		++m_iCurWorkCount;
+
+		CAvatar::PARTS_DESC tPartsDesc{};
+		tPartsDesc.wstrSheetTag	= wstrSheetTag;
+		tPartsDesc.iDepth		= Cast_Uint(i);		/* 목록에서의 순번이 곧 깊이 */
+		tPartsDesc.vPivotOffset	= Float2(static_cast<float>(tAvatar.iPivotOffsetX), static_cast<float>(tAvatar.iPivotOffsetY));
+		tAvatarDesc.umapPartsData[tAvatar.eType].push_back(tPartsDesc);
+	}
+
+#pragma endregion
+
+#pragma region Component Prototype (Avatar)
+
+	/* 제국기사가 기본으로 입는 아바타. 시트를 Tag로 찾으므로 시트 등록 뒤에 만듦 */
+	CAvatar* pProtoAvatar = CAvatar::Create(m_pDevice, m_pDeviceContext, &tAvatarDesc);
+	NULLPTR_RETURN_EFAIL(pProtoAvatar);
+	if (FAILED(m_pGameManager->PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, L"Proto_Component_Avatar_Imperialknight", pProtoAvatar)))
 		return E_FAIL;
 	++m_iCurWorkCount;
 
@@ -97,16 +246,9 @@ HRESULT CLoader::Loading_Title()
 
 #pragma region GameObject Prototype
 
-	/* �ƹ�Ÿ ����. ������ �ؽ�ó�� Clone �� �� �������Ƿ� ������Ÿ���� �ϳ��� �� */
-	CAvatar* pProtoAvatar = CAvatar::Create(m_pDevice, m_pDeviceContext);
-	NULLPTR_RETURN_EFAIL(pProtoAvatar);
-	if (FAILED(m_pGameManager->PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE::GAMEOBJECT, L"Proto_GameObject_Avatar", pProtoAvatar)))
-		return E_FAIL;
-	++m_iCurWorkCount;
-
-	/* �������. ����, ������ Clone �� �� CLONE_DESC�� �ѱ� */
+	/* 제국기사. 입은 아바타는 Avatar 프로토타입이 가짐. 종류 등 캐릭터마다 다른 값은 Clone 할 때 CLONE_DESC로 넘김 */
 	CCharacter::PROTO_DESC tImperialknight{};
-	tImperialknight.vecNeedAvatarType	= { CHARACTER_AVATAR_TYPE::Skin };
+	tImperialknight.wstrAvatarProtoTag = L"Proto_Component_Avatar_Imperialknight";
 
 	CCharacter* pProtoCharacter = CCharacter::Create(m_pDevice, m_pDeviceContext, &tImperialknight);
 	NULLPTR_RETURN_EFAIL(pProtoCharacter);
@@ -134,7 +276,7 @@ CLoader* CLoader::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pDeviceCo
 
 void CLoader::Free()
 {
-	/* �ε� �����尡 ���� ������ ��ٸ� �� ���� */
+	/* 로딩 스레드가 끝날 때까지 기다린 뒤 정리 */
 	if (m_Thread.joinable())
 		m_Thread.join();
 

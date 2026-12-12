@@ -1,0 +1,55 @@
+{
+	"version": 1,
+	"clips": {
+		"ik_Idle": {
+			"start": 0,
+			"end": 3,
+			"loop": true,
+			"frameMs": 167
+		},
+		"ik_Idle_2": {
+			"frames": [
+				38,
+				39,
+				40,
+				41,
+				42,
+				43,
+				44,
+				45,
+				99,
+				100,
+				101,
+				102,
+				103,
+				115,
+				116,
+				117,
+				118,
+				119,
+				120,
+				121,
+				122,
+				123,
+				124,
+				125,
+				126,
+				127
+			],
+			"loop": false,
+			"frameMs": 100
+		},
+		"ik_Run": {
+			"start": 18,
+			"end": 25,
+			"loop": true,
+			"frameMs": 83
+		},
+		"ik_Walk": {
+			"start": 10,
+			"end": 17,
+			"loop": true,
+			"frameMs": 83
+		}
+	}
+}

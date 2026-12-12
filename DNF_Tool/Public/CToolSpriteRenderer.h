@@ -11,18 +11,12 @@ NS_END
 NS_BEGIN(Tool)
 
 // 스프라이트 그리기 명령 하나. 렌더러의 입력은 이것 하나로 고정한다 (ANIM_TOOL.md 2절).
-// 좌표는 월드 픽셀이고 y는 아래가 +다 (FORMAT.md·스프라이트 캔버스와 같은 방향).
+// 좌표는 월드 픽셀이고 y는 아래가 +다 (FORMAT.md, 스프라이트 캔버스와 같은 방향).
 struct TOOL_SPRITE_DRAW
 {
-	ID3D11ShaderResourceView*	pSRV{ nullptr };	// 빌려 씀
-	float						fU0{ 0.f };			// 시트 안 영역. 좌우 반전은 fU0 > fU1로 넘긴다
-	float						fV0{ 0.f };
-	float						fU1{ 1.f };
-	float						fV1{ 1.f };
-	float						fX{ 0.f };			// 왼쪽 위
-	float						fY{ 0.f };
-	float						fWidth{ 0.f };
-	float						fHeight{ 0.f };
+	ID3D11ShaderResourceView*	pSRV{ nullptr };					// 빌려 씀
+	Float4						vUVRect{ 0.f, 0.f, 1.f, 1.f };		// 시트 안 영역 (u0, v0, u1, v1)
+	Float4x4					matWorld{};							// 1x1 사각형을 놓을 월드 (크기, 위치, 반전 포함. 엔진 CSpriteSheet::Get_FrameWorld)
 	float						fAlpha{ 1.f };
 };
 

@@ -12,7 +12,6 @@
 #include "Packet.h"
 
 #include "CNetworkManager.h"
-#include "CStateMachine.h"
 
 CNetworkManager::CNetworkManager()
 {

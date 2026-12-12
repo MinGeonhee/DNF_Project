@@ -81,7 +81,7 @@ HRESULT CMesh::Ready_Buffer(MODEL_TYPE _eModelType, VI_INFO tVIInfo , const XMat
 
 HRESULT CMesh::Ready_Material(const wstring& _wstrMaterialName,const MTL_PATH& _MtlPath)
 {
-    m_pMaterial =  static_cast<CMaterial*>(CGameManager::GetInstance()->ResourceManager_Get_Resource(_wstrMaterialName,RESOURCE_TYPE::MATERIAL,false));
+    m_pMaterial =  CGameManager::GetInstance()->ResourceManager_Get_Resource<CMaterial>(_wstrMaterialName,false);
     
     /* 등록된 메테리얼이 없다는뜻 */
     if (m_pMaterial == nullptr)

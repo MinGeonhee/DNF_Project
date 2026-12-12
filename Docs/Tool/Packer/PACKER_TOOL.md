@@ -8,7 +8,7 @@ Rabi(Npk Extractor Rabi) 출력 → 시트 PNG + `<이름>.sprite.json`(FORMAT.m
 - 패커를 계속 써야 하므로, 팀원이 레포만 받아도 쓸 수 있게 DNF_Tool 탭으로 둔다 (2026-12-08 사용자 결정).
 - 결과는 외부 패커와 **같아야 한다**: 같은 입력이면 sprite.json 바이트 동일, 시트 PNG 픽셀 동일 (2026-12-08 `ac_body0022`로 확인).
 
-## 2. 입력·출력
+## 2. 입력, 출력
 
 - 입력: IMG 하나 = 폴더 하나. 이미지와 위치 정보 파일이 **같은 폴더**에 있다.
   - A) `sheet.png` + `sheet_layout.txt` (Rabi "가로 시트". 확인함)
@@ -21,7 +21,7 @@ Rabi(Npk Extractor Rabi) 출력 → 시트 PNG + `<이름>.sprite.json`(FORMAT.m
 | sprite.json | 출처 |
 |---|---|
 | `canvas` | Rabi `원본캔버스` (키에 `캔버스` 또는 `canvas`가 든 값) |
-| `pivot` | **사용자 입력** (아처 몸체 250,323. 음수면 캔버스 가운데). 패킹 한 번에 목록 전체 공통 |
+| `pivot` | **사용자 입력** (아처 몸체 250,323. 음수면 캔버스 가운데). 패킹 한 번에 목록 전체 공통. [발밑 자동 찾기](`CSpritePacker::Find_FootPivot`)가 몸체 IMG의 가장 앞 프레임에서 발끝을 재서 입력칸을 채워 준다 (x = 캔버스 가운데, y = 맨 아래 불투명 픽셀 바로 아래. 지면은 보통 2~3픽셀 위라 눈으로 조정) |
 | `frames[i].origin` | Rabi `left`, `top` (여백 제거 전 캔버스 위치) |
 | `frames[i].src`, `sheet` | 패커가 새 시트에 배치한 위치 |
 | 빈 번호 | `null` |
@@ -40,8 +40,8 @@ Rabi(Npk Extractor Rabi) 출력 → 시트 PNG + `<이름>.sprite.json`(FORMAT.m
 | `CPackTool` | 탭 (`CToolBase`). 창: 패킹 설정 / 결과. Scene은 쓰지 않는다. 결과 확인은 Animation 탭 [열기...] (미리보기를 두 곳에 두지 않는다) |
 
 - PNG: DirectXTex WIC (`WIC_FLAGS_FORCE_RGB | WIC_FLAGS_IGNORE_SRGB`로 바이트 그대로 RGBA). 저장도 WIC PNG. 파일 크기는 외부 패커(stb)와 달라도 픽셀은 같다.
-- json: 엔진이 공개하는 `nlohmann::ordered_json`. frames는 한 줄에 하나 (diff·검토용, 외부 패커와 같은 모양).
-- COM: 엔진·툴 어디에도 `CoInitialize`가 없어 `CPackTool::Initialize`에서 `CoInitializeEx`(STA), `Free`에서 이 툴이 올린 몫만 내린다. 폴더 고르기 창(`IFileOpenDialog`)과 WIC가 쓴다.
+- json: 엔진이 공개하는 `nlohmann::ordered_json`. frames는 한 줄에 하나 (diff, 검토용, 외부 패커와 같은 모양).
+- COM: 엔진, 툴 어디에도 `CoInitialize`가 없어 `CPackTool::Initialize`에서 `CoInitializeEx`(STA), `Free`에서 이 툴이 올린 몫만 내린다. 폴더 고르기 창(`IFileOpenDialog`)과 WIC가 쓴다.
 
 ## 5. 외부 패커와 다른 점
 
@@ -54,8 +54,8 @@ Rabi(Npk Extractor Rabi) 출력 → 시트 PNG + `<이름>.sprite.json`(FORMAT.m
 | 항목 | 내용 |
 |---|---|
 | B 형식 확인 | Rabi "개별 PNG" 출력으로 패킹해 보고, 외부 패커 결과와 비교 |
-| 설정 기억 | 입력·출력 폴더·피벗을 저장하지 않는다. 자주 쓰면 ini 등에 저장 |
+| 설정 기억 | 입력, 출력 폴더, 피벗을 저장하지 않는다. 자주 쓰면 ini 등에 저장 |
 | 비동기 패킹 | 지금은 동기라 큰 IMG가 많으면 화면이 멈춘다. 작업 스레드 + 진행 표시 |
 | 상위 폴더 한 번에 추가 | NPK 폴더를 고르면 아래 IMG 폴더를 모두 추가 (지금은 여러 개 선택으로 대신) |
 | `--anim` 정리 | 5절 |
-| 공용 유틸 | UTF-16→UTF-8 변환이 `CAnimTool.cpp`·`CPackTool.cpp`·`CSpritePacker.cpp`에 각각 있다. `Copy_ToBuffer`(Anim) 중복과 함께 공용 툴 유틸 파일로 합칠 후보 (새 파일·vcxproj 승인) |
+| 공용 유틸 | UTF-16→UTF-8 변환이 `CAnimTool.cpp`, `CPackTool.cpp`, `CSpritePacker.cpp`에 각각 있다. `Copy_ToBuffer`(Anim) 중복과 함께 공용 툴 유틸 파일로 합칠 후보 (새 파일, vcxproj 승인) |

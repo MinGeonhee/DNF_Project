@@ -1,0 +1,175 @@
+{
+	"version": 1,
+	"name": "Imperialknight",
+	"anim": "",
+	"pivot": [
+		250,
+		383
+	],
+	"avatar": {
+		"Skin": [
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Skin/ik_body0000.sprite.json",
+				"z": 0,
+				"pivotOffset": [
+					0,
+					0
+				]
+			}
+		],
+		"Hair": [
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Hair/ik_hair0000a.sprite.json",
+				"z": 10,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Hair/ik_hair0000b.sprite.json",
+				"z": 11,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Hair/ik_hair0000d.sprite.json",
+				"z": 12,
+				"pivotOffset": [
+					0,
+					0
+				]
+			}
+		],
+		"Coat": [
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Coat/ik_coat0000a.sprite.json",
+				"z": 1,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Coat/ik_coat0000b.sprite.json",
+				"z": 2,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Coat/ik_coat0000c.sprite.json",
+				"z": 3,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Coat/ik_coat0000d.sprite.json",
+				"z": 4,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Coat/ik_coat0000x.sprite.json",
+				"z": 5,
+				"pivotOffset": [
+					0,
+					0
+				]
+			}
+		],
+		"Pants": [
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Pants/ik_pants0000a.sprite.json",
+				"z": 6,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Pants/ik_pants0000b.sprite.json",
+				"z": 7,
+				"pivotOffset": [
+					0,
+					0
+				]
+			}
+		],
+		"Shoes": [
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Shoes/ik_shoes0000a.sprite.json",
+				"z": 8,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Shoes/ik_shoes0000b.sprite.json",
+				"z": 9,
+				"pivotOffset": [
+					0,
+					0
+				]
+			}
+		],
+		"Weapon": [
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Weapon/ik_anchor0000b.sprite.json",
+				"z": 13,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Weapon/ik_anchor0000c.sprite.json",
+				"z": 14,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Weapon/ik_anchor0000d.sprite.json",
+				"z": 15,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Weapon/ik_anchor0000e.sprite.json",
+				"z": 16,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Weapon/ik_anchor0000g.sprite.json",
+				"z": 17,
+				"pivotOffset": [
+					0,
+					0
+				]
+			},
+			{
+				"sprite": "../../Resource/Avatar/Imperialknight/Weapon/ik_anchor0000x.sprite.json",
+				"z": 18,
+				"pivotOffset": [
+					0,
+					0
+				]
+			}
+		]
+	}
+}

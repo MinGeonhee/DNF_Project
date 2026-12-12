@@ -35,10 +35,11 @@ public:
 	// 클립 재생. bRestart가 false면 같은 클립 재생 중에는 처음으로 돌리지 않는다. 반복 횟수는 다시 센다
 	void						Play_Clip(const CAnimClip* pClip, bool bRestart = false);
 
-	// 그릴 시트. 툴이 소유하고 빌려 준다 (다시 읽어도 같은 객체)
-	void						Set_SpriteSet(const CAnimSpriteSet* pSpriteSet) { m_pSpriteSet = pSpriteSet; }
-	// 지금 프레임을 피벗 (fPivotX, fPivotY)에 그리는 명령. 클립 없음·빈 프레임·시트 밖이면 false
-	bool						Build_DrawCmd(float fPivotX, float fPivotY, bool bFlip, TOOL_SPRITE_DRAW& tOutDraw) const;
+	// 그릴 시트들 = 파츠 레이어 (앞에 있는 것부터 그린다 = 뒤에 깔린다). 툴이 소유하고 빌려 준다. 목록이 바뀌면 다시 넘긴다
+	void						Set_SpriteSets(std::vector<const CAnimSpriteSet*> vecSpriteSets) { m_vecSpriteSets = std::move(vecSpriteSets); }
+	// 지금 프레임을 피벗 (fPivotX, fPivotY)에 그리는 명령을 레이어 순서대로 vecOutDraws 뒤에 붙인다.
+	// 그릴 수 없는 레이어(빈 프레임, 시트 밖)는 그 레이어만 건너뛴다. 파츠는 같은 프레임 번호를 쓴다 (ANIM_TOOL.md 5절)
+	void						Build_DrawCmds(float fPivotX, float fPivotY, bool bFlip, std::vector<TOOL_SPRITE_DRAW>& vecOutDraws) const;
 
 	// 구독 창구. 반환값을 멤버로 보관해야 구독이 유지된다 (CLAUDE.md 11절)
 	[[nodiscard]] CSubscription	Subscribe_AnimEvent(ANIM_EVENT_FUNC fnCallback) { return m_tOnAnimEvent.Subscribe(std::move(fnCallback)); }
@@ -54,7 +55,7 @@ private:
 	CAnimPlayer					m_tPlayer;
 	std::vector<ANIM_EVENT_KEY>	m_vecTickKeys;					// Tick 출력 재사용
 	int32_t						m_iLoopCount{ 0 };
-	const CAnimSpriteSet*		m_pSpriteSet{ nullptr };		// 빌려 씀
+	std::vector<const CAnimSpriteSet*>	m_vecSpriteSets;		// 빌려 씀 (그리는 순서)
 
 	CMulticastDelegate<void(const ANIM_EVENT_KEY&)>	m_tOnAnimEvent;
 	CMulticastDelegate<void()>						m_tOnClipEnd;

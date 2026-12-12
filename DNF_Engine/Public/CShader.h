@@ -26,6 +26,7 @@ protected:
 protected:
 	HRESULT							Shader_Initialize(const wstring& strPath, const D3D11_INPUT_ELEMENT_DESC* tInputElement_Desc, uint32 iInputElementNum);
 	virtual HRESULT					Copy_Initialize(void* pArg)override;
+	HRESULT							Ready_EffectConstantBuffers();
 	HRESULT							Ready_GlobalEffectVariable();
 	HRESULT							LoadShaderFromFile(const wstring& strPath);
 	
@@ -78,7 +79,11 @@ public	:
 
 	HRESULT								Set_GPU_ConstantBuffer(CONST string& strFindKey, const void* pCB , uint32 iCBSize ,uint32 iByteOffset = 0 )
 	{
-		return m_umapEffectConstantBuffer[strFindKey]->SetRawValue(pCB,iByteOffset,iCBSize);
+		/* 셰이더에 없는 이름이면 널 접근 대신 실패를 돌려준다 */
+		auto Find = m_umapEffectConstantBuffer.find(strFindKey);
+		if (Find == m_umapEffectConstantBuffer.end()) return E_FAIL;
+
+		return Find->second->SetRawValue(pCB,iByteOffset,iCBSize);
 	}
 
 	HRESULT								Set_GPU_Vector(CONST Float4& tVector , const string& strFindKey);
