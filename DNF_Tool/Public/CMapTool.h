@@ -60,6 +60,14 @@ enum class MAP_EDIT_TOOL : uint8
 	ORIGIN,		// 드래그 = 격자 전체 이동 (origin)
 };
 
+// 저장 안 한 변경을 버릴 수 있는 파일 동작 (확인 창을 거친 뒤 실행한다, 5단계)
+enum class MAP_FILE_ACTION : uint8
+{
+	NONE,
+	NEW,		// 새 맵 패널 입력값으로 만들기
+	OPEN,		// 맵 파일 고르기 → 열기
+};
+
 // Scene에서 누른 뒤 떼기 전까지의 입력 상태 (그리기 쪽 입력 상태. 문서는 CMapState가 고친다)
 struct MAP_EDIT_INPUT
 {
@@ -121,8 +129,18 @@ private:
 
 	// 배경 PNG 고르기 → 텍스처 생성 → 상태에 정보 넘기기. 실패하면 이전 배경을 그대로 두고 오류만 남긴다
 	void					Open_Background();
+	// 상태의 배경 정보(맵 열기로 바뀜)로 텍스처를 다시 만든다. 이미지를 못 읽으면 정보는 두고 그림만 없다
+	void					Reload_BackgroundTexture();
+
+	// 파일 (5단계). 새 맵·열기는 저장 안 한 변경이 있으면 확인 창을 먼저 띄운다
+	void					Request_FileAction(MAP_FILE_ACTION eAction);
+	void					Execute_FileAction(MAP_FILE_ACTION eAction);
+	// 경로가 없거나 bSaveAs면 저장 창. 성공하면 true
+	bool					Save_Map(bool bSaveAs);
+	void					Set_FileMessage(const std::string& strMessage, bool bError);
 
 	void					Draw_PanelWindow(const MAP_MOUSE& tMouse);
+	void					Draw_FilePanel();
 	void					Draw_NewMapPanel();
 	void					Draw_GridInfoPanel(const MAP_MOUSE& tMouse) const;
 	void					Draw_ToolPanel();
@@ -148,6 +166,10 @@ private:
 	MAP_EDIT_INPUT			m_tInput;
 	int32					m_iSelectedSpawn{ -1 };			// 선택한 스폰 순번 (UI 상태. 문서가 바뀌면 Validate_Selection)
 	bool					m_bPanelFocused{ false };		// 지난 프레임에 패널 창에 포커스가 있었는가 (단축키)
+
+	MAP_FILE_ACTION			m_ePendingAction{ MAP_FILE_ACTION::NONE };	// 확인 창을 기다리는 동작
+	std::string				m_strFileMessage;				// 마지막 저장·열기 결과 (UTF-8)
+	bool					m_bFileMessageError{ false };
 
 	ComPtr<Device>						m_pDevice;					// 배경 텍스처 생성
 	ComPtr<ID3D11ShaderResourceView>	m_pBackgroundSRV;			// 배경 이미지 (정보는 m_tState.Get_Background())

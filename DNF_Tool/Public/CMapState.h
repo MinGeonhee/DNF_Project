@@ -64,8 +64,24 @@ struct MAP_BACKGROUND
 class CMapState final
 {
 public:
-	// 전부 이동 가능으로 채운 새 맵. 이전 문서와 되돌리기 기록은 버린다 (저장 확인은 5단계)
+	// 전부 이동 가능으로 채운 새 맵. 이전 문서·되돌리기 기록·파일 경로는 버린다 (버리기 확인은 그리기 쪽이 먼저 묻는다).
+	// 배경은 그대로 둔다 (같은 보스방 이미지 위에 다시 만들 수 있게)
 	void										Create_NewMap(const MAP_NEW_DESC& tDesc);
+
+	// 저장·열기 (5단계). 맵 파일은 SharedLib MapData 함수만 거친다 (SHARED.md 5절).
+	// 저장: 미리보기 격자 → MAP_DATA → Serialize_Map → Parse_Map(쓰기 전 검증) → 폴더 만들기 → Write_TextFile → Load_Map(쓴 파일 확인).
+	//  쓰기 전 검증에 실패하면 파일을 쓰지 않는다. 성공하면 경로를 기억하고 "저장됨"으로 표시한다.
+	//  배경 정보(<이름>.map.editor.json)는 맵 저장이 성공한 뒤 쓴다. 실패해도 맵 저장은 성공이고 strOutWarning에 남긴다
+	bool										Save_Map(const std::filesystem::path& MapPath, std::string& strOutError, std::string& strOutWarning);
+	// 열기: Load_Map → 문서. 실패하면 지금 문서를 그대로 둔다. 배경 정보 파일이 있으면 읽는다 (없으면 배경 없음, 깨졌으면 경고).
+	// 배경 텍스처는 그리기 쪽이 Get_Background().Path로 다시 만든다
+	bool										Open_Map(const std::filesystem::path& MapPath, std::string& strOutError, std::string& strOutWarning);
+	// 마지막으로 저장하거나 연 맵 파일 (새 맵이면 비어 있음)
+	const std::filesystem::path&				Get_MapPath() const			{ return m_MapPath; }
+	// 저장하지 않은 변경 (문서: 되돌리기 기록의 저장 시점, 배경: 저장 뒤 바꿨는가)
+	bool										Has_UnsavedChanges() const	{ return m_tHistory.Is_Dirty() || m_bBackgroundDirty; }
+	// <이름>.map.json → <이름>.map.editor.json (끝의 .json만 .editor.json으로 바꾼다)
+	static std::filesystem::path				Get_EditorPath(const std::filesystem::path& MapPath);
 
 	// 칠하기 (3단계). bWalkable = true면 TILE_WALKABLE 비트를 켜고, false면 끈다 (다른 비트는 그대로).
 	// 격자 밖 칸은 무시한다. 바뀐 칸이 없으면 되돌리기 기록을 남기지 않는다.
@@ -110,9 +126,11 @@ public:
 	// 문서가 바뀔 때마다 오른다. 그리기 쪽이 다시 읽을지(보기 맞춤 등) 판단할 때 쓴다 (TOOL.md 3절)
 	size_t										Get_Revision() const		{ return m_iRevision; }
 
-	// 배경 (그리기 쪽이 이미지를 읽어 텍스처를 만든 뒤 정보를 넘긴다). 불투명도는 0 ~ 1로 자른다
+	// 배경 (그리기 쪽이 이미지를 읽어 텍스처를 만든 뒤 정보를 넘긴다). 불투명도는 0 ~ 1로 자른다. 바꾸면 "저장 안 됨"
 	void										Set_Background(const MAP_BACKGROUND& tBackground);
-	void										Clear_Background()			{ m_tBackground = MAP_BACKGROUND{}; }
+	void										Clear_Background();
+	// 열기 뒤 그리기 쪽이 이미지를 다시 읽어 알아낸 크기. 편집이 아니라 "저장 안 됨"으로 만들지 않는다
+	void										Apply_BackgroundImageSize(int32 iWidth, int32 iHeight);
 	const MAP_BACKGROUND&						Get_Background() const		{ return m_tBackground; }
 
 private:
@@ -123,6 +141,11 @@ private:
 	// 문서가 바뀐 뒤 반드시 부른다: 미리보기 격자를 다시 만들고 버전을 올린다
 	void										On_DocumentChanged();
 
+	// 배경 정보 파일 (툴 전용, nlohmann). 이미지 경로는 이 파일 폴더 기준 상대 경로로 쓴다 (만들 수 없으면 절대 경로)
+	bool										Save_EditorFile(const std::filesystem::path& EditorPath, std::string& strOutError) const;
+	// 파일이 없으면 배경 없음으로 true. 형식이 틀리면 false (배경은 비운다)
+	bool										Load_EditorFile(const std::filesystem::path& EditorPath, std::string& strOutError);
+
 private:
 	MAP_DOCUMENT								m_tDocument;
 	std::optional<Shared::CTileGrid>			m_optPreviewGrid;
@@ -131,6 +154,9 @@ private:
 	CEditHistory<MAP_DOCUMENT>					m_tHistory;
 
 	MAP_BACKGROUND								m_tBackground;
+	bool										m_bBackgroundDirty{ false };	// 배경은 되돌리기 기록 밖이라 따로 센다
+
+	std::filesystem::path						m_MapPath;
 };
 
 NS_END

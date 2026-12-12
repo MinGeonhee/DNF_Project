@@ -45,6 +45,11 @@ namespace
 	constexpr ImU32			COLOR_ERROR_TEXT	= IM_COL32(255, 110, 110, 255);
 
 	constexpr const wchar_t*	FILTER_IMAGE	= L"PNG (*.png)\0*.png\0모든 파일\0*.*\0";
+	constexpr const wchar_t*	FILTER_MAP		= L"Map (*.map.json)\0*.map.json\0JSON (*.json)\0*.json\0";
+	// 맵 파일 자리 (작업 폴더 DNF_Tool/Default 기준. Data/ 아래 기존 구조를 따름, tool-map.md "가정·범위")
+	constexpr const wchar_t*	DEFAULT_MAP_DIR	= L"../../Data/Map";
+
+	constexpr const char*	POPUP_DISCARD	= "저장하지 않은 변경##Map";
 
 	// ImU32 색의 알파만 바꾼다 (0 ~ 1)
 	ImU32 With_Alpha(ImU32 iColor, float fAlpha)
@@ -70,12 +75,13 @@ namespace
 		return std::string(strUtf8.begin(), strUtf8.end());
 	}
 
-	// 파일 고르기 창 (열기). 취소하면 false.
-	// OFN_NOCHANGEDIR: 이 플래그가 없으면 작업 폴더가 바뀌어 상대 경로(셰이더 "../Bin/..." 등)가 깨진다 (TOOL.md 6절)
-	bool Pick_OpenFile(const wchar_t* pFilter, const wchar_t* pTitle, const path& StartPath, path& OutPath)
+	// 파일 고르기 창. 취소하면 false. bSave면 저장할 이름을 받는다 (덮어쓰기 확인 포함).
+	// StartFolder가 비어 있으면 창의 기본 폴더. OFN_NOCHANGEDIR: 이 플래그가 없으면 작업 폴더가 바뀌어
+	// 상대 경로(셰이더 "../Bin/..." 등)가 깨진다 (TOOL.md 6절)
+	bool Pick_File(bool bSave, const wchar_t* pFilter, const wchar_t* pTitle, const path& StartFolder, path& OutPath)
 	{
 		wchar_t szFile[MAX_PATH]{};
-		const wstring wstrStartFolder = StartPath.empty() ? wstring() : StartPath.parent_path().wstring();
+		const wstring wstrStartFolder = StartFolder.wstring();
 
 		OPENFILENAMEW tOpen{};
 		tOpen.lStructSize = sizeof(tOpen);
@@ -85,13 +91,38 @@ namespace
 		tOpen.nMaxFile = MAX_PATH;
 		tOpen.lpstrInitialDir = wstrStartFolder.empty() ? nullptr : wstrStartFolder.c_str();
 		tOpen.lpstrTitle = pTitle;
-		tOpen.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
+		tOpen.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | (bSave ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
 
-		if (FALSE == GetOpenFileNameW(&tOpen))
+		if (FALSE == (bSave ? GetSaveFileNameW(&tOpen) : GetOpenFileNameW(&tOpen)))
 			return false;
 
 		OutPath = szFile;
 		return true;
+	}
+
+	// 파일을 고를 때 처음 보여 줄 폴더: 이전 파일이 있으면 그 폴더, 없으면 Data/Map (없으면 Data)
+	path Get_MapStartFolder(const path& PrevFile)
+	{
+		std::error_code tError;
+		if (!PrevFile.empty())
+			return PrevFile.parent_path();
+		const path MapFolder = absolute(path(DEFAULT_MAP_DIR), tError).lexically_normal();
+		if (!tError && exists(MapFolder, tError))
+			return MapFolder;
+		return absolute(MapFolder.parent_path(), tError);
+	}
+
+	// 고른 이름 끝을 .map.json으로 맞춘다 ("boss" → "boss.map.json", "boss.json" → "boss.map.json")
+	path Ensure_MapExtension(path MapPath)
+	{
+		const std::wstring wstrName = MapPath.filename().wstring();
+		constexpr std::wstring_view MAP_EXT = L".map.json";
+		if (wstrName.size() >= MAP_EXT.size() && 0 == _wcsicmp(wstrName.c_str() + wstrName.size() - MAP_EXT.size(), MAP_EXT.data()))
+			return MapPath;
+		if (MapPath.extension() == L".json")
+			MapPath.replace_extension();
+		MapPath += MAP_EXT;
+		return MapPath;
 	}
 
 	// PNG → GPU 텍스처 (RGBA8, sRGB 변환 없이 바이트 그대로. CSpritePacker·CPackTool과 같은 방식).
@@ -184,7 +215,8 @@ void CMapTool::Free()
 void CMapTool::Open_Background()
 {
 	path ImagePath;
-	if (!Pick_OpenFile(FILTER_IMAGE, L"배경 이미지 열기", m_tState.Get_Background().Path, ImagePath))
+	const path& PrevImage = m_tState.Get_Background().Path;
+	if (!Pick_File(false, FILTER_IMAGE, L"배경 이미지 열기", PrevImage.empty() ? path() : PrevImage.parent_path(), ImagePath))
 		return;	// 취소
 
 	ComPtr<ID3D11ShaderResourceView> pSRV;
@@ -200,6 +232,103 @@ void CMapTool::Open_Background()
 	m_pBackgroundSRV = pSRV;
 	m_strBackgroundError.clear();
 	m_tState.Set_Background(tBackground);
+}
+
+void CMapTool::Reload_BackgroundTexture()
+{
+	m_pBackgroundSRV.Reset();
+	m_strBackgroundError.clear();
+
+	const MAP_BACKGROUND& tBackground = m_tState.Get_Background();
+	if (!tBackground.Has_Image())
+		return;
+
+	// 실패해도 배경 정보(경로·위치)는 지우지 않는다: 다시 저장해도 배경 정보 파일이 그대로 남게. 그림만 안 보인다
+	ComPtr<ID3D11ShaderResourceView> pSRV;
+	int32 iWidth = 0, iHeight = 0;
+	if (!Load_ImageTexture(m_pDevice.Get(), tBackground.Path, pSRV, iWidth, iHeight, m_strBackgroundError))
+		return;
+
+	m_pBackgroundSRV = pSRV;
+	m_tState.Apply_BackgroundImageSize(iWidth, iHeight);
+}
+
+void CMapTool::Request_FileAction(MAP_FILE_ACTION eAction)
+{
+	if (m_tState.Has_UnsavedChanges())
+		m_ePendingAction = eAction;		// Draw_FilePanel이 확인 창을 띄운다
+	else
+		Execute_FileAction(eAction);
+}
+
+void CMapTool::Execute_FileAction(MAP_FILE_ACTION eAction)
+{
+	m_tInput = MAP_EDIT_INPUT{};
+	m_iSelectedSpawn = -1;
+
+	switch (eAction)
+	{
+	case MAP_FILE_ACTION::NEW:
+		m_tState.Create_NewMap(m_tNewMapDesc);
+		Fit_ViewToGrid();
+		Set_FileMessage(std::string(), false);
+		break;
+
+	case MAP_FILE_ACTION::OPEN:
+	{
+		path MapPath;
+		if (!Pick_File(false, FILTER_MAP, L"맵 열기", Get_MapStartFolder(m_tState.Get_MapPath()), MapPath))
+			return;
+
+		std::string strError, strWarning;
+		if (!m_tState.Open_Map(MapPath, strError, strWarning))
+		{
+			Set_FileMessage("열기 실패: " + strError, true);	// 지금 문서는 그대로
+			return;
+		}
+		Reload_BackgroundTexture();
+		Fit_ViewToGrid();
+		Set_FileMessage(strWarning.empty() ? "열었음" : strWarning, !strWarning.empty());
+		break;
+	}
+
+	case MAP_FILE_ACTION::NONE:
+		break;
+	}
+}
+
+bool CMapTool::Save_Map(bool bSaveAs)
+{
+	path MapPath = m_tState.Get_MapPath();
+	if (bSaveAs || MapPath.empty())
+	{
+		if (!Pick_File(true, FILTER_MAP, L"맵 저장", Get_MapStartFolder(MapPath), MapPath))
+			return false;
+		// 이름 끝을 맞춘다. 바뀐 이름이 이미 있으면 창의 덮어쓰기 확인을 거치지 않았으므로 한 번 더 묻지 않고 실패로 둔다
+		const path FixedPath = Ensure_MapExtension(MapPath);
+		std::error_code tError;
+		if (FixedPath != MapPath && exists(FixedPath, tError))
+		{
+			Set_FileMessage("같은 이름의 파일이 있음: " + To_Utf8(FixedPath.filename()) + " (그 파일을 직접 골라 덮어쓰기)", true);
+			return false;
+		}
+		MapPath = FixedPath;
+	}
+
+	std::string strError, strWarning;
+	if (!m_tState.Save_Map(MapPath, strError, strWarning))
+	{
+		Set_FileMessage("저장 실패: " + strError, true);
+		return false;
+	}
+	Set_FileMessage(strWarning.empty() ? "저장됨: " + To_Utf8(MapPath.filename()) : strWarning, !strWarning.empty());
+	return true;
+}
+
+void CMapTool::Set_FileMessage(const std::string& strMessage, bool bError)
+{
+	m_strFileMessage = strMessage;
+	m_bFileMessageError = bError;
 }
 
 void CMapTool::Fit_ViewToGrid()
@@ -411,6 +540,8 @@ void CMapTool::Handle_Shortcuts()
 	}
 	else if (tIO.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Y, false))
 		m_tState.Redo();
+	else if (tIO.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S, false) && m_tState.Get_Document().Has_Map())
+		Save_Map(false);	// 경로가 없으면 다른 이름으로 저장 창
 	else if (m_iSelectedSpawn >= 0 && ImGui::IsKeyPressed(ImGuiKey_Delete, false))
 	{
 		m_tState.Remove_Spawn(m_iSelectedSpawn);
@@ -595,6 +726,7 @@ void CMapTool::Draw_PanelWindow(const MAP_MOUSE& tMouse)
 	{
 		m_bPanelFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
+		Draw_FilePanel();
 		Draw_NewMapPanel();
 		Draw_GridInfoPanel(tMouse);
 		Draw_ToolPanel();
@@ -764,6 +896,65 @@ void CMapTool::Draw_SpawnPanel()
 	}
 	ImGui::EndDisabled();
 }
+
+void CMapTool::Draw_FilePanel()
+{
+	ImGui::SeparatorText("파일");
+
+	ImGui::BeginDisabled(m_tInput.bActive);
+	if (ImGui::Button("열기..."))
+		Request_FileAction(MAP_FILE_ACTION::OPEN);
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!m_tState.Get_Document().Has_Map());
+	if (ImGui::Button("저장 (Ctrl+S)"))
+		Save_Map(false);
+	ImGui::SameLine();
+	if (ImGui::Button("다른 이름으로..."))
+		Save_Map(true);
+	ImGui::EndDisabled();
+	ImGui::EndDisabled();
+
+	// 지금 파일과 저장 안 됨 표시 (*)
+	const char* pDirty = m_tState.Has_UnsavedChanges() ? " *" : "";
+	const path& MapPath = m_tState.Get_MapPath();
+	if (MapPath.empty())
+		ImGui::TextDisabled("%s%s", m_tState.Get_Document().Has_Map() ? "새 맵 (저장한 적 없음)" : "맵 없음", pDirty);
+	else
+	{
+		ImGui::Text("%s%s", To_Utf8(MapPath.filename()).c_str(), pDirty);
+		ImGui::SetItemTooltip("%s\n배경 정보: %s", To_Utf8(MapPath).c_str(), To_Utf8(CMapState::Get_EditorPath(MapPath).filename()).c_str());
+	}
+
+	if (!m_strFileMessage.empty())
+	{
+		ImGui::PushStyleColor(ImGuiCol_Text, m_bFileMessageError ? COLOR_ERROR_TEXT : ImGui::GetColorU32(ImGuiCol_TextDisabled));
+		ImGui::TextWrapped("%s", m_strFileMessage.c_str());
+		ImGui::PopStyleColor();
+	}
+
+	// 저장하지 않은 변경이 있을 때만 거친다 (CCharacterTool과 같은 방식)
+	if (MAP_FILE_ACTION::NONE != m_ePendingAction && !ImGui::IsPopupOpen(POPUP_DISCARD))
+		ImGui::OpenPopup(POPUP_DISCARD);
+	if (ImGui::BeginPopupModal(POPUP_DISCARD, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+	{
+		ImGui::TextUnformatted("저장하지 않은 변경이 있습니다 (맵 또는 배경). 버리고 계속할까요?");
+		if (ImGui::Button("버리고 계속"))
+		{
+			const MAP_FILE_ACTION eAction = m_ePendingAction;
+			m_ePendingAction = MAP_FILE_ACTION::NONE;
+			ImGui::CloseCurrentPopup();
+			Execute_FileAction(eAction);
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("취소"))
+		{
+			m_ePendingAction = MAP_FILE_ACTION::NONE;
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+	}
+}
+
 void CMapTool::Draw_NewMapPanel()
 {
 	ImGui::SeparatorText("새 맵");
@@ -778,11 +969,10 @@ void CMapTool::Draw_NewMapPanel()
 	m_tNewMapDesc.iWidth = std::clamp(m_tNewMapDesc.iWidth, 1, MAP_MAX_GRID_CELLS);
 	m_tNewMapDesc.iHeight = std::clamp(m_tNewMapDesc.iHeight, 1, MAP_MAX_GRID_CELLS);
 
+	ImGui::BeginDisabled(m_tInput.bActive);
 	if (ImGui::Button("만들기 (전부 이동 가능)"))
-	{
-		m_tState.Create_NewMap(m_tNewMapDesc);
-		Fit_ViewToGrid();
-	}
+		Request_FileAction(MAP_FILE_ACTION::NEW);	// 저장 안 한 변경이 있으면 먼저 묻는다
+	ImGui::EndDisabled();
 }
 
 void CMapTool::Draw_GridInfoPanel(const MAP_MOUSE& tMouse) const

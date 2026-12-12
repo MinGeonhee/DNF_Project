@@ -23,6 +23,20 @@ namespace
 		return "";
 	}
 
+	// 오류 문자열용 (ImGui·오류 문자열은 UTF-8)
+	std::string To_Utf8String(const std::filesystem::path& Path)
+	{
+		const std::u8string strUtf8 = Path.u8string();
+		return std::string(strUtf8.begin(), strUtf8.end());
+	}
+
+	// float를 그대로 json에 넣으면 double로 넓혀져 0.4가 0.4000000059604645로 써진다.
+	// float의 가장 짧은 10진 표기("0.4")를 double로 읽어 넣는다 (맵 파일 Serialize_Map과 같은 목적)
+	double Float_ToJsonNumber(float fValue)
+	{
+		return std::stod(std::format("{}", fValue));
+	}
+
 	bool Is_ValidSpawnIndex(const MAP_DOCUMENT& tDocument, int32 iIndex)
 	{
 		return iIndex >= 0 && static_cast<size_t>(iIndex) < tDocument.vecSpawns.size();
@@ -78,6 +92,7 @@ void CMapState::Create_NewMap(const MAP_NEW_DESC& tDesc)
 
 	m_tDocument = std::move(tDocument);
 	m_tHistory.Clear();
+	m_MapPath.clear();
 	On_DocumentChanged();
 }
 
@@ -331,6 +346,202 @@ void CMapState::Set_Background(const MAP_BACKGROUND& tBackground)
 {
 	m_tBackground = tBackground;
 	m_tBackground.fOpacity = std::clamp(m_tBackground.fOpacity, 0.f, 1.f);
+	m_bBackgroundDirty = true;
+}
+
+void CMapState::Clear_Background()
+{
+	if (m_tBackground.Has_Image())
+		m_bBackgroundDirty = true;
+	m_tBackground = MAP_BACKGROUND{};
+}
+
+void CMapState::Apply_BackgroundImageSize(int32 iWidth, int32 iHeight)
+{
+	m_tBackground.iWidth = iWidth;
+	m_tBackground.iHeight = iHeight;
+}
+
+path CMapState::Get_EditorPath(const path& MapPath)
+{
+	// "boss.map.json" → "boss.map" + ".editor.json". .json으로 끝나지 않으면 그대로 붙인다
+	path EditorPath = MapPath;
+	if (EditorPath.extension() == ".json")
+		EditorPath.replace_extension();
+	EditorPath += ".editor.json";
+	return EditorPath;
+}
+
+bool CMapState::Save_Map(const path& MapPath, std::string& strOutError, std::string& strOutWarning)
+{
+	strOutError.clear();
+	strOutWarning.clear();
+
+	// 1. 격자: 문서가 바뀔 때마다 만들어 둔 미리보기 격자가 곧 저장할 격자다
+	if (!m_optPreviewGrid.has_value())
+	{
+		strOutError = m_tDocument.Has_Map() ? "격자 생성 실패: " + m_strGridError : "맵이 없음";
+		return false;
+	}
+
+	// 2. 문자열로. 빈 문자열이면 파일로 쓸 수 없는 맵 (SHARED.md 5절)
+	const Shared::MAP_DATA tMap{ Shared::MAP_FORMAT_VERSION, *m_optPreviewGrid, m_tDocument.vecSpawns };
+	const std::string strJson = Shared::Serialize_Map(tMap);
+	if (strJson.empty())
+	{
+		strOutError = "파일로 쓸 수 없는 맵 (플래그 범위·스폰 좌표 등, SHARED.md 5절)";
+		return false;
+	}
+
+	// 3. 쓰기 전 검증: 서버가 읽을 때와 같은 Parse_Map. 실패하면 파일을 쓰지 않는다 (기존 파일을 깨진 내용으로 덮지 않게)
+	std::string strParseError;
+	if (!Shared::Parse_Map(strJson, &strParseError).has_value())
+	{
+		strOutError = "검증 실패, 저장하지 않음: " + strParseError;
+		return false;
+	}
+
+	// 4. 폴더 (Write_TextFile은 폴더를 만들지 않는다. Data/Map이 아직 없을 수 있다)
+	std::error_code tDirError;
+	if (MapPath.has_parent_path())
+		create_directories(MapPath.parent_path(), tDirError);
+	if (tDirError)
+	{
+		strOutError = "폴더를 만들 수 없음: " + tDirError.message();
+		return false;
+	}
+
+	std::string strWriteError;
+	if (!Shared::Write_TextFile(MapPath, strJson, &strWriteError))
+	{
+		strOutError = strWriteError;
+		return false;
+	}
+
+	// 5. 쓴 파일을 다시 읽어 확인 (디스크에 실제로 남은 내용이 읽히는지)
+	std::string strLoadError;
+	if (!Shared::Load_Map(MapPath, &strLoadError).has_value())
+	{
+		strOutError = "저장한 파일을 다시 읽을 수 없음: " + strLoadError;
+		return false;
+	}
+
+	m_MapPath = MapPath;
+	m_tHistory.Mark_Saved();
+
+	// 6. 배경 정보 (실패해도 맵은 저장됐다)
+	std::string strEditorError;
+	if (Save_EditorFile(Get_EditorPath(MapPath), strEditorError))
+		m_bBackgroundDirty = false;
+	else
+		strOutWarning = "배경 정보를 저장하지 못함: " + strEditorError;
+	return true;
+}
+
+bool CMapState::Open_Map(const path& MapPath, std::string& strOutError, std::string& strOutWarning)
+{
+	strOutError.clear();
+	strOutWarning.clear();
+
+	std::optional<Shared::MAP_DATA> optMap = Shared::Load_Map(MapPath, &strOutError);
+	if (!optMap.has_value())
+		return false;	// 지금 문서는 그대로
+
+	// MAP_DATA → 문서. CTileGrid에는 플래그 배열을 통째로 주는 함수가 없어 칸마다 읽는다
+	const Shared::CTileGrid& tGrid = optMap->Grid;
+	MAP_DOCUMENT tDocument;
+	tDocument.iWidth = tGrid.Get_Width();
+	tDocument.iHeight = tGrid.Get_Height();
+	tDocument.fTileSize = tGrid.Get_TileSize();
+	tDocument.vOrigin = tGrid.Get_Origin();
+	tDocument.vecFlags.resize(static_cast<size_t>(tDocument.iWidth) * tDocument.iHeight);
+	for (int32 y = 0; y < tDocument.iHeight; ++y)
+		for (int32 x = 0; x < tDocument.iWidth; ++x)
+			tDocument.vecFlags[static_cast<size_t>(y) * tDocument.iWidth + x] = tGrid.Get_Flags(Shared::CELL_COORD{ x, y });
+	tDocument.vecSpawns = std::move(optMap->vecSpawns);
+
+	m_tDocument = std::move(tDocument);
+	m_tHistory.Clear();		// 저장 시점 = 지금
+	m_MapPath = MapPath;
+	On_DocumentChanged();
+
+	// 배경 정보: 맵과 따로 실패할 수 있다 (맵은 열렸다)
+	std::string strEditorError;
+	if (!Load_EditorFile(Get_EditorPath(MapPath), strEditorError))
+		strOutWarning = "배경 정보를 읽지 못함: " + strEditorError;
+	m_bBackgroundDirty = false;
+	return true;
+}
+
+bool CMapState::Save_EditorFile(const path& EditorPath, std::string& strOutError) const
+{
+	// 툴 전용 파일. 서버·SharedLib는 읽지 않는다 (tool-map.md "가정·범위")
+	nlohmann::ordered_json tRoot = nlohmann::ordered_json::object();
+	tRoot["version"] = 1;
+	if (m_tBackground.Has_Image())
+	{
+		// 같은 저장소 안에서 옮겨도 맞도록 상대 경로. 드라이브가 다르면 relative가 비어 절대 경로로
+		std::error_code tError;
+		path ImagePath = relative(m_tBackground.Path, EditorPath.parent_path(), tError);
+		if (tError || ImagePath.empty())
+			ImagePath = m_tBackground.Path;
+
+		const std::u8string strImage = ImagePath.generic_u8string();	// 구분자 '/'
+		nlohmann::ordered_json tBackground = nlohmann::ordered_json::object();
+		tBackground["image"] = std::string(strImage.begin(), strImage.end());
+		tBackground["x"] = Float_ToJsonNumber(m_tBackground.vPos.fX);
+		tBackground["y"] = Float_ToJsonNumber(m_tBackground.vPos.fY);
+		tBackground["opacity"] = Float_ToJsonNumber(m_tBackground.fOpacity);
+		tRoot["background"] = std::move(tBackground);
+	}
+	else
+		tRoot["background"] = nullptr;
+
+	return Shared::Write_TextFile(EditorPath, tRoot.dump(2) + "\n", &strOutError);
+}
+
+bool CMapState::Load_EditorFile(const path& EditorPath, std::string& strOutError)
+{
+	m_tBackground = MAP_BACKGROUND{};
+
+	std::error_code tExistError;
+	if (!exists(EditorPath, tExistError))
+		return true;	// 배경 정보를 저장한 적 없는 맵
+
+	const std::optional<std::string> optText = Shared::Read_TextFile(EditorPath, &strOutError);
+	if (!optText.has_value())
+		return false;
+
+	// 툴 전용 파일이라 검증은 필요한 값의 타입만 본다 (CLAUDE.md 13절: 형식 검증 코드를 크게 만들지 않는다)
+	const nlohmann::json tRoot = nlohmann::json::parse(*optText, nullptr, false);
+	if (tRoot.is_discarded() || !tRoot.is_object())
+	{
+		strOutError = "JSON이 아님: " + To_Utf8String(EditorPath);
+		return false;
+	}
+
+	const auto iterBackground = tRoot.find("background");
+	if (iterBackground == tRoot.end() || iterBackground->is_null())
+		return true;
+
+	const nlohmann::json& tBackground = *iterBackground;
+	if (!tBackground.is_object() || !tBackground.contains("image") || !tBackground["image"].is_string()
+		|| !tBackground.value("x", nlohmann::json()).is_number() || !tBackground.value("y", nlohmann::json()).is_number()
+		|| !tBackground.value("opacity", nlohmann::json()).is_number())
+	{
+		strOutError = "background 형식이 틀림 (image 문자열, x·y·opacity 숫자): " + To_Utf8String(EditorPath);
+		return false;
+	}
+
+	const std::string strImage = tBackground["image"].get<std::string>();
+	path ImagePath(std::u8string(strImage.begin(), strImage.end()));
+	if (ImagePath.is_relative())
+		ImagePath = EditorPath.parent_path() / ImagePath;
+
+	m_tBackground.Path = ImagePath.lexically_normal();
+	m_tBackground.vPos = Shared::VEC2{ tBackground["x"].get<float>(), tBackground["y"].get<float>() };
+	m_tBackground.fOpacity = std::clamp(tBackground["opacity"].get<float>(), 0.f, 1.f);
+	return true;
 }
 
 void CMapState::On_DocumentChanged()
