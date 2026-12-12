@@ -4,7 +4,7 @@
 #include <string>
 #include <unordered_map>
 #include <random>
-#include <assert.h>
+#include <cassert>
 #include <optional>
 #include "SharedLib_Macro.h"
 
