@@ -14,6 +14,7 @@ namespace
 	constexpr const char*	WINDOW_PANEL	= "시뮬레이션##Simulation";
 	constexpr const char*	WINDOW_BOSS		= "보스 검사##Simulation";
 	constexpr const char*	WINDOW_TIMELINE	= "보스 타임라인##Simulation";
+	constexpr const char*	WINDOW_ROOM		= "방 이벤트##Simulation";
 
 	// 모드 이름 표 (SIMULATION_MODE 순서)
 	constexpr const char*	MODE_NAMES[] = { "레이 대 박스", "박스 스윕", "격자 스윕", "이동과 슬라이드", "Dummy 이동" };
@@ -106,7 +107,9 @@ HRESULT CSimulationTool::Initialize(const CToolContext& tContext)
 
 	m_tState.Build_TestGrid();
 	Fit_ViewToGrid();
-	m_tBossState.Initialize();
+	// 방은 충돌 검사용 테스트 격자를 빌려 쓴다 (m_tState가 m_tBossState보다 먼저 선언되어 더 오래 산다)
+	const std::optional<Shared::CTileGrid>& optGrid = m_tState.Get_Grid();
+	m_tBossState.Initialize(optGrid.has_value() ? &*optGrid : nullptr);
 
 	return S_OK;
 }
@@ -142,6 +145,7 @@ void CSimulationTool::Update_World(float fTimeDelta)
 	// 키 입력은 Draw_Windows(ImGui 프레임 안)에서 상태에 넘겨 두고, 여기서는 틱만 진행한다
 	m_tState.Advance_Dummy(fTimeDelta);
 	m_tBossState.Update_Timeline(fTimeDelta);
+	m_tBossState.Update_Room(fTimeDelta);
 }
 
 void CSimulationTool::Draw_Windows()
@@ -160,6 +164,7 @@ void CSimulationTool::Draw_Windows()
 	Draw_PanelWindow(tMouse);
 	Draw_BossSimWindow(WINDOW_BOSS, m_tBossState);
 	Draw_BossTimelineWindow(WINDOW_TIMELINE, m_tBossState);
+	Draw_RoomEventWindow(WINDOW_ROOM, m_tBossState);
 }
 
 void CSimulationTool::Handle_SceneInput(const SIMULATION_MOUSE& tMouse)
@@ -638,7 +643,7 @@ void CSimulationTool::Draw_DummyPanel()
 
 void CSimulationTool::Build_DefaultLayout(ImGuiID iDockspaceID)
 {
-	// 왼쪽 75% Scene(위) + 보스 검사·보스 타임라인(아래 40%, 탭), 오른쪽 25% 패널
+	// 왼쪽 75% Scene(위) + 보스 검사·보스 타임라인·방 이벤트(아래 40%, 탭), 오른쪽 25% 패널
 	ImGuiID iRightID = 0;
 	ImGuiID iCenterID = 0;
 	ImGuiID iBottomID = 0;
@@ -647,5 +652,6 @@ void CSimulationTool::Build_DefaultLayout(ImGuiID iDockspaceID)
 	ImGui::DockBuilderDockWindow(WINDOW_SCENE, iCenterID);
 	ImGui::DockBuilderDockWindow(WINDOW_BOSS, iBottomID);
 	ImGui::DockBuilderDockWindow(WINDOW_TIMELINE, iBottomID);
+	ImGui::DockBuilderDockWindow(WINDOW_ROOM, iBottomID);
 	ImGui::DockBuilderDockWindow(WINDOW_PANEL, iRightID);
 }

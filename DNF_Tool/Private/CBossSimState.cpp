@@ -79,10 +79,22 @@ namespace
 			[](const Shared::LOG_ACTION& tLog) -> std::string { return tLog.strText; },
 		}, tData);
 	}
+
+	// 방 이벤트 종류마다 표시 문자열. 위와 같이 나머지를 받는 람다를 두지 않는다
+	std::string Describe_RoomEvent(const Shared::ROOM_EVENT_DATA& tData)
+	{
+		return std::visit(OVERLOADED{
+			[](const Shared::PLAYER_JOINED_EVENT& tEvent) -> std::string { return "PlayerJoined " + std::to_string(tEvent.iSlot); },
+			[](const Shared::PLAYER_LEFT_EVENT& tEvent) -> std::string { return "PlayerLeft " + std::to_string(tEvent.iSlot); },
+			[](const Shared::LOG_EVENT& tEvent) -> std::string { return "Log " + tEvent.strText; },
+		}, tData);
+	}
 }
 
-void CBossSimState::Initialize()
+void CBossSimState::Initialize(const Shared::CTileGrid* pGrid)
 {
+	m_pGrid = pGrid;
+
 	m_tRegistry.Register("HpBelow", &Condition_HpBelow);
 	m_tRegistry.Register("HpAbove", &Condition_HpAbove);
 	m_tRegistry.Register("Near", &Condition_Near);
@@ -93,6 +105,8 @@ void CBossSimState::Initialize()
 
 	Restore_DefaultTimeline();
 	Compile_Timeline();
+
+	Create_Room();
 }
 
 void CBossSimState::Modify_EditEntries(const std::function<void(std::vector<Shared::PATTERN_ENTRY>&)>& fnModify)
@@ -289,4 +303,86 @@ void CBossSimState::Pop_TimelineActions()
 	const uint32 iElapsed = Get_TimelineElapsed();
 	for (const Shared::ACTION_DATA* pData : vecPopped)
 		m_vecTimelineLog.push_back(BOSS_TIMELINE_LOG{ iElapsed, Describe_Action(*pData) });
+}
+
+// ---- 3단계: 방 이벤트 로그 ----
+
+bool CBossSimState::Create_Room()
+{
+	m_bRoomPlaying = false;
+	m_fRoomAcc = 0.f;
+	m_arrSlotJoined.fill(false);
+	m_vecRoomLog.clear();
+
+	Shared::ROOM_DESC tDesc{};
+	tDesc.iTickMs = m_iRoomTickMs;
+	tDesc.iSeed = m_iRoomSeed;
+	tDesc.pGrid = m_pGrid;
+
+	m_strRoomError.clear();
+	m_pRoom = Shared::CRoom::Create(tDesc, &m_strRoomError);
+	return nullptr != m_pRoom;
+}
+
+void CBossSimState::Join_RoomPlayer(uint8 iSlot)
+{
+	if (!m_pRoom)
+		return;
+	m_pRoom->Join_Player(iSlot);
+	Drain_RoomEvents();
+}
+
+void CBossSimState::Leave_RoomPlayer(uint8 iSlot)
+{
+	if (!m_pRoom)
+		return;
+	m_pRoom->Leave_Player(iSlot);
+	Drain_RoomEvents();
+}
+
+void CBossSimState::Step_Room()
+{
+	if (!m_pRoom)
+		return;
+	m_pRoom->Step();
+	Drain_RoomEvents();
+}
+
+void CBossSimState::Update_Room(float fTimeDelta)
+{
+	if (!m_bRoomPlaying || !m_pRoom || 0 == m_iRoomTickMs)
+		return;
+
+	// 재생 간격은 방을 만들 때의 틱 길이 (입력칸은 "방 만들기" 전까지 반영되지 않는다)
+	const float fTickSec = static_cast<float>(m_pRoom->Get_TickMs()) / 1000.f;
+	m_fRoomAcc += fTimeDelta;
+	while (m_fRoomAcc >= fTickSec)
+	{
+		m_fRoomAcc -= fTickSec;
+		Step_Room();
+	}
+}
+
+void CBossSimState::Drain_RoomEvents()
+{
+	// Drain_Events는 넘긴 버퍼와 바꿔치기한 뒤 방 쪽을 비운다. 넘기는 버퍼는 비어 있어야 한다
+	m_vecDrainBuffer.clear();
+	m_pRoom->Drain_Events(m_vecDrainBuffer);
+
+	for (const Shared::ROOM_EVENT& tEvent : m_vecDrainBuffer)
+	{
+		// 슬롯 표시용 기록 (방이 참가 여부를 공개하지 않는다)
+		if (const Shared::PLAYER_JOINED_EVENT* pJoined = std::get_if<Shared::PLAYER_JOINED_EVENT>(&tEvent.data))
+		{
+			if (pJoined->iSlot < Shared::MAX_PLAYERS)
+				m_arrSlotJoined[pJoined->iSlot] = true;
+		}
+		else if (const Shared::PLAYER_LEFT_EVENT* pLeft = std::get_if<Shared::PLAYER_LEFT_EVENT>(&tEvent.data))
+		{
+			if (pLeft->iSlot < Shared::MAX_PLAYERS)
+				m_arrSlotJoined[pLeft->iSlot] = false;
+		}
+
+		m_vecRoomLog.push_back(BOSS_ROOM_LOG{ tEvent.iTick, Describe_RoomEvent(tEvent.data) });
+	}
 }

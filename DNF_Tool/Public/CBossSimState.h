@@ -2,6 +2,7 @@
 
 #include "CPatternSelector.h"
 #include "CTimelineRunner.h"
+#include "CRoom.h"
 #include <array>
 #include <deque>
 #include <functional>
@@ -31,16 +32,25 @@ struct BOSS_TIMELINE_LOG
 	std::string		strText;
 };
 
+// 방에서 꺼낸 이벤트 하나 (표시용)
+struct BOSS_ROOM_LOG
+{
+	uint32			iTick{ 0 };			// 이벤트가 난 방 틱 (ROOM_EVENT::iTick)
+	std::string		strText;
+};
+
 // Simulation 탭의 보스 로직 검사 상태 ("서버 역할"). SharedLib 보스 부품을 부르는 곳은 여기뿐이다.
 // 충돌 검사 상태(CSimulationState)와 책임이 달라 따로 둔다.
 // 1단계: 패턴 선택기 분포 (항목 편집 → 선택기 생성 → 고정 문맥으로 N회 선택 → 집계)
 // 2단계: 타임라인 (시간표 편집 → Compile_Pattern → CTimelineRunner로 틱 진행)
+// 3단계: 방 이벤트 로그 (CRoom 생성 → 슬롯 참가/퇴장·틱 진행 → Drain_Events 기록)
 // 4단계에서 두 데이터를 묶어 보스에 넘기므로 한 상태 타입에 둔다
 class CBossSimState final
 {
 public:
-	// 테스트 조건 등록, 기본 항목, 선택기 생성
-	void		Initialize();
+	// 테스트 조건 등록, 기본 항목, 선택기 생성, 방 생성.
+	// pGrid는 방이 쓰는 격자 (소유하지 않는다. CSimulationState의 테스트 격자를 빌려 쓴다 → 이 상태보다 오래 살아야 한다)
+	void		Initialize(const Shared::CTileGrid* pGrid);
 
 	// ---- 항목 편집 ----
 	// 편집본은 "다시 만들기" 전까지 선택기에 반영되지 않는다
@@ -107,6 +117,32 @@ public:
 	size_t		Get_TimelinePoppedCount() const	{ return m_vecTimelineLog.size(); }
 	const std::vector<BOSS_TIMELINE_LOG>&	Get_TimelineLog() const	{ return m_vecTimelineLog; }
 
+	// ---- 3단계: 방 이벤트 로그 ----
+	uint32		Get_RoomTickMs() const		{ return m_iRoomTickMs; }
+	void		Set_RoomTickMs(uint32 iTickMs)	{ m_iRoomTickMs = iTickMs; }	// "방 만들기"에서 반영
+	uint32		Get_RoomSeed() const		{ return m_iRoomSeed; }
+	void		Set_RoomSeed(uint32 iSeed)	{ m_iRoomSeed = iSeed; }			// 같음
+
+	// 틱 길이·시드로 CRoom::Create. 기록과 슬롯 표시를 지운다. 실패하면 이전 방도 버린다
+	bool		Create_Room();
+	bool		Has_Room() const			{ return nullptr != m_pRoom; }
+	const std::string&	Get_RoomError() const	{ return m_strRoomError; }
+	uint32		Get_RoomTick() const		{ return m_pRoom ? m_pRoom->Get_Tick() : 0; }
+
+	void		Join_RoomPlayer(uint8 iSlot);
+	void		Leave_RoomPlayer(uint8 iSlot);
+	// 정확히 1틱
+	void		Step_Room();
+	void		Set_RoomPlaying(bool bPlaying)	{ m_bRoomPlaying = bPlaying && Has_Room(); m_fRoomAcc = 0.f; }
+	bool		Is_RoomPlaying() const			{ return m_bRoomPlaying; }
+	// 재생 중이면 틱 길이(ms)마다 Step_Room
+	void		Update_Room(float fTimeDelta);
+
+	// 슬롯 참가 여부 (방이 공개하지 않아 꺼낸 이벤트로 툴이 기록한다)
+	bool		Is_SlotJoined(uint8 iSlot) const	{ return iSlot < Shared::MAX_PLAYERS && m_arrSlotJoined[iSlot]; }
+	const std::vector<BOSS_ROOM_LOG>&	Get_RoomLog() const	{ return m_vecRoomLog; }
+	void		Clear_RoomLog()				{ m_vecRoomLog.clear(); }
+
 private:
 	// 선택기를 처음 상태로: m_vecBuiltEntries로 다시 만든다.
 	// CPatternSelector::Reset은 선언만 있고 정의가 없어 부를 수 없다 (정의되면 그것으로 바꾼다)
@@ -115,6 +151,8 @@ private:
 	void		Record_Select(const std::optional<size_t>& optIndex);
 	// 실행기에서 지금 틱까지의 액션을 꺼내 기록에 쌓는다
 	void		Pop_TimelineActions();
+	// 방에 쌓인 이벤트를 꺼내 기록에 쌓는다 (참가/퇴장·틱 진행 직후에 부른다)
+	void		Drain_RoomEvents();
 
 private:
 	Shared::CConditionRegistry				m_tRegistry;
@@ -141,6 +179,18 @@ private:
 	bool									m_bTimelinePlaying{ false };
 	float									m_fTimelineAcc{ 0.f };		// 재생 시간 누적 (초)
 	std::vector<BOSS_TIMELINE_LOG>			m_vecTimelineLog;
+
+	// 3단계: 방
+	const Shared::CTileGrid*				m_pGrid{ nullptr };			// 빌린 것
+	uint32									m_iRoomTickMs{ 33 };
+	uint32									m_iRoomSeed{ 12345 };
+	std::unique_ptr<Shared::CRoom>			m_pRoom;
+	std::string								m_strRoomError;
+	bool									m_bRoomPlaying{ false };
+	float									m_fRoomAcc{ 0.f };
+	std::array<bool, Shared::MAX_PLAYERS>	m_arrSlotJoined{};
+	std::vector<BOSS_ROOM_LOG>				m_vecRoomLog;
+	std::vector<Shared::ROOM_EVENT>			m_vecDrainBuffer;			// Drain_Events에 넘기는 빈 버퍼 (매번 할당하지 않게)
 };
 
 NS_END

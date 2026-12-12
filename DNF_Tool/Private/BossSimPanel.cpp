@@ -624,6 +624,94 @@ namespace
 		for (auto itr = vecLog.rbegin(); itr != vecLog.rend(); ++itr)
 			ImGui::Text("경과 %3u  %s", itr->iElapsedTick, itr->strText.c_str());
 	}
+
+	// ---- 3단계: 방 이벤트 ----
+
+	void Draw_RoomCreateSection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("방");
+		const float fFont = ImGui::GetFontSize();
+
+		uint32 iTickMs = rState.Get_RoomTickMs();
+		ImGui::SetNextItemWidth(fFont * 5.f);
+		if (ImGui::InputScalar("틱 길이(ms)##Room", ImGuiDataType_U32, &iTickMs))
+			rState.Set_RoomTickMs(iTickMs);
+		ImGui::SameLine();
+		uint32 iSeed = rState.Get_RoomSeed();
+		ImGui::SetNextItemWidth(fFont * 7.f);
+		if (ImGui::InputScalar("시드##Room", ImGuiDataType_U32, &iSeed))
+			rState.Set_RoomSeed(iSeed);
+		ImGui::SameLine();
+		if (ImGui::Button("방 만들기"))
+			rState.Create_Room();
+
+		if (!rState.Has_Room())
+		{
+			ImGui::PushStyleColor(ImGuiCol_Text, COLOR_ERROR_TEXT);
+			ImGui::TextWrapped("방 생성 실패: %s", rState.Get_RoomError().c_str());
+			ImGui::PopStyleColor();
+		}
+		else
+			ImGui::TextDisabled("(틱 길이·시드는 방 만들기에서 반영. 격자는 충돌 검사의 테스트 격자)");
+	}
+
+	void Draw_RoomControlSection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("진행");
+		if (!rState.Has_Room())
+			return;
+
+		for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+		{
+			ImGui::PushID(iSlot);
+			const bool bJoined = rState.Is_SlotJoined(iSlot);
+			ImGui::Text("슬롯 %u: %s", static_cast<uint32>(iSlot), bJoined ? "참가 중" : "비어 있음");
+			ImGui::SameLine();
+			if (ImGui::SmallButton("참가"))
+				rState.Join_RoomPlayer(iSlot);
+			ImGui::SameLine();
+			if (ImGui::SmallButton("퇴장"))
+				rState.Leave_RoomPlayer(iSlot);
+			ImGui::PopID();
+		}
+
+		if (ImGui::Button("한 틱##Room"))
+			rState.Step_Room();
+		ImGui::SameLine();
+		if (ImGui::Button(rState.Is_RoomPlaying() ? "정지##Room" : "재생##Room"))
+			rState.Set_RoomPlaying(!rState.Is_RoomPlaying());
+		ImGui::SameLine();
+		ImGui::Text("방 틱 %u", rState.Get_RoomTick());
+	}
+
+	void Draw_RoomLogSection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("이벤트 (최근 것이 위)");
+		const std::vector<BOSS_ROOM_LOG>& vecLog = rState.Get_RoomLog();
+		ImGui::Text("%zu개", vecLog.size());
+		ImGui::SameLine();
+		if (ImGui::SmallButton("지우기"))
+			rState.Clear_RoomLog();
+
+		const ImGuiTableFlags eFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY;
+		const float fFont = ImGui::GetFontSize();
+		if (ImGui::BeginTable("##RoomLog", 2, eFlags, ImVec2(fFont * 24.f, (std::max)(ImGui::GetContentRegionAvail().y, fFont * 6.f))))
+		{
+			ImGui::TableSetupScrollFreeze(0, 1);
+			ImGui::TableSetupColumn("틱", ImGuiTableColumnFlags_WidthFixed, fFont * 4.f);
+			ImGui::TableSetupColumn("이벤트", ImGuiTableColumnFlags_WidthStretch);
+			ImGui::TableHeadersRow();
+			for (auto itr = vecLog.rbegin(); itr != vecLog.rend(); ++itr)
+			{
+				ImGui::TableNextRow();
+				ImGui::TableNextColumn();
+				ImGui::Text("%u", itr->iTick);
+				ImGui::TableNextColumn();
+				ImGui::TextUnformatted(itr->strText.c_str());
+			}
+			ImGui::EndTable();
+		}
+	}
 }
 
 void Tool::Draw_BossSimWindow(const char* pWindowName, CBossSimState& rState)
@@ -645,6 +733,17 @@ void Tool::Draw_BossTimelineWindow(const char* pWindowName, CBossSimState& rStat
 		Draw_TimelineControlSection(rState);
 		Draw_TimelineResultSection(rState);
 		Draw_TimelineLogSection(rState);
+	}
+	ImGui::End();
+}
+
+void Tool::Draw_RoomEventWindow(const char* pWindowName, CBossSimState& rState)
+{
+	if (ImGui::Begin(pWindowName))
+	{
+		Draw_RoomCreateSection(rState);
+		Draw_RoomControlSection(rState);
+		Draw_RoomLogSection(rState);
 	}
 	ImGui::End();
 }

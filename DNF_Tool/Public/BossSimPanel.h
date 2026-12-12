@@ -10,4 +10,7 @@ void	Draw_BossSimWindow(const char* pWindowName, CBossSimState& rState);
 // Simulation 탭 "보스 타임라인" 창. 2단계: 시간표 편집 → 변환 → 틱 진행
 void	Draw_BossTimelineWindow(const char* pWindowName, CBossSimState& rState);
 
+// Simulation 탭 "방 이벤트" 창. 3단계: 방 생성 → 슬롯 참가/퇴장·틱 진행 → 꺼낸 이벤트 목록
+void	Draw_RoomEventWindow(const char* pWindowName, CBossSimState& rState);
+
 NS_END
