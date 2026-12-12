@@ -17,8 +17,8 @@
 
 ## 1. 실행
 
-- 빌드: `DNF_Engine` → `DNF_Tool`. 빌드 확인은 **Release → Debug 순서**로 한다 (CLAUDE.md 5절. 순서가 바뀌면 실행 시 `TimerManager_Add_Timer`에서 크래시).
-- 실행: VS에서 `DNF_Tool` 시작 프로젝트(작업 폴더 `DNF_Tool/Default`) 또는 `DNF_Tool/Bin/DNF_Tool.exe`. 둘 다 같은 상대 경로로 동작한다.
+- 빌드: `DNF_Engine` → `DNF_Tool`. Debug, Release 둘 다 확인한다. 출력이 `Bin/<구성>`으로 나뉘어 순서는 상관없다 (CLAUDE.md 5절).
+- 실행: VS에서 `DNF_Tool` 시작 프로젝트(작업 폴더 `DNF_Tool/Default`) 또는 `DNF_Tool/Bin/<구성>/DNF_Tool.exe` (작업 폴더는 `DNF_Tool/Default`, CLAUDE.md 2절). `Bin/` 바로 아래에 남은 예전 exe는 쓰지 않는다.
 - 창은 2560×1440 고정. 위쪽 탭: **Animation / Packer / Effect / Map** (Effect, Map은 빈 자리).
 - 창 배치는 `DNF_Tool/Bin/imgui_tool.ini`에 저장된다 (커밋 안 됨). 배치가 이상하면 창 제목을 끌어 다시 붙이거나, 툴을 끈 뒤 ini를 지우면 기본 배치로 돌아간다.
 
