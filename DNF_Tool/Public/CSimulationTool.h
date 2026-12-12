@@ -1,0 +1,85 @@
+﻿#pragma once
+
+#include "CToolBase.h"
+#include "CSimulationState.h"
+
+NS_BEGIN(Tool)
+FD CToolViewport;
+
+// 월드(바닥 평면, 월드 픽셀) ↔ 게임 픽셀(백버퍼) 변환. 변환은 이 타입에만 둔다.
+// 게임 픽셀 ↔ ImGui 화면 좌표는 CToolViewport가 맡는다 (Game_To_Screen / Get_MouseInGame).
+// 지금은 고정 오프셋 + 배율 하나 (팬·줌 없음). 게임 픽셀 = vOffset + 월드 * fScale
+struct SIMULATION_VIEW
+{
+	XMFLOAT2		vOffset{ 0.f, 0.f };	// 월드 (0, 0)이 놓이는 게임 픽셀
+	float			fScale{ 1.f };			// 월드 1픽셀 = 게임 몇 픽셀
+
+	XMFLOAT2		World_To_Game(const Shared::VEC2& vWorld) const
+	{
+		return XMFLOAT2(vOffset.x + vWorld.fX * fScale, vOffset.y + vWorld.fY * fScale);
+	}
+	Shared::VEC2	Game_To_World(const XMFLOAT2& vGame) const
+	{
+		return Shared::VEC2{ (vGame.x - vOffset.x) / fScale, (vGame.y - vOffset.y) / fScale };
+	}
+};
+
+// 이번 프레임의 마우스 위치 (Scene 창을 그린 뒤 한 번 구해 입력·오버레이·패널이 같이 읽는다)
+struct SIMULATION_MOUSE
+{
+	bool			bInScene{ false };		// 이미지 위인가 (레터박스·Scene 밖이면 false)
+	XMFLOAT2		vGame{ 0.f, 0.f };
+	Shared::VEC2	vWorld;
+};
+
+// Simulation 탭: SharedLib(맵 충돌 등)의 함수를 호출하고 결과를 Scene 창 위에 그린다 ("클라 역할").
+// 계산·SharedLib 호출은 CSimulationState만 한다. 이 클래스는 입력을 상태에 넘기고, 상태를 읽어 그리기만 한다.
+class CSimulationTool final : public CToolBase
+{
+private:
+	explicit CSimulationTool() = default;
+	virtual ~CSimulationTool() = default;
+
+public:
+	virtual const char*		Get_Name() const override { return "Simulation"; }
+	virtual HRESULT			Initialize(const CToolContext& tContext) override;
+	// 시뮬 진행 (서버 역할): Dummy 틱
+	virtual void			Update_World(float fTimeDelta) override;
+	virtual void			Draw_Windows() override;
+	virtual void			Build_DefaultLayout(ImGuiID iDockspaceID) override;
+
+private:
+	// 격자 전체가 화면에 들어오게 보기를 맞춘다. 격자가 없으면 배율 1, 원점 (0, 0)
+	void					Fit_ViewToGrid();
+	// Scene 위 마우스: 왼쪽 클릭·드래그 = 시작점(박스 위치, DUMMY 모드는 Dummy 위치), 오른쪽 = 끝점
+	void					Handle_SceneInput(const SIMULATION_MOUSE& tMouse);
+	// DUMMY 모드 키 입력 (WASD·방향키) → 이동 방향. Scene 창에 포커스가 있을 때만
+	void					Handle_DummyKeys();
+
+	// Scene 이미지 위에 디버그 도형을 그린다 (창을 같은 이름으로 다시 열어 이어 그린다)
+	void					Draw_SceneOverlay(const SIMULATION_MOUSE& tMouse);
+	void					Draw_Grid(ImDrawList* pDrawList, const SIMULATION_MOUSE& tMouse) const;
+	void					Draw_RayBox(ImDrawList* pDrawList) const;
+	void					Draw_SweepQuery(ImDrawList* pDrawList) const;	// 박스 스윕·격자 스윕 공용
+	void					Draw_MoveSlide(ImDrawList* pDrawList) const;
+	void					Draw_Dummy(ImDrawList* pDrawList) const;
+
+	void					Draw_PanelWindow(const SIMULATION_MOUSE& tMouse);
+	void					Draw_QueryPanel();
+	void					Draw_ResultPanel() const;
+	void					Draw_DummyPanel();
+
+	// 월드 → 화면. 이번 프레임에 Scene 이미지가 있을 때만 부른다 (없으면 (0, 0))
+	ImVec2					World_To_Screen(const Shared::VEC2& vWorld) const;
+
+private:
+	CToolViewport*			m_pViewport{ nullptr };			// 셸 소유, 빌려 씀
+	CSimulationState		m_tState;
+	SIMULATION_VIEW			m_tView;
+	int32					m_iDragButton{ -1 };			// Scene에서 누르기 시작한 마우스 버튼 (없으면 -1)
+
+public:
+	static CSimulationTool*	Create() { return new CSimulationTool(); }
+};
+
+NS_END

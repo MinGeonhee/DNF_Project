@@ -32,6 +32,9 @@ public:
 	// 마우스가 이미지 위에 있으면 게임 픽셀 좌표를 채우고 true. 바깥(레터박스 포함)이면 false.
 	// 값은 연속 좌표 [0, 너비) × [0, 높이)다. 픽셀 번호가 필요하면 floor 한다 (반올림하면 끝에서 너비/높이가 나온다)
 	bool						Get_MouseInGame(XMFLOAT2* pOutPos) const;
+	// Get_MouseInGame의 반대: 게임 픽셀 좌표 → ImGui 화면 좌표. Scene 이미지 위에 디버그 도형을 그릴 때 쓴다.
+	// 이번 프레임에 이미지를 그리지 않았으면(창이 가려짐 등) false. 이미지 밖 좌표도 변환한다 (잘라내기는 그리는 쪽 몫)
+	bool						Game_To_Screen(const XMFLOAT2& vGamePos, ImVec2* pOutScreen) const;
 	// 이미지 위에 마우스가 있고 다른 창에 가려지지 않았는지. 뷰포트 조작 입력을 받을지 판단할 때 쓴다
 	bool						Is_Hovered() const { return m_bHovered; }
 	bool						Is_Focused() const { return m_bFocused; }

@@ -138,6 +138,18 @@ bool CToolViewport::Get_MouseInGame(XMFLOAT2* pOutPos) const
 	return true;
 }
 
+bool CToolViewport::Game_To_Screen(const XMFLOAT2& vGamePos, ImVec2* pOutScreen) const
+{
+	if (nullptr == pOutScreen || m_vImageSize.x <= 0.f || m_vImageSize.y <= 0.f || 0 == m_iFrameWidth || 0 == m_iFrameHeight)
+		return false;
+
+	// Get_MouseInGame과 같은 배율의 역방향 (배율은 실제 복사본 크기 기준)
+	pOutScreen->x = m_vImageMin.x + vGamePos.x * (m_vImageSize.x / static_cast<float>(m_iFrameWidth));
+	pOutScreen->y = m_vImageMin.y + vGamePos.y * (m_vImageSize.y / static_cast<float>(m_iFrameHeight));
+
+	return true;
+}
+
 HRESULT CToolViewport::Create_FrameTexture(const D3D11_TEXTURE2D_DESC& tBackBufferDesc)
 {
 	m_pFrameSRV.Reset();
