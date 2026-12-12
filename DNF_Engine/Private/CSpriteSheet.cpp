@@ -1,5 +1,4 @@
 ﻿#include "CSpriteSheet.h"
-#include "CGameManager.h"
 #include "CTexture.h"
 
 CSpriteSheet::CSpriteSheet(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
@@ -12,7 +11,6 @@ CSpriteSheet::CSpriteSheet(const CSpriteSheet& Prototype)
 	: CResource(Prototype)
 	, m_pFrames{ Prototype.m_pFrames }
 	, m_pTexture{ Prototype.m_pTexture }
-	, m_vPivotOffset{ Prototype.m_vPivotOffset }
 {
 	Safe_AddRef(m_pTexture);
 }
@@ -24,19 +22,10 @@ HRESULT CSpriteSheet::Initialize(void* pProtoArg)
 	PROTO_DESC* pProtoDesc = static_cast<PROTO_DESC*>(pProtoArg);
 	NULLPTR_RETURN_EFAIL(pProtoDesc);
 
-	/* 어느 쪽이든 AddRef 된 포인터를 갖고 Free에서 Release */
-	if (nullptr != pProtoDesc->pTexture)
-	{
-		m_pTexture = pProtoDesc->pTexture;
-		Safe_AddRef(m_pTexture);
-	}
-	else	/* 원본을 같이 씀 (isCopy = false) */
-		m_pTexture = CGameManager::GetInstance()->ResourceManager_Get_Resource<CTexture>(pProtoDesc->wstrTextureTag, false);
-	if (nullptr == m_pTexture)
-	{
-		MSG_BOX("SpriteSheet : Texture Tag is not found (Add Texture first)");
-		return E_FAIL;
-	}
+	/* AddRef 해서 갖고 Free에서 Release */
+	m_pTexture = pProtoDesc->pTexture;
+	NULLPTR_RETURN_EFAIL(m_pTexture);
+	Safe_AddRef(m_pTexture);
 
 	/* 텍스처에 없는 장을 가리키는 프레임이 있으면 장수를 잘못 넣은 것 */
 	for (const SPRITE_FRAME& tFrame : pProtoDesc->vecFrames)
@@ -53,11 +42,11 @@ HRESULT CSpriteSheet::Initialize(void* pProtoArg)
 	return S_OK;
 }
 
-Float4x4 CSpriteSheet::Get_FrameWorld(const SPRITE_FRAME& tFrame, const Float4x4& matWorld) const
+Float4x4 CSpriteSheet::Get_FrameWorld(const SPRITE_FRAME& tFrame, const Float4x4& matWorld, const Float2& vPivot) const
 {
 	/* 사각형은 중심 기준 1 x 1, y는 위가 +. 조각의 왼쪽 위 -> 중심으로 바꾸고 y를 뒤집음 */
-	const float fLeft	= tFrame.vOffset.x - m_vPivotOffset.x;
-	const float fTop	= tFrame.vOffset.y - m_vPivotOffset.y;
+	const float fLeft	= tFrame.vOffset.x - vPivot.x;
+	const float fTop	= tFrame.vOffset.y - vPivot.y;
 	const XMMATRIX matLocal = XMMatrixScaling(tFrame.vSize.x, tFrame.vSize.y, 1.f)
 							* XMMatrixTranslation(fLeft + tFrame.vSize.x * 0.5f, -(fTop + tFrame.vSize.y * 0.5f), 0.f);
 

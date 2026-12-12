@@ -34,7 +34,7 @@ public:
 	int32_t						Get_FilePivotX() const { return m_iPivotX; }
 	int32_t						Get_FilePivotY() const { return m_iPivotY; }
 
-	// 피벗 보정 (엔진 CSpriteSheet::Set_PivotOffset에 넣는 값). Load로 다시 읽어도 유지된다
+	// 피벗 보정 (그릴 때 엔진 CSpriteSheet::Get_FrameWorld의 vPivot으로 넘기는 값. 시트는 같이 쓰는 리소스라 보정을 갖지 않는다). Load로 다시 읽어도 유지된다
 	void						Set_PivotOffset(int32_t iX, int32_t iY);
 
 	// 범위 안인데 빈 프레임인지 (미리보기에서 "빈 프레임"과 "범위 밖"을 구분해 보여 주기 위해)

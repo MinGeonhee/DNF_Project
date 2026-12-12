@@ -8,22 +8,31 @@ CAvatar::CAvatar(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 
 CAvatar::CAvatar(const CAvatar& Prototype)
 	: CComponent(Prototype)
+	, m_vPivot{ Prototype.m_vPivot }
+	, m_umapParts{ Prototype.m_umapParts }
+	, m_vecDrawParts{ Prototype.m_vecDrawParts }
 {
+	/* 파츠는 만든 뒤 바뀌지 않으므로 프로토타입 것을 같이 씀. 갈아입히면 Set_Parts가 이 아바타 것만 새로 만듦 */
+	for (auto& [eType, vecParts] : m_umapParts)
+		for (CAvatarParts* pParts : vecParts)
+			Safe_AddRef(pParts);
 }
 
-HRESULT CAvatar::Clone_Initialize(void* pArg)
+HRESULT CAvatar::Proto_Initialize(void* pProtoArg)
 {
-	if (FAILED(Super::Clone_Initialize(pArg)))
+	if (FAILED(Super::Proto_Initialize(pProtoArg)))
 		return E_FAIL;
 
-	/* 인자가 없으면 아무것도 안 입은 채로 시작 */
-	if (CLONE_DESC* pCloneDesc = static_cast<CLONE_DESC*>(pArg))
+	/* 인자가 없으면 아무것도 안 입은 프로토타입 */
+	PROTO_DESC* pProtoDesc = static_cast<PROTO_DESC*>(pProtoArg);
+	if (nullptr == pProtoDesc)
+		return S_OK;
+
+	m_vPivot = pProtoDesc->vPivot;
+	for (const auto& [eType, vecPartsData] : pProtoDesc->umapPartsData)
 	{
-		for (const auto& [eType, vecPartsData] : pCloneDesc->umapPartsData)
-		{
-			if (FAILED(Set_Parts(eType, vecPartsData)))
-				return E_FAIL;
-		}
+		if (FAILED(Set_Parts(eType, vecPartsData)))
+			return E_FAIL;
 	}
 
 	return S_OK;
@@ -33,9 +42,9 @@ HRESULT CAvatar::Set_Parts(AVATAR_TYPE eType, const PARTS_DATA& vecPartsData)
 {
 	/* 새 것을 먼저 다 만든 뒤에 바꿈. 중간에 실패하면 입고 있던 것을 건드리지 않음 */
 	vector<CAvatarParts*> vecNewParts;
-	for (const auto& [wstrSheetTag, iDepth] : vecPartsData)
+	for (const PARTS_DESC& tPartsDesc : vecPartsData)
 	{
-		CAvatarParts* pParts = CAvatarParts::Create(wstrSheetTag, iDepth);
+		CAvatarParts* pParts = CAvatarParts::Create(tPartsDesc.wstrSheetTag, tPartsDesc.iDepth, tPartsDesc.vPivotOffset);
 		if (nullptr == pParts)
 		{
 			for (CAvatarParts*& pNew : vecNewParts)
@@ -83,11 +92,11 @@ void CAvatar::Rebuild_DrawParts()
 		[](const CAvatarParts* pA, const CAvatarParts* pB) { return pA->Get_Depth() < pB->Get_Depth(); });
 }
 
-CAvatar* CAvatar::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+CAvatar* CAvatar::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg)
 {
 	CAvatar* pCom = new CAvatar(pDevice, pContext);
 
-	if (FAILED(pCom->Proto_Initialize(nullptr)))
+	if (FAILED(pCom->Proto_Initialize(pProtoArg)))
 	{
 		MSG_BOX("CAvatar is failed to Create");
 		Safe_Release(pCom);
