@@ -130,17 +130,19 @@ void CToolShell::Apply_RequestedTool()
 
 void CToolShell::Draw_MainMenuBar()
 {
+	// Ctrl+S = 지금 탭 저장 (메뉴 [저장]과 같다). 글자를 입력하는 중에도 받는다. 이유는 각 탭이 자기 창에 적는다
+	const bool bCanSave = m_iActiveTool >= 0 && m_vecTools[m_iActiveTool].pTool->Has_Unsaved();
+	const bool bSaveKey = ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S, false);
+	if (bCanSave && bSaveKey)
+		m_strStatus = FAILED(m_vecTools[m_iActiveTool].pTool->Save()) ? "저장 실패" : "저장했습니다";
+
 	if (!ImGui::BeginMainMenuBar())
 		return;
 
 	if (ImGui::BeginMenu("파일"))
 	{
-		const bool bCanSave = m_iActiveTool >= 0 && m_vecTools[m_iActiveTool].pTool->Has_Unsaved();
-		if (ImGui::MenuItem("저장", nullptr, false, bCanSave))
-		{
-			if (FAILED(m_vecTools[m_iActiveTool].pTool->Save()))
-				m_strStatus = "저장 실패";
-		}
+		if (ImGui::MenuItem("저장", "Ctrl+S", false, bCanSave))
+			m_strStatus = FAILED(m_vecTools[m_iActiveTool].pTool->Save()) ? "저장 실패" : "저장했습니다";
 
 		ImGui::Separator();
 

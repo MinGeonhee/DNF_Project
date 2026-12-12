@@ -15,7 +15,7 @@ NS_BEGIN(Tool)
 // 이번 프레임에 그릴 데이터
 struct ANIM_TRACK_INPUT
 {
-	const ANIM_CLIP_SOURCE*		pSource{ nullptr };		// 필수. 프레임 길이·이벤트 (나열 입력 중 오류여도 마지막 성공한 길이로 그린다)
+	const ANIM_PLAY_SOURCE*		pSource{ nullptr };		// 필수. 프레임 길이·이벤트 (나열 입력 중 오류여도 마지막 성공한 길이로 그린다)
 	const CAnimClip*			pClip{ nullptr };		// 선택. 있으면 프레임 칸에 원작 스프라이트 번호를 쓴다
 	float						fPlayheadMs{ 0.f };		// 재생 위치 (데이터 시간)
 	int32_t						iPlayingFrame{ -1 };	// 강조할 프레임. -1이면 없음

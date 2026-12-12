@@ -13,7 +13,7 @@ NS_BEGIN(Tool)
 
 struct ANIM_INSPECTOR_INPUT
 {
-	const ANIM_CLIP_SOURCE*		pSource{ nullptr };		// 없으면 "클립 선택" 안내만
+	const ANIM_PLAY_SOURCE*		pSource{ nullptr };		// 없으면 "클립 선택" 안내만
 	const CAnimClip*			pClip{ nullptr };		// 선택. 있으면 프레임 표에 스프라이트 번호를 쓴다
 	int32_t						iSelectedEvent{ -1 };
 	int32_t						iFrameSelBegin{ -1 };	// 프레임 구간 [Begin, End]. -1이면 없음
@@ -25,7 +25,7 @@ struct ANIM_INSPECTOR_INPUT
 struct ANIM_INSPECTOR_STATE
 {
 	int32_t						iSegmentMs{ CAnimDocument::DEFAULT_FRAME_MS };
-	float						fSegmentSpeed{ 2.f };
+	float						fSegmentSpeed{ 1.f };	// 1 = 그대로 (누르기 전에는 아무것도 바꾸지 않는 값으로 시작)
 };
 
 // 한 프레임에 바뀌는 입력칸은 하나뿐이라 요청도 한 건씩 담는다

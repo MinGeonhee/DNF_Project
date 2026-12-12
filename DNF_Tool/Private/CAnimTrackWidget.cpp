@@ -34,6 +34,7 @@ namespace
 	constexpr float			MAX_PIXELS_PER_MS	= 20.f;
 	constexpr float			ZOOM_STEP			= 1.25f;	// Ctrl+휠 한 칸 배율
 	constexpr float			PAN_STEP_PX			= 80.f;		// Shift+휠 한 칸 이동량
+	constexpr float			AUTO_SCROLL_PER_SEC	= 10.f;		// 끄는 중 자동 이동: 끝을 넘은 픽셀 수의 이 배수만큼 1초에 움직인다
 	constexpr float			EDGE_GRAB_PX		= 4.f;		// 막대 끝을 잡는 범위 (길이 변경)
 	constexpr float			MIN_TICK_SPACING_PX	= 60.f;		// 눈금 글자가 겹치지 않는 최소 간격
 	constexpr float			MIN_GRID_SPACING_PX	= 6.f;		// 프레임 경계선을 그리는 최소 간격
@@ -272,7 +273,7 @@ namespace
 	}
 
 	// 눈금자: ms 눈금 + 프레임 경계 짧은 눈금 + 반복 구간 띠 + 재생 위치 머리
-	void Draw_Ruler(ImDrawList* pDraw, const TRACK_LAYOUT& tLayout, const ANIM_CLIP_SOURCE& tSource, float fPlayheadMs, float fY0, float fY1)
+	void Draw_Ruler(ImDrawList* pDraw, const TRACK_LAYOUT& tLayout, const ANIM_PLAY_SOURCE& tSource, float fPlayheadMs, float fY0, float fY1)
 	{
 		const ImVec2 vMin(tLayout.fTimelineX, fY0);
 		const ImVec2 vMax(tLayout.Get_TimelineRight(), fY1);
@@ -291,7 +292,7 @@ namespace
 			fPrevX = fX;
 		}
 
-		// ms 눈금 + 숫자
+		// 시간 눈금 + 숫자 (계산은 ms, 화면은 초)
 		const int32_t iStep = Choose_TickStepMs(tLayout.fPixelsPerMs);
 		const float fFirstMs = std::floor((std::max)(tLayout.fScrollMs, 0.f) / static_cast<float>(iStep)) * static_cast<float>(iStep);
 		const float fLastMs = tLayout.To_Ms(vMax.x);
@@ -300,7 +301,7 @@ namespace
 		{
 			const float fX = tLayout.To_X(fMs);
 			pDraw->AddLine(ImVec2(fX, fY1 - fHeight * 0.5f), ImVec2(fX, fY1), COLOR_RULER_TICK);
-			snprintf(szText, sizeof(szText), "%dms", static_cast<int32_t>(fMs));
+			snprintf(szText, sizeof(szText), iStep >= 10 ? "%.2f초" : "%.3f초", fMs * 0.001f);	// 눈금이 10ms보다 촘촘하면 자릿수를 늘린다
 			pDraw->AddText(ImVec2(fX + 3.f, fY0 + 1.f), COLOR_TEXT_DIM, szText);
 		}
 
@@ -323,7 +324,7 @@ namespace
 	// 프레임 줄: 프레임마다 ms 길이만큼의 칸, 안에 원작 스프라이트 번호 (클립 오류면 순서 번호)
 	void Draw_FrameCells(ImDrawList* pDraw, const TRACK_LAYOUT& tLayout, const ANIM_TRACK_INPUT& tInput, float fY0, float fY1)
 	{
-		const ANIM_CLIP_SOURCE& tSource = *tInput.pSource;
+		const ANIM_PLAY_SOURCE& tSource = *tInput.pSource;
 		pDraw->PushClipRect(ImVec2(tLayout.fTimelineX, fY0), ImVec2(tLayout.Get_TimelineRight(), fY1), true);
 
 		char szText[16]{};
@@ -354,7 +355,7 @@ namespace
 	}
 
 	// 타임라인 칸의 클릭·호버 처리. 바로 앞에 제출한 아이템(InvisibleButton)이 이 줄의 타임라인이어야 한다
-	ROW_CLICK Handle_TimelineRowInput(const TRACK_LAYOUT& tLayout, const ANIM_CLIP_SOURCE& tSource,
+	ROW_CLICK Handle_TimelineRowInput(const TRACK_LAYOUT& tLayout, const ANIM_PLAY_SOURCE& tSource,
 		const std::vector<EVENT_HIT>& vecHits, ANIM_TRACK_STATE& tState)
 	{
 		ROW_CLICK tClick;
@@ -448,8 +449,8 @@ namespace
 		if (ANIM_TRACK_DRAG::NONE == tState.eDrag)
 		{
 			const bool bHasSprite = nullptr != tInput.pClip && iFrame < tInput.pClip->Get_FrameCount();
-			ImGui::SetTooltip("프레임 %d   스프라이트 %d   %dms\n클릭·드래그: 구간 선택 / Shift+클릭: 구간 넓히기", iFrame,
-				bHasSprite ? tInput.pClip->Get_SpriteIndex(iFrame) : -1, tInput.pSource->vecFrameMs[static_cast<size_t>(iFrame)]);
+			ImGui::SetTooltip("프레임 %d   스프라이트 %d   %.3f초\n클릭, 드래그: 구간 선택 / Shift+클릭: 구간 넓히기", iFrame,
+				bHasSprite ? tInput.pClip->Get_SpriteIndex(iFrame) : -1, static_cast<float>(tInput.pSource->vecFrameMs[static_cast<size_t>(iFrame)]) * 0.001f);
 		}
 
 		if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
@@ -472,7 +473,7 @@ namespace
 	}
 
 	// 드래그 진행: 마우스 위치를 프레임 경계에 붙여 요청으로 만든다. 버튼을 놓으면 끝
-	void Update_Drag(const TRACK_LAYOUT& tLayout, const ANIM_CLIP_SOURCE& tSource, ANIM_TRACK_STATE& tState, ANIM_TRACK_REQUEST& tRequest)
+	void Update_Drag(const TRACK_LAYOUT& tLayout, const ANIM_PLAY_SOURCE& tSource, ANIM_TRACK_STATE& tState, ANIM_TRACK_REQUEST& tRequest)
 	{
 		if (ANIM_TRACK_DRAG::NONE == tState.eDrag)
 			return;
@@ -616,7 +617,7 @@ namespace
 	}
 
 	// 이벤트 우클릭 메뉴: 삭제 (이름·값 편집은 인스펙터에서)
-	void Draw_EventMenu(const ANIM_CLIP_SOURCE& tSource, const ANIM_TRACK_STATE& tState, ANIM_TRACK_REQUEST& tRequest)
+	void Draw_EventMenu(const ANIM_PLAY_SOURCE& tSource, const ANIM_TRACK_STATE& tState, ANIM_TRACK_REQUEST& tRequest)
 	{
 		if (!ImGui::BeginPopup(POPUP_EVENT))
 			return;
@@ -669,7 +670,7 @@ void Tool::Draw_AnimTrack(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tSta
 {
 	tOutRequest = ANIM_TRACK_REQUEST{};
 
-	const ANIM_CLIP_SOURCE* pSource = tInput.pSource;
+	const ANIM_PLAY_SOURCE* pSource = tInput.pSource;
 	if (nullptr == pSource || pSource->vecFrameMs.empty())
 	{
 		ImGui::TextDisabled("클립을 선택하세요 (프레임 나열이 한 번이라도 성공해야 트랙을 그립니다).");
@@ -720,20 +721,21 @@ void Tool::Draw_AnimTrack(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tSta
 		"눈금자·빈 곳 클릭: 재생 위치 이동\n"
 		"우클릭: 이벤트 메뉴(이름·삭제) / 빈 곳은 추가 메뉴\n"
 		"Delete: 선택 이벤트 삭제\n"
-		"Ctrl+휠: 확대 / Shift+휠, 가운데 버튼 드래그: 좌우 이동");
+		"Ctrl+휠: 확대 / Shift+휠, 가운데 버튼 드래그, 눈금자 위 스크롤바: 좌우 이동\n"
+		"끄는 중에 마우스를 좌우 끝 밖으로 내밀면 그쪽으로 따라 움직인다");
 	ImGui::SameLine(0.f, fFontSize);
 	if (tInput.bCanPlay && nullptr != tInput.pClip)
 	{
 		const bool bHasSprite = tInput.iPlayingFrame >= 0 && tInput.iPlayingFrame < tInput.pClip->Get_FrameCount();
-		ImGui::Text("프레임 %d / %d   스프라이트 %d   %.0f / %d ms   반복 %d회%s",
+		ImGui::Text("프레임 %d / %d   스프라이트 %d   %.2f / %.2f초   반복 %d회%s",
 			tInput.iPlayingFrame, tLayout.iFrameCount - 1, bHasSprite ? tInput.pClip->Get_SpriteIndex(tInput.iPlayingFrame) : -1,
-			tInput.fPlayheadMs, tLayout.iTotalMs, tInput.iLoopCount, tInput.bFinished ? "   (끝)" : "");
+			tInput.fPlayheadMs * 0.001f, static_cast<float>(tLayout.iTotalMs) * 0.001f, tInput.iLoopCount, tInput.bFinished ? "   (끝)" : "");
 	}
 	else
 		ImGui::TextDisabled("클립 오류: 재생할 수 없습니다 (클립 속성의 오류 확인)");
 
 	// 타임라인 폭: 아래 줄 영역은 세로 스크롤바를 항상 보이게 해 눈금자와 폭을 맞춘다
-	const ImVec2 vRulerMin = ImGui::GetCursorScreenPos();
+	ImVec2 vRulerMin = ImGui::GetCursorScreenPos();
 	tLayout.fTimelineX = vRulerMin.x + fNameW;
 	tLayout.fTimelineW = ImGui::GetContentRegionAvail().x - fNameW - ImGui::GetStyle().ScrollbarSize;
 	if (tLayout.fTimelineW < fFontSize * 4.f)
@@ -751,6 +753,35 @@ void Tool::Draw_AnimTrack(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tSta
 	tState.fPixelsPerMs = std::clamp(tState.fPixelsPerMs, MIN_PIXELS_PER_MS, MAX_PIXELS_PER_MS);
 	const float fMaxScrollMs = (std::max)(static_cast<float>(tLayout.iTotalMs) - tLayout.fTimelineW / tState.fPixelsPerMs * 0.5f, 0.f);
 	tState.fScrollMs = std::clamp(tState.fScrollMs, 0.f, fMaxScrollMs);
+
+	// ===== 가로 스크롤바 (눈금자 위): 타임라인이 창보다 길 때 끌어서 좌우로 옮긴다. Shift+휠, 가운데 버튼 드래그와 같은 값 =====
+	{
+		const float fBarH = std::floor(fFontSize * 0.6f);
+		const float fViewMs = tLayout.fTimelineW / tState.fPixelsPerMs;		// 한 화면에 보이는 길이
+		const float fRangeMs = fMaxScrollMs + fViewMs;							// 스크롤로 볼 수 있는 전체 길이
+
+		ImGui::SetCursorScreenPos(ImVec2(tLayout.fTimelineX, vRulerMin.y));
+		ImGui::InvisibleButton("##HScroll", ImVec2(tLayout.fTimelineW, fBarH));
+		const bool bBarActive = ImGui::IsItemActive();
+		const bool bBarHovered = ImGui::IsItemHovered();
+		if (bBarActive && fMaxScrollMs > 0.f)
+		{
+			// ponytail: 누른 자리가 보이는 구간의 가운데가 된다 (막대를 잡을 때 조금 튄다). 거슬리면 잡은 자리를 기억해 그만큼만 옮기기
+			const float fRatio = (ImGui::GetIO().MousePos.x - tLayout.fTimelineX) / tLayout.fTimelineW;
+			tState.fScrollMs = std::clamp(fRatio * fRangeMs - fViewMs * 0.5f, 0.f, fMaxScrollMs);
+		}
+
+		ImDrawList* pBarDraw = ImGui::GetWindowDrawList();
+		const float fX0 = tLayout.fTimelineX + tState.fScrollMs / fRangeMs * tLayout.fTimelineW;
+		const float fX1 = fX0 + fViewMs / fRangeMs * tLayout.fTimelineW;
+		pBarDraw->AddRectFilled(ImVec2(tLayout.fTimelineX, vRulerMin.y), ImVec2(tLayout.fTimelineX + tLayout.fTimelineW, vRulerMin.y + fBarH),
+			ImGui::GetColorU32(ImGuiCol_ScrollbarBg), fBarH * 0.5f);
+		pBarDraw->AddRectFilled(ImVec2(fX0, vRulerMin.y), ImVec2(fX1, vRulerMin.y + fBarH),
+			ImGui::GetColorU32(bBarActive ? ImGuiCol_ScrollbarGrabActive : (bBarHovered ? ImGuiCol_ScrollbarGrabHovered : ImGuiCol_ScrollbarGrab)), fBarH * 0.5f);
+
+		vRulerMin.y += fBarH + 2.f;
+	}
+
 	tLayout.fPixelsPerMs = tState.fPixelsPerMs;
 	tLayout.fScrollMs = tState.fScrollMs;
 
@@ -923,6 +954,14 @@ void Tool::Draw_AnimTrack(const ANIM_TRACK_INPUT& tInput, ANIM_TRACK_STATE& tSta
 
 	// ===== 줄 밖 공통 처리 =====
 	Update_Drag(tLayout, *pSource, tState, tOutRequest);
+
+	// 끄는 중에 마우스가 타임라인 좌우 끝을 넘으면 그쪽으로 흘려 보낸다 (화면 밖 칸까지 한 번에 끌 수 있게). 멀리 넘을수록 빠르다
+	if (ANIM_TRACK_DRAG::NONE != tState.eDrag)
+	{
+		const float fRight = tLayout.fTimelineX + tLayout.fTimelineW;
+		const float fOverPx = tIO.MousePos.x < tLayout.fTimelineX ? tIO.MousePos.x - tLayout.fTimelineX : (std::max)(tIO.MousePos.x - fRight, 0.f);
+		tState.fScrollMs += fOverPx * AUTO_SCROLL_PER_SEC * tIO.DeltaTime / tState.fPixelsPerMs;
+	}
 	if (bTrackHovered)
 		Handle_ZoomPan(tLayout, tState);
 

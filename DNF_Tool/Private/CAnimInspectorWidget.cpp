@@ -114,7 +114,7 @@ namespace
 	}
 
 	// 이벤트 하나: 종류, 이름, 위치(읽기 전용), 스키마 값
-	void Draw_EventInspector(const ANIM_CLIP_SOURCE& tSource, int32_t iEvent, ANIM_INSPECTOR_REQUEST& tRequest)
+	void Draw_EventInspector(const ANIM_PLAY_SOURCE& tSource, int32_t iEvent, ANIM_INSPECTOR_REQUEST& tRequest)
 	{
 		const ANIM_EVENT& tEvent = tSource.vecEvents[static_cast<size_t>(iEvent)];
 		const ANIM_EVENT_TYPE_DESC* pDesc = Find_AnimEventType(tEvent.strType);
@@ -166,28 +166,30 @@ namespace
 	// 프레임 구간: 일괄 ms, 구간 속도, 프레임별 ms 표
 	void Draw_FrameInspector(const ANIM_INSPECTOR_INPUT& tInput, ANIM_INSPECTOR_STATE& tState, ANIM_INSPECTOR_REQUEST& tRequest)
 	{
-		const ANIM_CLIP_SOURCE& tSource = *tInput.pSource;
+		const ANIM_PLAY_SOURCE& tSource = *tInput.pSource;
 		const int32_t iBegin = tInput.iFrameSelBegin;
 		const int32_t iEnd = tInput.iFrameSelEnd;
 
 		int32_t iSumMs = 0;
 		for (int32_t i = iBegin; i <= iEnd; ++i)
 			iSumMs += tSource.vecFrameMs[static_cast<size_t>(i)];
-		ImGui::Text("프레임 %d ~ %d   (%d프레임, %dms)", iBegin, iEnd, iEnd - iBegin + 1, iSumMs);
+		ImGui::Text("프레임 %d ~ %d   (%d프레임, %.3f초)", iBegin, iEnd, iEnd - iBegin + 1, static_cast<float>(iSumMs) * 0.001f);
 
 		const float fInputW = ImGui::GetFontSize() * 7.f;
 
-		// 구간 ms 일괄
+		// 구간 시간 일괄. 화면은 초, 데이터는 ms (0.1초 = 100ms)
 		ImGui::SetNextItemWidth(fInputW);
-		ImGui::InputInt("##SegmentMs", &tState.iSegmentMs, 0, 0);
+		float fSegmentSec = static_cast<float>(tState.iSegmentMs) * 0.001f;
+		if (ImGui::InputFloat("##SegmentSec", &fSegmentSec, 0.f, 0.f, "%.3f초"))
+			tState.iSegmentMs = static_cast<int32_t>(std::lround(fSegmentSec * 1000.f));
 		tState.iSegmentMs = std::clamp(tState.iSegmentMs, CAnimClip::MIN_FRAME_MS, CAnimClip::MAX_FRAME_MS);
 		ImGui::SameLine();
-		if (ImGui::Button("ms 일괄 적용"))
+		if (ImGui::Button("시간 일괄 적용"))
 		{
 			tRequest.bApplySegmentMs = true;
 			tRequest.iSegmentMs = tState.iSegmentMs;
 		}
-		ImGui::SetItemTooltip("선택 구간 프레임의 ms를 모두 이 값으로");
+		ImGui::SetItemTooltip("선택 구간의 칸 시간을 모두 이 값(초)으로");
 
 		// 구간 속도
 		ImGui::SetNextItemWidth(fInputW);
@@ -207,7 +209,7 @@ namespace
 			ImGui::TableSetupScrollFreeze(0, 1);
 			ImGui::TableSetupColumn("순서", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 3.f);
 			ImGui::TableSetupColumn("스프라이트", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 5.f);
-			ImGui::TableSetupColumn("ms", ImGuiTableColumnFlags_WidthStretch);
+			ImGui::TableSetupColumn("시간 (초)", ImGuiTableColumnFlags_WidthStretch);
 			ImGui::TableHeadersRow();
 
 			ImGuiListClipper tClipper;
@@ -235,13 +237,13 @@ namespace
 
 					ImGui::TableNextColumn();
 					ImGui::PushID(i);
-					int32_t iMs = tSource.vecFrameMs[static_cast<size_t>(i)];
+					float fSec = static_cast<float>(tSource.vecFrameMs[static_cast<size_t>(i)]) * 0.001f;
 					ImGui::SetNextItemWidth(-FLT_MIN);
-					if (ImGui::DragInt("##Ms", &iMs, 1.f, CAnimClip::MIN_FRAME_MS, CAnimClip::MAX_FRAME_MS, "%dms", ImGuiSliderFlags_AlwaysClamp))
+					if (ImGui::DragFloat("##Sec", &fSec, 0.001f, CAnimClip::MIN_FRAME_MS * 0.001f, CAnimClip::MAX_FRAME_MS * 0.001f, "%.3f초", ImGuiSliderFlags_AlwaysClamp))
 					{
 						tRequest.bFrameMsChanged = true;
 						tRequest.iFrame = i;
-						tRequest.iFrameMs = iMs;
+						tRequest.iFrameMs = static_cast<int32_t>(std::lround(fSec * 1000.f));
 						tRequest.strMergeKey = "frame_ms:" + std::to_string(i);
 					}
 					Check_EditEnded(tRequest);
@@ -257,7 +259,7 @@ void Tool::Draw_AnimInspector(const ANIM_INSPECTOR_INPUT& tInput, ANIM_INSPECTOR
 {
 	tOutRequest = ANIM_INSPECTOR_REQUEST{};
 
-	const ANIM_CLIP_SOURCE* pSource = tInput.pSource;
+	const ANIM_PLAY_SOURCE* pSource = tInput.pSource;
 	if (nullptr == pSource)
 	{
 		ImGui::TextDisabled("클립을 선택하세요.");
