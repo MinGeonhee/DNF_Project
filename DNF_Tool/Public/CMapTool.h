@@ -75,9 +75,15 @@ private:
 	void					Draw_SceneOverlay(const MAP_MOUSE& tMouse) const;
 	void					Draw_Grid(ImDrawList* pDrawList, const MAP_MOUSE& tMouse) const;
 
+	void					Draw_Background(ImDrawList* pDrawList) const;
+
+	// 배경 PNG 고르기 → 텍스처 생성 → 상태에 정보 넘기기. 실패하면 이전 배경을 그대로 두고 오류만 남긴다
+	void					Open_Background();
+
 	void					Draw_PanelWindow(const MAP_MOUSE& tMouse);
 	void					Draw_NewMapPanel();
 	void					Draw_GridInfoPanel(const MAP_MOUSE& tMouse) const;
+	void					Draw_BackgroundPanel();
 	void					Draw_ViewPanel();
 
 	// 월드 → 화면. 이번 프레임에 Scene 이미지가 있을 때만 부른다 (없으면 (0, 0))
@@ -90,8 +96,15 @@ private:
 	MAP_NEW_DESC			m_tNewMapDesc;					// 새 맵 패널 입력값
 	bool					m_bPanning{ false };			// Scene에서 가운데 버튼으로 팬을 시작했는가
 	XMFLOAT2				m_vPanLastGame{ 0.f, 0.f };		// 팬 중 지난 프레임의 마우스 (게임 픽셀)
+	float					m_fCellOpacity{ 0.55f };		// 칸 채우기 불투명도 (배경이 비쳐 보이게. 보기 설정)
+
+	ComPtr<Device>						m_pDevice;					// 배경 텍스처 생성
+	ComPtr<ID3D11ShaderResourceView>	m_pBackgroundSRV;			// 배경 이미지 (정보는 m_tState.Get_Background())
+	std::string							m_strBackgroundError;		// 마지막 배경 열기 실패 이유 (UTF-8)
+	bool								m_bComInitialized{ false };	// PNG(WIC)·고르기 창에 필요. 이 툴이 올린 몫만 내린다 (TOOL.md 6절)
 
 public:
+	virtual void			Free() override;
 	static CMapTool*		Create() { return new CMapTool(); }
 };
 

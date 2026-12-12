@@ -1,6 +1,9 @@
 ﻿#include "pch.h"
 #include "CMapTool.h"
 #include "CToolViewport.h"
+#include "DirectXTex.h"	// LoadFromWICFile (CSpritePacker와 같은 방식)
+
+#include <commdlg.h>	// GetOpenFileNameW
 
 // SharedLib 타입은 Shared::를 붙여 쓴다 (엔진에도 같은 이름 타입이 있어 USING(Shared)를 하지 않는다, SHARED.md 1절)
 
@@ -22,21 +25,162 @@ namespace
 	constexpr int32			MAX_GRID_CELLS		= 1000;
 
 	// 색은 Simulation 탭과 같게 둔다 (tool-map.md 1단계)
+	// 칸 채우기 색의 RGB. 알파는 보기 설정(m_fCellOpacity)으로 정한다 (배경이 비쳐 보이게)
 	constexpr ImU32			COLOR_CELL_WALKABLE	= IM_COL32(70, 78, 92, 255);
 	constexpr ImU32			COLOR_CELL_BLOCKED	= IM_COL32(150, 70, 60, 255);
 	constexpr ImU32			COLOR_CELL_LINE		= IM_COL32(255, 255, 255, 28);
 	constexpr ImU32			COLOR_CELL_HOVER	= IM_COL32(255, 230, 90, 160);
 	constexpr ImU32			COLOR_AXIS_X		= IM_COL32(230, 90, 90, 255);
 	constexpr ImU32			COLOR_AXIS_Y		= IM_COL32(90, 200, 90, 255);
+	constexpr ImU32			COLOR_BACKGROUND_EDGE	= IM_COL32(255, 255, 255, 60);	// 배경 이미지 테두리
 	constexpr ImU32			COLOR_ERROR_TEXT	= IM_COL32(255, 110, 110, 255);
+
+	constexpr const wchar_t*	FILTER_IMAGE	= L"PNG (*.png)\0*.png\0모든 파일\0*.*\0";
+
+	// ImU32 색의 알파만 바꾼다 (0 ~ 1)
+	ImU32 With_Alpha(ImU32 iColor, float fAlpha)
+	{
+		const ImU32 iAlpha = static_cast<ImU32>(std::clamp(fAlpha, 0.f, 1.f) * 255.f + 0.5f);
+		return (iColor & ~IM_COL32_A_MASK) | (iAlpha << IM_COL32_A_SHIFT);
+	}
+
+	// 화면 표시용 (ImGui는 UTF-8)
+	std::string To_Utf8(const path& tPath)
+	{
+		const std::u8string strUtf8 = tPath.u8string();
+		return std::string(strUtf8.begin(), strUtf8.end());
+	}
+
+	// 파일 고르기 창 (열기). 취소하면 false.
+	// OFN_NOCHANGEDIR: 이 플래그가 없으면 작업 폴더가 바뀌어 상대 경로(셰이더 "../Bin/..." 등)가 깨진다 (TOOL.md 6절)
+	bool Pick_OpenFile(const wchar_t* pFilter, const wchar_t* pTitle, const path& StartPath, path& OutPath)
+	{
+		wchar_t szFile[MAX_PATH]{};
+		const wstring wstrStartFolder = StartPath.empty() ? wstring() : StartPath.parent_path().wstring();
+
+		OPENFILENAMEW tOpen{};
+		tOpen.lStructSize = sizeof(tOpen);
+		tOpen.hwndOwner = g_hWnd;
+		tOpen.lpstrFilter = pFilter;
+		tOpen.lpstrFile = szFile;
+		tOpen.nMaxFile = MAX_PATH;
+		tOpen.lpstrInitialDir = wstrStartFolder.empty() ? nullptr : wstrStartFolder.c_str();
+		tOpen.lpstrTitle = pTitle;
+		tOpen.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
+
+		if (FALSE == GetOpenFileNameW(&tOpen))
+			return false;
+
+		OutPath = szFile;
+		return true;
+	}
+
+	// PNG → GPU 텍스처 (RGBA8, sRGB 변환 없이 바이트 그대로. CSpritePacker·CPackTool과 같은 방식).
+	// 성공하면 SRV와 이미지 크기를 채우고 true. 실패하면 strOutError에 이유
+	bool Load_ImageTexture(ID3D11Device* pDevice, const path& ImagePath,
+						   ComPtr<ID3D11ShaderResourceView>& pOutSRV, int32& iOutWidth, int32& iOutHeight, std::string& strOutError)
+	{
+		DirectX::ScratchImage tLoaded;
+		if (FAILED(DirectX::LoadFromWICFile(ImagePath.c_str(), DirectX::WIC_FLAGS_FORCE_RGB | DirectX::WIC_FLAGS_IGNORE_SRGB, nullptr, tLoaded)))
+		{
+			strOutError = "이미지를 읽을 수 없음: " + To_Utf8(ImagePath);
+			return false;
+		}
+
+		const DirectX::Image* pImage = tLoaded.GetImage(0, 0, 0);
+		DirectX::ScratchImage tConverted;
+		if (DXGI_FORMAT_R8G8B8A8_UNORM != pImage->format)
+		{
+			if (FAILED(DirectX::Convert(*pImage, DXGI_FORMAT_R8G8B8A8_UNORM, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, tConverted)))
+			{
+				strOutError = "이미지 형식을 바꿀 수 없음: " + To_Utf8(ImagePath);
+				return false;
+			}
+			pImage = tConverted.GetImage(0, 0, 0);
+		}
+
+		// D3D11 2D 텍스처 한 변 최대 16384 (D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
+		if (pImage->width > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION || pImage->height > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
+		{
+			strOutError = std::format("이미지가 너무 큼: {} × {} (한 변 최대 {})", pImage->width, pImage->height, D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION);
+			return false;
+		}
+
+		D3D11_TEXTURE2D_DESC tDesc{};
+		tDesc.Width = static_cast<UINT>(pImage->width);
+		tDesc.Height = static_cast<UINT>(pImage->height);
+		tDesc.MipLevels = 1;
+		tDesc.ArraySize = 1;
+		tDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+		tDesc.SampleDesc.Count = 1;
+		tDesc.Usage = D3D11_USAGE_IMMUTABLE;
+		tDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+		D3D11_SUBRESOURCE_DATA tPixels{};
+		tPixels.pSysMem = pImage->pixels;
+		tPixels.SysMemPitch = static_cast<UINT>(pImage->rowPitch);
+
+		ComPtr<ID3D11Texture2D> pTexture;
+		ComPtr<ID3D11ShaderResourceView> pSRV;
+		if (FAILED(pDevice->CreateTexture2D(&tDesc, &tPixels, pTexture.GetAddressOf())) ||
+			FAILED(pDevice->CreateShaderResourceView(pTexture.Get(), nullptr, pSRV.GetAddressOf())))
+		{
+			strOutError = "텍스처를 만들 수 없음";
+			return false;
+		}
+
+		pOutSRV = pSRV;
+		iOutWidth = static_cast<int32>(pImage->width);
+		iOutHeight = static_cast<int32>(pImage->height);
+		return true;
+	}
 }
 
 HRESULT CMapTool::Initialize(const CToolContext& tContext)
 {
+	// PNG 읽기(WIC)는 COM이 필요하다 (TOOL.md 6절: 엔진·툴 어디에도 COM 초기화가 없다).
+	// 이미 다른 모드로 초기화돼 있으면(RPC_E_CHANGED_MODE) 그대로 쓰고, 이 툴이 올린 몫이 없으니 내리지 않는다 (CPackTool과 같음)
+	const HRESULT hResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+	m_bComInitialized = SUCCEEDED(hResult);
+	if (FAILED(hResult) && RPC_E_CHANGED_MODE != hResult)
+		return E_FAIL;
+
 	m_pViewport = tContext.pViewport;
 	NULLPTR_RETURN_EFAIL(m_pViewport);
+	m_pDevice = tContext.pDevice;
+	NULLPTR_RETURN_EFAIL(m_pDevice);
 
 	return S_OK;
+}
+
+void CMapTool::Free()
+{
+	__super::Free();
+
+	m_pBackgroundSRV.Reset();
+	if (m_bComInitialized)
+		CoUninitialize();
+}
+
+void CMapTool::Open_Background()
+{
+	path ImagePath;
+	if (!Pick_OpenFile(FILTER_IMAGE, L"배경 이미지 열기", m_tState.Get_Background().Path, ImagePath))
+		return;	// 취소
+
+	ComPtr<ID3D11ShaderResourceView> pSRV;
+	MAP_BACKGROUND tBackground = m_tState.Get_Background();	// 위치·불투명도는 이전 값을 이어 쓴다
+	if (!Load_ImageTexture(m_pDevice.Get(), ImagePath, pSRV, tBackground.iWidth, tBackground.iHeight, m_strBackgroundError))
+		return;
+
+	// 처음 여는 배경은 격자 origin에 맞춰 놓는다 (보스방 이미지 왼쪽 위 = 격자 왼쪽 위로 시작)
+	if (!tBackground.Has_Image())
+		tBackground.vPos = m_tState.Get_Document().vOrigin;
+	tBackground.Path = ImagePath;
+
+	m_pBackgroundSRV = pSRV;
+	m_strBackgroundError.clear();
+	m_tState.Set_Background(tBackground);
 }
 
 void CMapTool::Fit_ViewToGrid()
@@ -123,11 +267,28 @@ void CMapTool::Draw_SceneOverlay(const MAP_MOUSE& tMouse) const
 		{
 			ImDrawList* pDrawList = ImGui::GetWindowDrawList();
 			pDrawList->PushClipRect(vImageMin, vImageMax, true);	// 이미지 밖(레터박스)으로 나가지 않게
+			Draw_Background(pDrawList);		// 격자 아래에 깐다
 			Draw_Grid(pDrawList, tMouse);
 			pDrawList->PopClipRect();
 		}
 	}
 	ImGui::End();
+}
+
+void CMapTool::Draw_Background(ImDrawList* pDrawList) const
+{
+	const MAP_BACKGROUND& tBackground = m_tState.Get_Background();
+	if (!tBackground.Has_Image() || nullptr == m_pBackgroundSRV)
+		return;
+
+	// 이미지 1픽셀 = 월드 1픽셀. 네 모서리를 격자와 같은 변환(World_To_Screen)으로 놓아 팬·줌에 함께 움직인다
+	const Shared::VEC2 vMax{ tBackground.vPos.fX + static_cast<float>(tBackground.iWidth),
+							 tBackground.vPos.fY + static_cast<float>(tBackground.iHeight) };
+	const ImVec2 vScreenMin = World_To_Screen(tBackground.vPos);
+	const ImVec2 vScreenMax = World_To_Screen(vMax);
+	pDrawList->AddImage(ImTextureRef(reinterpret_cast<ImTextureID>(m_pBackgroundSRV.Get())), vScreenMin, vScreenMax,
+						ImVec2(0.f, 0.f), ImVec2(1.f, 1.f), With_Alpha(IM_COL32_WHITE, tBackground.fOpacity));
+	pDrawList->AddRect(vScreenMin, vScreenMax, COLOR_BACKGROUND_EDGE);
 }
 
 void CMapTool::Draw_Grid(ImDrawList* pDrawList, const MAP_MOUSE& tMouse) const
@@ -138,6 +299,8 @@ void CMapTool::Draw_Grid(ImDrawList* pDrawList, const MAP_MOUSE& tMouse) const
 
 	// 칸: 막힘 여부·영역 모두 CTileGrid에 묻는다 (툴이 직접 계산하지 않는다)
 	const bool bDrawLines = optGrid->Get_TileSize() * m_tView.fScale >= MIN_CELL_FOR_LINES;
+	const ImU32 iWalkableColor = With_Alpha(COLOR_CELL_WALKABLE, m_fCellOpacity);
+	const ImU32 iBlockedColor = With_Alpha(COLOR_CELL_BLOCKED, m_fCellOpacity);
 	for (int32 y = 0; y < optGrid->Get_Height(); ++y)
 	{
 		for (int32 x = 0; x < optGrid->Get_Width(); ++x)
@@ -146,7 +309,7 @@ void CMapTool::Draw_Grid(ImDrawList* pDrawList, const MAP_MOUSE& tMouse) const
 			const Shared::AABB2 tBox = optGrid->Get_CellBox(tCell);
 			const ImVec2 vMin = World_To_Screen(tBox.vMin);
 			const ImVec2 vMax = World_To_Screen(tBox.vMax);
-			pDrawList->AddRectFilled(vMin, vMax, optGrid->Is_Blocked(tCell) ? COLOR_CELL_BLOCKED : COLOR_CELL_WALKABLE);
+			pDrawList->AddRectFilled(vMin, vMax, optGrid->Is_Blocked(tCell) ? iBlockedColor : iWalkableColor);
 			if (bDrawLines)
 				pDrawList->AddRect(vMin, vMax, COLOR_CELL_LINE);
 		}
@@ -177,6 +340,7 @@ void CMapTool::Draw_PanelWindow(const MAP_MOUSE& tMouse)
 	{
 		Draw_NewMapPanel();
 		Draw_GridInfoPanel(tMouse);
+		Draw_BackgroundPanel();
 		Draw_ViewPanel();
 	}
 	ImGui::End();
@@ -239,11 +403,61 @@ void CMapTool::Draw_GridInfoPanel(const MAP_MOUSE& tMouse) const
 				bOutside ? "격자 밖 (막힘)" : (optGrid->Is_Blocked(tCell) ? "막힘" : "이동 가능"));
 }
 
+void CMapTool::Draw_BackgroundPanel()
+{
+	ImGui::SeparatorText("배경 (맵 파일에 넣지 않음)");
+
+	if (ImGui::Button("배경 열기 (PNG)"))
+		Open_Background();
+
+	const MAP_BACKGROUND& tCurrent = m_tState.Get_Background();
+	if (tCurrent.Has_Image())
+	{
+		ImGui::SameLine();
+		if (ImGui::Button("배경 지우기"))
+		{
+			m_pBackgroundSRV.Reset();
+			m_tState.Clear_Background();
+		}
+	}
+
+	if (!m_strBackgroundError.empty())
+	{
+		ImGui::PushStyleColor(ImGuiCol_Text, COLOR_ERROR_TEXT);
+		ImGui::TextWrapped("%s", m_strBackgroundError.c_str());
+		ImGui::PopStyleColor();
+	}
+
+	// 지우기를 눌렀으면 위에서 정보가 비었다. 다시 읽는다
+	if (!m_tState.Get_Background().Has_Image())
+	{
+		ImGui::TextDisabled("배경 없음");
+		return;
+	}
+
+	// 값은 복사본을 고친 뒤 상태에 넘긴다 (상태가 불투명도를 자른다)
+	MAP_BACKGROUND tBackground = m_tState.Get_Background();
+	ImGui::TextWrapped("%s", To_Utf8(tBackground.Path.filename()).c_str());
+	ImGui::Text("크기: %d × %d (월드 픽셀, 배율 1)", tBackground.iWidth, tBackground.iHeight);
+
+	bool bChanged = false;
+	bChanged |= ImGui::DragFloat2("위치 (왼쪽 위, 월드)", &tBackground.vPos.fX, 1.f, 0.f, 0.f, "%.1f");
+	bChanged |= ImGui::SliderFloat("불투명도", &tBackground.fOpacity, 0.f, 1.f, "%.2f");
+	if (ImGui::Button("격자 origin에 맞춤"))
+	{
+		tBackground.vPos = m_tState.Get_Document().vOrigin;
+		bChanged = true;
+	}
+	if (bChanged)
+		m_tState.Set_Background(tBackground);
+}
+
 void CMapTool::Draw_ViewPanel()
 {
 	ImGui::SeparatorText("보기");
 	ImGui::TextDisabled("Scene: 가운데 버튼 드래그 = 이동, 휠 = 확대·축소");
 	ImGui::Text("배율: %.2f  원점(게임 픽셀): %.0f, %.0f", m_tView.fScale, m_tView.vOffset.x, m_tView.vOffset.y);
+	ImGui::SliderFloat("칸 불투명도", &m_fCellOpacity, 0.f, 1.f, "%.2f");
 	if (ImGui::Button("화면에 맞춤"))
 		Fit_ViewToGrid();
 }

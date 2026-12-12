@@ -19,6 +19,12 @@ void CMapState::Create_NewMap(const MAP_NEW_DESC& tDesc)
 	On_DocumentChanged();
 }
 
+void CMapState::Set_Background(const MAP_BACKGROUND& tBackground)
+{
+	m_tBackground = tBackground;
+	m_tBackground.fOpacity = std::clamp(m_tBackground.fOpacity, 0.f, 1.f);
+}
+
 void CMapState::On_DocumentChanged()
 {
 	++m_iRevision;
