@@ -48,14 +48,16 @@ std::optional<COMPILED_PATTERN> Compile_Pattern(const PATTERN_DATA& tData, uint3
 		return std::nullopt;
 	}
 
-	for (const auto& action : tData.vecActions)
+	for (size_t i=0; i<tData.vecActions.size(); ++i)
 	{
+		const auto& action = tData.vecActions[i];
 		std::optional<std::string> result = Find_ActionError(action.data);
 		if (result != std::nullopt)
 		{
 			if (pOutError)
-				*pOutError = "Compile_Pattern Failed, " + *result;
-
+				*pOutError = "Compile_Pattern Failed, " + *result
+				+ ". ID: " + tData.strID +
+				" // Index: " + std::to_string(i);
 			return std::nullopt;
 		}
 	}

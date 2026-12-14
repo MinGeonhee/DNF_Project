@@ -103,6 +103,7 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 	tRuntime.fWalkSpeed = tData.fWalkSpeed;
 	tRuntime.vFootSize = tData.vFootSize;
 	tRuntime.fTickSec = (float)(iTickMs) / 1000.f;
+	tRuntime.iTickMs = iTickMs;
 
 	// 상태 목록
 	std::unique_ptr<CCombatState> pCombat = std::make_unique<CCombatState>();

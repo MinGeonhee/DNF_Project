@@ -27,6 +27,7 @@ struct BOSS_RUNTIME                             // 보스의 몸. CBoss가 소�
 
 	uint32_t                        iRepositionMinTicks{ 0 };   // BOSS_DATA의 ms를 Create에서 변환
 	uint32_t                        iRepositionMaxTicks{ 0 };
+	uint32_t						iTickMs{ 0 };				// Create채우기, 액션 시간 ms -> 틱변환용
 	float                           fMaxHp{ 0.f };
 	float                           fHp{ 0.f };
 	float							fWalkSpeed{ 0.f };

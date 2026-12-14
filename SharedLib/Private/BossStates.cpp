@@ -5,6 +5,56 @@ NS_BEGIN(Shared)
 
 namespace
 {
+	// 액션 기간 -> 이동 부품의 끝틱, 0 = 패턴이 끝나거나 다른 명령이 올떄까지
+	uint32_t Make_EndTick(uint32_t iNowTick, uint32_t iDurationMs, uint32_t iTickMs)
+	{
+		if (iDurationMs == 0)
+			return 0;
+
+		return iNowTick + Ms_To_Ticks(iDurationMs, iTickMs);
+	}
+
+	std::optional<VEC2> Reslove_Target(MOVE_TARGET tTarget, BOSS_CONTEXT& tContext)
+	{
+		const CTileGrid& grid = *tContext.Input.pGrid;
+		float fGridLeft = grid.Get_Origin().fX;
+		float fGridRight = fGridLeft + grid.Get_Width() * grid.Get_TileSize();
+		float fGridTop = grid.Get_Origin().fY;
+		float fGridHeightCenter = fGridTop + grid.Get_Height() * grid.Get_TileSize() * 0.5f;
+		VEC2 vLeft = { fGridLeft + tTarget.vOffset.fX, fGridHeightCenter + tTarget.vOffset.fY };
+		VEC2 vRight = { fGridRight - tTarget.vOffset.fX, fGridHeightCenter + tTarget.vOffset.fY };
+		switch (tTarget.eAnchor)
+		{
+		case MOVE_ANCHOR::World:
+			return tTarget.vOffset;
+		case MOVE_ANCHOR::NearestPlayer: {
+			std::optional<NEAREST_PLAYER> find = Find_NearestPlayer(tContext.Input, tContext.Runtime.vPos);
+			if (find == std::nullopt)
+				return std::nullopt;
+			else
+				return find->vPos + tTarget.vOffset;
+		}
+		case MOVE_ANCHOR::MapCenter:
+			return VEC2{ (fGridLeft + fGridRight) * 0.5f, fGridHeightCenter } + tTarget.vOffset;
+		case MOVE_ANCHOR::MapLeft:
+			return vLeft;
+		case MOVE_ANCHOR::MapRight:
+			return vRight;
+		case MOVE_ANCHOR::MapRandomSide: {
+			bool left = std::uniform_int_distribution<int>(0, 1)(tContext.Rng);
+			if(left)
+				return vLeft;
+			else
+				return vRight;
+		}
+		default:
+			break;
+		}
+
+		assert(false && "reslove_Target, unknown state");
+		return std::nullopt;
+	}
+
 	// tContext가 멤버변수인데 어떻게 const 함수에서 수정이 가능한걸까?
 	// const가 멤버변수 수정을 막는건 맞지만, 해당 변수 타입이 참조라면 참조 대상까지 const가 되지 않는다.
 	struct ACTION_EXECUTOR
@@ -12,10 +62,51 @@ namespace
 		BOSS_CONTEXT& tContext;
 
 		void operator()(const LOG_ACTION& tLog) const { tContext.vecOutEvents.push_back(LOG_EVENT{ tLog.strText }); }
-		void operator()(const TELEPORT_ACTION& tTeleport) const {}
-		void operator()(const CHASE_ACTION& tChase) const {}
-		void operator()(const MOVE_TO_ACTION& tMoveTo) const {}
-		void operator()(const STOP_MOVE_ACTION& tStop) const { tContext.Runtime.Mover.Stop(); }
+		void operator()(const TELEPORT_ACTION& tTeleport) const {
+			std::optional<VEC2> result = Reslove_Target(tTeleport.tTarget, tContext);
+			if (result == std::nullopt)
+			{
+				tContext.vecOutEvents.push_back(LOG_EVENT{ "teleport skipped,  no target" });
+				return;
+			}
+			AABB2 tBox{
+				VEC2{ *result - tContext.Runtime.vFootSize * 0.5f},
+				VEC2{*result + tContext.Runtime.vFootSize * 0.5f} };
+
+			if (Is_BoxBlocked(tBox, *tContext.Input.pGrid))
+			{
+				tContext.vecOutEvents.push_back(LOG_EVENT{
+					"teleport skipped, blocked. pos: "
+					+ std::to_string(result->fX)
+					+ ", " + std::to_string(result->fY) });
+				return;
+			}
+			tContext.Runtime.vPos = *result;
+			tContext.Runtime.Mover.Stop();
+			tContext.vecOutEvents.push_back(BOSS_TELEPORTED_EVENT{ *result });
+		}
+		void operator()(const CHASE_ACTION& tChase) const {
+			tContext.Runtime.Mover.Order(MOVE_ORDER{
+				MOVE_GOAL::ChaseNearest, {},
+				tChase.fSpeed,
+				tChase.fStopDist,
+				Make_EndTick(tContext.Input.iTick, tChase.iDurationMs, tContext.Runtime.iTickMs) });
+		}
+		void operator()(const MOVE_TO_ACTION& tMoveTo) const {
+			std::optional<VEC2> result = Reslove_Target(tMoveTo.tTarget, tContext);
+			if (result == std::nullopt)
+			{
+				tContext.vecOutEvents.push_back(LOG_EVENT{ "move to action skipped,  no target" });
+				return;
+			}
+			tContext.Runtime.Mover.Order(MOVE_ORDER{
+				MOVE_GOAL::MoveTo,
+				*result,
+				tMoveTo.fSpeed,
+				0,
+				Make_EndTick(tContext.Input.iTick, tMoveTo.iDurationMs, tContext.Runtime.iTickMs) });
+		}
+		void operator()(const STOP_MOVE_ACTION&) const { tContext.Runtime.Mover.Stop(); }
 	};
 }
 
@@ -94,6 +185,7 @@ std::optional<COMBAT_STATE> CExecuteState::Step(BOSS_CONTEXT& tCtx)
 void CExecuteState::Exit(BOSS_CONTEXT& tCtx)
 {
 	tCtx.Runtime.Runner.Stop();
+	tCtx.Runtime.Mover.Stop();
 }
 
 void CExecuteState::Execute_Action(const ACTION_DATA& tAction, BOSS_CONTEXT& tCtx)

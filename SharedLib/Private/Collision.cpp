@@ -138,9 +138,9 @@ MOVE_RESULT Move_WithSlide(const AABB2& tMover, VEC2 vDelta, const CTileGrid& Gr
 bool Is_BoxBlocked(const AABB2& tBox, const CTileGrid& Grid)
 {
 	CELL_RANGE tRange = Grid.Get_CellRange(tBox);
-	for (int32_t y = tRange.tMin.iY; y < tRange.tMax.iY; ++y)
+	for (int32_t y = tRange.tMin.iY; y <= tRange.tMax.iY; ++y)
 	{
-		for (int32_t x = tRange.tMin.iX; x < tRange.tMax.iX; ++x)
+		for (int32_t x = tRange.tMin.iX; x <= tRange.tMax.iX; ++x)
 		{
 			if (Grid.Is_Blocked({ x, y }))
 				return true;
