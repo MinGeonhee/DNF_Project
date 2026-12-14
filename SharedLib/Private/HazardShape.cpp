@@ -1,4 +1,7 @@
 ﻿#include "pch.h"
+#include <cmath>
+#include <numbers>
+#include <algorithm>
 #include "HazardShape.h"
 
 
@@ -9,12 +12,12 @@ bool Is_OverlapHazard(const HAZARD_GEOMETRY& tGeometry, VEC2 vPlayerFloorPos, fl
 	VEC2 vLocal = To_FloorSpace(vPlayerFloorPos - tGeometry.vCenter);
 	float fLengthsqr = vLocal.Dot(vLocal);
 	float fLength = std::sqrt(fLengthsqr);
-	float fHalfLength = fLength * 0.5f;
+	float fReach = (tGeometry.fRadius + fPlayerRadius);
 
 	switch (tGeometry.eShape)
 	{
 		case HAZARD_SHAPE::Circle:
-			return fLengthsqr <= (tGeometry.fRadius + fPlayerRadius);
+			return fLengthsqr <= fReach * fReach;
 		case HAZARD_SHAPE::Ring:
 		{
 			bool in = (fLength + fPlayerRadius) <= tGeometry.fInnerRadius;
@@ -46,14 +49,13 @@ bool Is_OverlapHazard(const HAZARD_GEOMETRY& tGeometry, VEC2 vPlayerFloorPos, fl
 			// 변에 걸친경우
 			VEC2 vLeft = Rotate(tGeometry.vAxis, tGeometry.fHalfAngleRad);
 			VEC2 vRight = Rotate(tGeometry.vAxis, -tGeometry.fHalfAngleRad);
-			return Distance_Segmant_sqrt(vLocal, vLeft, tGeometry.fRadius) <= fPlayerRadius * fPlayerRadius ||
-					Distance_Segmant_sqrt(vLocal, vRight, tGeometry.fRadius) <= fPlayerRadius * fPlayerRadius;
+			return DistanceSq_ToSegment(vLocal, vLeft, tGeometry.fRadius) <= fPlayerRadius * fPlayerRadius ||
+					DistanceSq_ToSegment(vLocal, vRight, tGeometry.fRadius) <= fPlayerRadius * fPlayerRadius;
 					
 		}
-	default:
-		break;
 	}
 
+	assert(false && "Is_OverlapHazard, unknown shape");
 	return false;
 }
 
@@ -81,7 +83,7 @@ HAZARD_GEOMETRY Make_Sector(VEC2 vCenterWorld, VEC2 vFacingTargetWorld, float fR
 	result.vAxis = fLength > 0 ? vDir / fLength : VEC2{1, 0};
 	result.fRadius = fRadius;
 	result.fHalfAngleRad = Deg_To_Rad(fHalfAngleDeg);
-	assert(0 < fHalfAngleDeg <= 180.f);
+	assert(0.f < fHalfAngleDeg && fHalfAngleDeg <= 180.f);
 	return result;
 }
 

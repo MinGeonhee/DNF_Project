@@ -105,17 +105,18 @@ struct AABB2
 	}
 };
 
-inline float Distance_Segmant_sqrt(const VEC2 &vPoint, const VEC2 &vDir, float fLength)
+inline float DistanceSq_ToSegment(const VEC2 &vPoint, const VEC2 &vDir, float fLength)
 {
 	float fT = std::clamp(vPoint.Dot(vDir), 0.f, fLength);
 	VEC2 vNearest = vDir * fT;
 	VEC2 vDiff = vPoint - vNearest;
 	return vDiff.Dot(vDiff);
 }
-inline VEC2 Rotate(const VEC2& v, float fRadius)
+
+inline VEC2 Rotate(const VEC2& v, float fAngleRad)
 {
-	return VEC2{ v.fX * std::cos(fRadius) - v.fY * std::sin(fRadius),
-				v.fX * std::sin(fRadius) + v.fY * std::cos(fRadius) };
+	return VEC2{ v.fX * std::cos(fAngleRad) - v.fY * std::sin(fAngleRad),
+				v.fX * std::sin(fAngleRad) + v.fY * std::cos(fAngleRad) };
 }
 inline constexpr float Deg_To_Rad(float fDeg)
 {

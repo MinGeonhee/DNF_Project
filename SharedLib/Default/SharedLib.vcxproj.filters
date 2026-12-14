@@ -67,6 +67,9 @@
     <Filter Include="97. Header\00. Data\Hazard">
       <UniqueIdentifier>{f6e26a00-3097-4e51-ad20-12ac0c14b557}</UniqueIdentifier>
     </Filter>
+    <Filter Include="01. System\Hazard">
+      <UniqueIdentifier>{9d59a2bf-addc-4901-83c8-3925d09b78d0}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="framework.h">
@@ -135,8 +138,14 @@
     <ClInclude Include="..\public\HazardShape.h">
       <Filter>97. Header\00. Data\Hazard</Filter>
     </ClInclude>
-    <ClInclude Include="..\public\FloorShape.h">
+    <ClInclude Include="..\public\FloorSpace.h">
       <Filter>97. Header\00. Data\Hazard</Filter>
+    </ClInclude>
+    <ClInclude Include="..\public\HazardData.h">
+      <Filter>97. Header\00. Data\Hazard</Filter>
+    </ClInclude>
+    <ClInclude Include="..\public\CHazardTable.h">
+      <Filter>01. System\Hazard</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -184,6 +193,12 @@
     </ClCompile>
     <ClCompile Include="..\private\HazardShape.cpp">
       <Filter>97. Header\00. Data\Hazard</Filter>
+    </ClCompile>
+    <ClCompile Include="..\private\HazardData.cpp">
+      <Filter>97. Header\00. Data\Hazard</Filter>
+    </ClCompile>
+    <ClCompile Include="..\private\CHazardTable.cpp">
+      <Filter>01. System\Hazard</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

@@ -1,10 +1,7 @@
 ﻿#pragma once
 #include <cstdint>
-#include <cmath>
-#include <algorithm>
 #include <cassert>
-#include <numbers>
-#include "FloorShape.h"
+#include "FloorSpace.h"
 #include "SharedMath.h"
 
 NS_BEGIN(Shared)
