@@ -42,7 +42,8 @@ public:
 	const MOVE_TYPE&				Get_MoveType() const { return m_eMoveType; }
 
 public:
-	void							Set_CameraType(CAMERA_TYPE eType);
+	/* 카메라 타입과 따라갈 대상을 같이 바꿈. THIRDPERSON인데 대상이 없으면 FREE로 바뀜 */
+	void							Set_CameraType(CAMERA_TYPE eType, CGameObject* pTarget = nullptr);
 	void							Set_DefaultLookVec();
 private:
 	void							FirstPerson_Update(float DT);

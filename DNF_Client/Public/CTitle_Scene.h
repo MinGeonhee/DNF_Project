@@ -1,11 +1,11 @@
-#pragma once
+ï»¿#pragma once
 #include "CScene.h"
 
 NS_BEGIN(Client)
 
 class CTestWorld;
 
-/* ·ÎµùÀÌ ³¡³ª¸é µé¾î¿À´Â ¾À. Áö±İÀº Å×½ºÆ®¿ë CTestWorld ¸¦ ±×´ë·Î µ¹¸² */
+/* ë¡œë”©ì´ ëë‚˜ë©´ ë“¤ì–´ì˜¤ëŠ” ì”¬. ì§€ê¸ˆì€ í…ŒìŠ¤íŠ¸ìš© CTestWorld ë¥¼ ê·¸ëŒ€ë¡œ ëŒë¦¼ */
 class CTitle_Scene final : public CScene
 {
 private:
@@ -15,11 +15,14 @@ private:
 public:
 	void					Update(float DT) override;
 	HRESULT					Render() override;
+	void					OnEnter() override;		/* ì¹´ë©”ë¼ê°€ í”Œë ˆì´ì–´ë¥¼ ë”°ë¼ê°€ê²Œ í•¨ */
+	void					OnExit() override;		/* ì¹´ë©”ë¼ì˜ ëŒ€ìƒì„ ë¹„ì›€ */
 	virtual void			Ready_CollisionTable() override;
 public:
 	std::string				GetSceneName() override;
 private:
 	CTestWorld*				m_pTestWorld;
+	CGameObject*			m_pPlayer{ nullptr };	/* ì†Œìœ ëŠ” GameObjectManager. ì¹´ë©”ë¼ ëŒ€ìƒìœ¼ë¡œ ë„˜ê¸°ë ¤ê³  ê¸°ì–µë§Œ í•´ ë‘  */
 public:
 	static CTitle_Scene*	Create(const CreateScene_Desc& tCreateSceneDesc, ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	virtual void			Free() override;

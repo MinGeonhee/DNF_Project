@@ -53,7 +53,7 @@ HRESULT CMainApp::Initialize()
 	tCameraDesc.CameraObjectBase_fFilmingSizeY			= static_cast<float>(WINCY);
 	tCameraDesc.CameraObjectBase_fNear					= 0.f;
 	tCameraDesc.CameraObjectBase_fFar					= 100.f;
-	tCameraDesc.eCameraType								= CAMERA_TYPE::FREE;
+	tCameraDesc.eCameraType								= CAMERA_TYPE::FREE;	/* 따라갈 대상은 씬이 OnEnter에서 Set_CameraType(THIRDPERSON, 대상)으로 잡아 줌 */
 	tCameraDesc.eMoveType								= MOVE_TYPE::NORMAL;
 	if (FAILED(m_pGameManager->CameraManager_MakeDefaultCamera(&tCameraDesc)))
 		return E_FAIL;
