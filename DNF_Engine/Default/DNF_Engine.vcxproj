@@ -263,6 +263,7 @@
     <ClInclude Include="..\Public\CNetworkManager.h" />
     <ClInclude Include="..\Public\CSpriteSheet.h" />
     <ClInclude Include="..\Public\CClip.h" />
+    <ClInclude Include="..\Public\CMovement.h" />
     <ClInclude Include="..\Public\CAction.h" />
     <ClInclude Include="..\Public\CAvatar.h" />
     <ClInclude Include="..\Public\CCharacter.h" />
@@ -434,6 +435,7 @@
     </ClCompile>
     <ClCompile Include="..\Private\CSpriteSheet.cpp" />
     <ClCompile Include="..\Private\CClip.cpp" />
+    <ClCompile Include="..\Private\CMovement.cpp" />
     <ClCompile Include="..\Private\CAction.cpp" />
     <ClCompile Include="..\Private\CAvatar.cpp" />
     <ClCompile Include="..\Private\CCharacter.cpp" />

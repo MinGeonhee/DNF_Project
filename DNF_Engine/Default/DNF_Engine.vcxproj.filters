@@ -298,6 +298,9 @@
     <Filter Include="01. Utility\02. GameObject\03. ContainerObject">
       <UniqueIdentifier>{308fd838-0ec7-4abb-9523-04d891f2fd2a}</UniqueIdentifier>
     </Filter>
+    <Filter Include="01. Utility\04. Component\12. Movement">
+      <UniqueIdentifier>{7c0f2b1e-5a3d-4e86-9b47-2d1f6a8c3e90}</UniqueIdentifier>
+    </Filter>
     <Filter Include="01. Utility\02. GameObject\05. Character">
       <UniqueIdentifier>{ba39fa2b-23ac-4ccb-9302-14351573f057}</UniqueIdentifier>
     </Filter>
@@ -871,6 +874,9 @@
     <ClInclude Include="..\Public\CAction.h">
       <Filter>01. Utility\04. Component\11. Clip</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CMovement.h">
+      <Filter>01. Utility\04. Component\12. Movement</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CClip.h">
       <Filter>01. Utility\04. Component\11. Clip</Filter>
     </ClInclude>
@@ -1245,6 +1251,9 @@
     </ClCompile>
     <ClCompile Include="..\Private\CAction.cpp">
       <Filter>01. Utility\04. Component\11. Clip</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CMovement.cpp">
+      <Filter>01. Utility\04. Component\12. Movement</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CClip.cpp">
       <Filter>01. Utility\04. Component\11. Clip</Filter>
