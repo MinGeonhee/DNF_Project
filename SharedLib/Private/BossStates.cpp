@@ -3,6 +3,22 @@
 
 NS_BEGIN(Shared)
 
+namespace
+{
+	// tContext가 멤버변수인데 어떻게 const 함수에서 수정이 가능한걸까?
+	// const가 멤버변수 수정을 막는건 맞지만, 해당 변수 타입이 참조라면 참조 대상까지 const가 되지 않는다.
+	struct ACTION_EXECUTOR
+	{
+		BOSS_CONTEXT& tContext;
+
+		void operator()(const LOG_ACTION& tLog) const { tContext.vecOutEvents.push_back(LOG_EVENT{ tLog.strText }); }
+		void operator()(const TELEPORT_ACTION& tTeleport) const {}
+		void operator()(const CHASE_ACTION& tChase) const {}
+		void operator()(const MOVE_TO_ACTION& tMoveTo) const {}
+		void operator()(const STOP_MOVE_ACTION& tStop) const { tContext.Runtime.Mover.Stop(); }
+	};
+}
+
 void CRepositionState::Enter(BOSS_CONTEXT& tCtx)
 {
 	const BOSS_RUNTIME& runtime = tCtx.Runtime;
@@ -82,10 +98,7 @@ void CExecuteState::Exit(BOSS_CONTEXT& tCtx)
 
 void CExecuteState::Execute_Action(const ACTION_DATA& tAction, BOSS_CONTEXT& tCtx)
 {
-	std::visit([&](const LOG_ACTION& log)
-		{
-			tCtx.vecOutEvents.push_back(LOG_EVENT{ log.strText });
-		}, tAction);
+	std::visit(ACTION_EXECUTOR{ tCtx }, tAction);
 }
 
 CCombatState::CCombatState()

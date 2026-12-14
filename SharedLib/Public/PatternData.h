@@ -5,7 +5,7 @@
 #include <optional>
 #include <variant>
 #include <algorithm>
-#include "SharedLib_Macro.h"
+#include "SharedMath.h"
 
 NS_BEGIN(Shared)
 
@@ -14,7 +14,46 @@ struct LOG_ACTION
 	std::string strText;
 };
 
-using ACTION_DATA = std::variant<LOG_ACTION>;
+/////////////////
+// Move Action //
+/////////////////
+#pragma region About Move
+enum class MOVE_ANCHOR : uint8_t
+{
+	World,          // vOffset이 그대로 월드 좌표
+	NearestPlayer,  // 가장 가까운 플레이어 바닥 위치 + vOffset
+	MapCenter,      // 격자 중앙 + vOffset
+	MapLeft,        // (격자 왼쪽 끝 + vOffset.fX, 격자 세로 중앙 + vOffset.fY)
+	MapRight,       // (격자 오른쪽 끝 − vOffset.fX, 격자 세로 중앙 + vOffset.fY)
+	MapRandomSide,  // MapLeft / MapRight 중 방의 난수로 하나
+};
+
+struct MOVE_TARGET
+{
+	MOVE_ANCHOR eAnchor{ MOVE_ANCHOR::World };
+	VEC2        vOffset{};
+};
+
+struct TELEPORT_ACTION
+{
+	MOVE_TARGET tTarget;
+};
+struct CHASE_ACTION
+{
+	float fSpeed{ 0.f };
+	float fStopDist{ 0.f };
+	uint32_t iDurationMs{ 0 }; // 0 = 패턴 끝까지
+};
+struct MOVE_TO_ACTION
+{
+	MOVE_TARGET tTarget;
+	float fSpeed{ 0.f };
+	uint32_t iDurationMs{ 0 }; // 도착하거나 Duration이 끝나면 멈춤
+};
+struct STOP_MOVE_ACTION {};
+#pragma endregion
+
+using ACTION_DATA = std::variant<LOG_ACTION, TELEPORT_ACTION, CHASE_ACTION, MOVE_TO_ACTION, STOP_MOVE_ACTION>;
 
 struct TIMELINE_ACTION
 {
