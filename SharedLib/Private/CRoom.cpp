@@ -29,7 +29,7 @@ void CRoom::Step()
 {
 	if (m_pBoss != nullptr)
 	{
-		BOSS_STEP_INPUT input = { m_iTick, &m_arrJoined, &m_arrInputs };
+		BOSS_STEP_INPUT input = { m_iTick, &m_arrJoined, &m_arrInputs, m_tDesc.pGrid };
 		m_vecBossEvents.clear();
 		m_pBoss->Step(input, m_rng, m_vecBossEvents);
 		for (auto& event : m_vecBossEvents)

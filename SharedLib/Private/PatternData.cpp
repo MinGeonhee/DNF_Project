@@ -3,6 +3,33 @@
 
 NS_BEGIN(Shared)
 
+namespace
+{
+	struct ACTION_ERROR_FINDER
+	{
+		std::optional<std::string> operator()(const LOG_ACTION&) const {return std::nullopt; }
+		std::optional<std::string> operator()(const TELEPORT_ACTION&) const { return std::nullopt; }
+		std::optional<std::string> operator()(const CHASE_ACTION& tChase) const {
+			if (tChase.fSpeed <= 0.f)
+				return "chase speed must be positive";
+			if (tChase.fStopDist < 0.f)
+				return "chase stop dist is negative";
+			return std::nullopt;
+		}
+		std::optional<std::string> operator()(const MOVE_TO_ACTION& tMove) const {
+			if (tMove.fSpeed <= 0.f)
+				return "move speed must be positive";
+			return std::nullopt;
+		}
+		std::optional<std::string> operator()(const STOP_MOVE_ACTION&) const { return std::nullopt; }
+	};
+
+	std::optional<std::string> Find_ActionError(const ACTION_DATA& tAction)
+	{
+		return std::visit(ACTION_ERROR_FINDER{}, tAction);
+	}
+}
+
 std::optional<COMPILED_PATTERN> Compile_Pattern(const PATTERN_DATA& tData, uint32_t iTickMs, std::string* pOutError)
 {
 	if (tData.strID.empty() || tData.iLengthMs == 0 || tData.vecActions.size() == 0)
@@ -19,6 +46,20 @@ std::optional<COMPILED_PATTERN> Compile_Pattern(const PATTERN_DATA& tData, uint3
 			*pOutError = "Compile_Pattern Failed, iTickMs was 0";
 
 		return std::nullopt;
+	}
+
+	for (size_t i=0; i<tData.vecActions.size(); ++i)
+	{
+		const auto& action = tData.vecActions[i];
+		std::optional<std::string> result = Find_ActionError(action.data);
+		if (result != std::nullopt)
+		{
+			if (pOutError)
+				*pOutError = "Compile_Pattern Failed, " + *result
+				+ ". ID: " + tData.strID +
+				" // Index: " + std::to_string(i);
+			return std::nullopt;
+		}
 	}
 
 	COMPILED_PATTERN tResult{};

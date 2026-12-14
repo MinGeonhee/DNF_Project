@@ -132,4 +132,8 @@ struct MOVE_RESULT
 //  - 이동량이 0이어도 tBox는 tMover 그대로 채워진다
 //  - 호출하는 쪽은 Is_Hit()으로 "벽에 부딪혔는가"를, vNormals로 "어느 쪽 벽인가"를 안다
 MOVE_RESULT					Move_WithSlide(const AABB2& tMover, VEC2 vDelta, const CTileGrid& Grid);
+
+// 순간이동 도착지를 검사하는 함수
+bool Is_BoxBlocked(const AABB2& tBox, const CTileGrid& Grid);
+
 NS_END

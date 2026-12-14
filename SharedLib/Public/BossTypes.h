@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include <cstdint>
+#include <optional>
 #include "SharedLib_Macro.h"
 
 NS_BEGIN(Shared)

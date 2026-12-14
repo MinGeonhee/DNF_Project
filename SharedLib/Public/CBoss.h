@@ -12,16 +12,10 @@
 #include "CTimelineRunner.h"
 #include "RoomEvent.h"
 #include "RoomTypes.h"
+#include "CBossMover.h"
 #include "SharedLib_Macro.h"
 
 NS_BEGIN(Shared)
-
-struct BOSS_STEP_INPUT                          // 방이 매 틱 넘겨주는 값
-{
-	uint32_t                                        iTick{ 0 };
-	const std::array<bool, MAX_PLAYERS>* pJoined{ nullptr };
-	const std::array<PLAYER_INPUT, MAX_PLAYERS>* pPlayers{ nullptr };
-};
 
 struct BOSS_RUNTIME                             // 보스의 몸. CBoss가 소유, 상태들이 공유
 {
@@ -29,12 +23,18 @@ struct BOSS_RUNTIME                             // 보스의 몸. CBoss가 소�
 	std::vector<size_t>             vecEntryToPattern;      // 선택 항목 인덱스 → vecPatterns 인덱스
 	std::optional<CPatternSelector> Selector;
 	CTimelineRunner                 Runner;
+	CBossMover						Mover;
 
 	uint32_t                        iRepositionMinTicks{ 0 };   // BOSS_DATA의 ms를 Create에서 변환
 	uint32_t                        iRepositionMaxTicks{ 0 };
+	uint32_t						iTickMs{ 0 };				// Create채우기, 액션 시간 ms -> 틱변환용
 	float                           fMaxHp{ 0.f };
 	float                           fHp{ 0.f };
+	float							fWalkSpeed{ 0.f };
+	float							fApproachDist{ 0.f };
+	float							fTickSec{ 0.f };
 	VEC2                            vPos{};
+	VEC2							vFootSize{};
 };
 
 struct BOSS_CONTEXT                             // 상태가 볼 수 있는 전부. 매 Step마다 만들어 넘김
