@@ -2,7 +2,13 @@
 
 #include "CPatternSelector.h"
 #include "CTimelineRunner.h"
+// [임시] RoomTypes.h(CRoom.h가 포함)가 std::numeric_limits<float>::max()를 괄호 없이 쓴다.
+// 툴 pch는 NOMINMAX 없이 Windows.h를 포함해 max 매크로와 충돌하므로 이 include만 감싼다
+// (SharedLib가 (std::numeric_limits<float>::max)()로 바뀌면 지운다. 작업 문서 SharedLib 요청)
+#pragma push_macro("max")
+#undef max
 #include "CRoom.h"
+#pragma pop_macro("max")
 #include <array>
 #include <deque>
 #include <functional>
@@ -39,18 +45,34 @@ struct BOSS_ROOM_LOG
 	std::string		strText;
 };
 
-// 보스 소환 입력 (BOSS_DATA의 수치 부분 + 소환 위치). 항목·시간표는 1·2단계 것을 쓴다
+// 보스 소환 입력 (BOSS_DATA의 수치 부분 + 소환 위치). 항목·시간표는 1·2단계 것을 쓴다.
+// 이동 값은 입력 제한을 두지 않는다 (0·음수로 생성 실패를 볼 수 있게)
 struct BOSS_SPAWN_DESC
 {
 	float			fMaxHp{ 1000.f };
 	uint32			iRepositionMinMs{ 500 };
 	uint32			iRepositionMaxMs{ 1000 };
 	Shared::VEC2	vSpawnPos{ 300.f, 150.f };
+	float			fWalkSpeed{ 100.f };		// 재정비 중 걷는 속도 (초당 월드 픽셀)
+	float			fApproachDist{ 80.f };		// 이만큼 가까우면 멈춘다
+	Shared::VEC2	vFootSize{ 50.f, 25.f };	// 발밑 박스 크기
+};
+
+// 보스 위치 기록 한 점 (장면의 궤적용). bTeleported = 직전 점에서 이 점까지가 순간이동
+struct BOSS_TRAIL_POINT
+{
+	Shared::VEC2	vPos;
+	bool			bTeleported{ false };
 };
 
 // 보스 상태 이름 (이벤트 문자열·창 표시 공용)
 const char*	Get_BossStateName(Shared::BOSS_STATE eState);
 const char*	Get_CombatStateName(Shared::COMBAT_STATE eState);
+// 이동 목표 앵커 이름 (액션 문자열·시간표 편집 콤보 공용)
+const char*	Get_MoveAnchorName(Shared::MOVE_ANCHOR eAnchor);
+constexpr size_t	MOVE_ANCHOR_COUNT = 6;	// MOVE_ANCHOR 종류 수 (World ~ MapRandomSide)
+// 시간표 액션 표시 문자열 (꺼낸 액션 기록·변환 결과 표 공용. 종류가 늘면 컴파일 오류가 나게 visit으로 만든다)
+std::string	Describe_TimelineAction(const Shared::ACTION_DATA& tData);
 
 // Simulation 탭의 보스 로직 검사 상태 ("서버 역할"). SharedLib 보스 부품을 부르는 곳은 여기뿐이다.
 // 충돌 검사 상태(CSimulationState)와 책임이 달라 따로 둔다.
@@ -58,6 +80,7 @@ const char*	Get_CombatStateName(Shared::COMBAT_STATE eState);
 // 2단계: 타임라인 (시간표 편집 → Compile_Pattern → CTimelineRunner로 틱 진행)
 // 3단계: 방 이벤트 로그 (CRoom 생성 → 슬롯 참가/퇴장·틱 진행 → Drain_Events 기록)
 // 4단계: 보스 연결 (1·2단계 데이터로 BOSS_DATA → CBoss::Create → 방에 소환, 방 Step이 보스를 진행)
+// 5단계: 보스 이동 (이동 값·이동 액션 편집, 단일 패턴 검사 모드, 위치 궤적 기록. 그리기는 CSimulationTool)
 // 4단계에서 두 데이터를 묶어 보스에 넘기므로 한 상태 타입에 둔다
 class CBossSimState final
 {
@@ -102,6 +125,10 @@ public:
 	const Shared::PATTERN_DATA&	Get_EditTimeline() const	{ return m_tEditTimeline; }
 	void		Modify_EditTimeline(const std::function<void(Shared::PATTERN_DATA&)>& fnModify);
 	void		Restore_DefaultTimeline();
+	// 이동 예시 시간표 (작업 문서 5단계 표). 불러오면 편집본이 바뀐다 (변환은 사용자가 누른다)
+	static size_t		Get_TimelineExampleCount();
+	static const char*	Get_TimelineExampleName(size_t iIndex);
+	void		Load_TimelineExample(size_t iIndex);
 	bool		Is_TimelineDirty() const	{ return m_bTimelineDirty; }
 	uint32		Get_TickMs() const			{ return m_iTickMs; }
 	void		Set_TickMs(uint32 iTickMs);	// 바꾸면 다시 변환해야 한다 (dirty)
@@ -173,6 +200,17 @@ public:
 	// 툴 테스트용 HP (CBoss::Set_Hp). 비율 × 소환 때 최대 HP
 	void		Set_BossHpRatio(float fRatio);
 
+	// 단일 패턴 검사 모드: 켜면 다음 소환에서 선택 항목을 하나만 쓴다
+	// (2단계에서 마지막으로 변환한 시간표의 ID, 강, 가중치 1, 조건 없음 → 같은 패턴만 반복)
+	bool		Is_SinglePatternMode() const		{ return m_bSinglePatternMode; }
+	void		Set_SinglePatternMode(bool bOn)		{ m_bSinglePatternMode = bOn; }
+
+	// 5단계: 장면 그리기용. 소환 때의 발밑 크기·접근 거리 (보스가 공개하지 않아 소환 때 값을 둔다)
+	Shared::VEC2	Get_SpawnedFootSize() const		{ return m_vSpawnedFootSize; }
+	float		Get_SpawnedApproachDist() const		{ return m_fSpawnedApproachDist; }
+	// 보스 위치 기록 (방 Step마다 Get_Pos, 순간이동은 꺼낸 BOSS_TELEPORTED_EVENT로). 오래된 것부터
+	const std::deque<BOSS_TRAIL_POINT>&	Get_BossTrail() const	{ return m_deqBossTrail; }
+
 	// 플레이어 바닥 위치 (Set_PlayerInput으로 방에 넣는다. 참가 중일 때만 방이 받는다)
 	Shared::VEC2	Get_PlayerPos(uint8 iSlot) const	{ return iSlot < Shared::MAX_PLAYERS ? m_arrPlayerPos[iSlot] : Shared::VEC2{}; }
 	void		Set_PlayerPos(uint8 iSlot, Shared::VEC2 vPos);
@@ -197,6 +235,7 @@ private:
 	bool		Build_BossData(Shared::BOSS_DATA& tOut);
 	void		Apply_PlayerInput(uint8 iSlot);
 	void		Clear_BossTracking();
+	void		Push_BossTrail(Shared::VEC2 vPos, bool bTeleported);
 	uint32		Elapsed_Since(uint32 iStartTick) const;
 
 private:
@@ -250,6 +289,13 @@ private:
 	std::optional<std::string>				m_optCurrentPattern;
 	uint32									m_iPatternStartTick{ 0 };
 	uint32									m_iRepositionStartTick{ 0 };
+
+	// 5단계: 보스 이동
+	static constexpr size_t					TRAIL_MAX = 300;			// 궤적 점 수 (틱마다 하나 + 순간이동)
+	bool									m_bSinglePatternMode{ false };
+	Shared::VEC2							m_vSpawnedFootSize{};
+	float									m_fSpawnedApproachDist{ 0.f };
+	std::deque<BOSS_TRAIL_POINT>			m_deqBossTrail;
 };
 
 NS_END

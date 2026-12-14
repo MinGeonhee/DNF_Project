@@ -350,6 +350,101 @@ namespace
 	constexpr ImU32			COLOR_TL_PENDING	= IM_COL32(150, 150, 150, 255);	// 아직 안 꺼낸 액션
 	constexpr ImU32			COLOR_TL_CURSOR		= IM_COL32(230, 80, 70, 255);	// 지금 경과 틱
 
+	// 액션 종류 이름 (ACTION_DATA의 variant 순서)
+	constexpr const char*	ACTION_TYPE_NAMES[]	= { "로그", "순간이동", "추적", "지점 이동", "이동 정지" };
+	static_assert(std::size(ACTION_TYPE_NAMES) == std::variant_size_v<Shared::ACTION_DATA>, "액션 종류 이름 수가 ACTION_DATA와 다르다");
+
+	// 종류를 바꾸면 그 종류의 기본값으로 바꾼다 (속도 0은 변환에서 거부되므로 쓸 수 있는 값으로)
+	Shared::ACTION_DATA Make_DefaultAction(size_t iTypeIndex)
+	{
+		switch (iTypeIndex)
+		{
+		case 1:		return Shared::TELEPORT_ACTION{};
+		case 2:		return Shared::CHASE_ACTION{ 300.f, 0.f, 0 };
+		case 3:		return Shared::MOVE_TO_ACTION{ Shared::MOVE_TARGET{}, 200.f, 0 };
+		case 4:		return Shared::STOP_MOVE_ACTION{};
+		default:	return Shared::LOG_ACTION{ "새 액션" };
+		}
+	}
+
+	// 이동 목표 (앵커 콤보 + 오프셋). 바뀌면 true
+	bool Edit_MoveTarget(Shared::MOVE_TARGET& tTarget, float fFont)
+	{
+		bool bChanged = false;
+		int32 iAnchor = static_cast<int32>(tTarget.eAnchor);
+		ImGui::SetNextItemWidth(fFont * 8.f);
+		if (ImGui::BeginCombo("##Anchor", Get_MoveAnchorName(tTarget.eAnchor)))
+		{
+			for (int32 i = 0; i < static_cast<int32>(MOVE_ANCHOR_COUNT); ++i)
+			{
+				if (ImGui::Selectable(Get_MoveAnchorName(static_cast<Shared::MOVE_ANCHOR>(i)), i == iAnchor))
+				{
+					tTarget.eAnchor = static_cast<Shared::MOVE_ANCHOR>(i);
+					bChanged = true;
+				}
+			}
+			ImGui::EndCombo();
+		}
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(fFont * 8.f);
+		bChanged |= ImGui::InputFloat2("##Offset", &tTarget.vOffset.fX, "%.0f");
+		return bChanged;
+	}
+
+	bool Edit_Speed(const char* pLabel, float& fValue, float fFont)
+	{
+		ImGui::SetNextItemWidth(fFont * 4.f);
+		return ImGui::DragFloat(pLabel, &fValue, 1.f, 0.f, 0.f, "%.0f");
+	}
+
+	bool Edit_DurationMs(uint32& iDurationMs, float fFont)
+	{
+		int32 iValue = static_cast<int32>(iDurationMs);
+		ImGui::SetNextItemWidth(fFont * 4.f);
+		if (!ImGui::DragInt("기간ms##Duration", &iValue, 1.f, 0, 600000))
+			return false;
+		iDurationMs = static_cast<uint32>((std::max)(iValue, 0));
+		return true;
+	}
+
+	// 액션 종류별 인자. 나머지를 전부 받는 람다를 두지 않는다 (종류가 늘면 컴파일 오류로 알 수 있게)
+	bool Edit_ActionArgs(Shared::ACTION_DATA& tData, float fFont)
+	{
+		return std::visit([fFont](auto& tAction) -> bool
+		{
+			using T = std::decay_t<decltype(tAction)>;
+			if constexpr (std::is_same_v<T, Shared::LOG_ACTION>)
+				return Input_String("##Log", tAction.strText, fFont * 14.f);
+			else if constexpr (std::is_same_v<T, Shared::TELEPORT_ACTION>)
+				return Edit_MoveTarget(tAction.tTarget, fFont);
+			else if constexpr (std::is_same_v<T, Shared::CHASE_ACTION>)
+			{
+				bool bChanged = Edit_Speed("속도##Chase", tAction.fSpeed, fFont);
+				ImGui::SameLine();
+				bChanged |= Edit_Speed("멈춤##Chase", tAction.fStopDist, fFont);
+				ImGui::SameLine();
+				bChanged |= Edit_DurationMs(tAction.iDurationMs, fFont);
+				return bChanged;
+			}
+			else if constexpr (std::is_same_v<T, Shared::MOVE_TO_ACTION>)
+			{
+				bool bChanged = Edit_MoveTarget(tAction.tTarget, fFont);
+				ImGui::SameLine();
+				bChanged |= Edit_Speed("속도##MoveTo", tAction.fSpeed, fFont);
+				ImGui::SameLine();
+				bChanged |= Edit_DurationMs(tAction.iDurationMs, fFont);
+				return bChanged;
+			}
+			else if constexpr (std::is_same_v<T, Shared::STOP_MOVE_ACTION>)
+			{
+				ImGui::TextDisabled("(인자 없음)");
+				return false;
+			}
+			else
+				static_assert(sizeof(T) == 0, "처리하지 않은 액션 종류");
+		}, tData);
+	}
+
 	void Draw_TimelineEditSection(CBossSimState& rState)
 	{
 		ImGui::SeparatorText("시간표");
@@ -379,11 +474,12 @@ namespace
 		// 액션 표: 입력 순서 그대로 (정렬은 Compile_Pattern이 한다)
 		int32 iDeleteIndex = -1;
 		const ImGuiTableFlags eFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
-		if (ImGui::BeginTable("##TimelineActions", 4, eFlags))
+		if (ImGui::BeginTable("##TimelineActions", 5, eFlags))
 		{
 			ImGui::TableSetupColumn("#");
 			ImGui::TableSetupColumn("시각(ms)", ImGuiTableColumnFlags_WidthFixed, fFont * 6.f);
-			ImGui::TableSetupColumn("로그", ImGuiTableColumnFlags_WidthFixed, fFont * 14.f);
+			ImGui::TableSetupColumn("종류", ImGuiTableColumnFlags_WidthFixed, fFont * 6.f);
+			ImGui::TableSetupColumn("인자");
 			ImGui::TableSetupColumn("");
 			ImGui::TableHeadersRow();
 
@@ -405,10 +501,24 @@ namespace
 					bChanged = true;
 				}
 
-				// 지금 액션 종류는 로그뿐이다. 종류가 늘면 여기에 종류 선택과 종류별 입력을 둔다
 				ImGui::TableNextColumn();
-				if (Shared::LOG_ACTION* pLog = std::get_if<Shared::LOG_ACTION>(&tAction.data))
-					bChanged |= Input_String("##Log", pLog->strText, -FLT_MIN);
+				const size_t iType = tAction.data.index();
+				ImGui::SetNextItemWidth(-FLT_MIN);
+				if (ImGui::BeginCombo("##Type", ACTION_TYPE_NAMES[iType]))
+				{
+					for (size_t iNew = 0; iNew < std::size(ACTION_TYPE_NAMES); ++iNew)
+					{
+						if (ImGui::Selectable(ACTION_TYPE_NAMES[iNew], iNew == iType) && iNew != iType)
+						{
+							tAction.data = Make_DefaultAction(iNew);
+							bChanged = true;
+						}
+					}
+					ImGui::EndCombo();
+				}
+
+				ImGui::TableNextColumn();
+				bChanged |= Edit_ActionArgs(tAction.data, fFont);
 
 				ImGui::TableNextColumn();
 				if (ImGui::SmallButton("삭제"))
@@ -436,6 +546,17 @@ namespace
 		ImGui::SameLine();
 		if (ImGui::Button("기본 시간표로"))
 			rState.Restore_DefaultTimeline();
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(fFont * 8.f);
+		if (ImGui::BeginCombo("##TimelineExample", "예시 불러오기"))
+		{
+			for (size_t i = 0; i < CBossSimState::Get_TimelineExampleCount(); ++i)
+			{
+				if (ImGui::Selectable(CBossSimState::Get_TimelineExampleName(i)))
+					rState.Load_TimelineExample(i);
+			}
+			ImGui::EndCombo();
+		}
 		ImGui::SameLine();
 		if (ImGui::Button("변환"))
 			rState.Compile_Timeline();
@@ -574,7 +695,7 @@ namespace
 		{
 			ImGui::TableSetupColumn("순서");
 			ImGui::TableSetupColumn("틱");
-			ImGui::TableSetupColumn("로그");
+			ImGui::TableSetupColumn("액션");
 			ImGui::TableHeadersRow();
 			for (size_t i = 0; i < tCompiled.vecActions.size(); ++i)
 			{
@@ -586,8 +707,7 @@ namespace
 				ImGui::TableNextColumn();
 				ImGui::Text("%u", tAction.iTick);
 				ImGui::TableNextColumn();
-				const Shared::LOG_ACTION* pLog = std::get_if<Shared::LOG_ACTION>(&tAction.data);
-				ImGui::TextUnformatted(pLog ? pLog->strText.c_str() : "?");
+				ImGui::TextUnformatted(Describe_TimelineAction(tAction.data).c_str());
 				ImGui::PopStyleColor();
 			}
 			ImGui::EndTable();
@@ -729,8 +849,23 @@ namespace
 			tDesc.vSpawnPos = Shared::VEC2{ arrSpawn[0], arrSpawn[1] };
 			bDescChanged = true;
 		}
+		// 이동 값: 입력 제한을 두지 않는다 (0·음수로 생성 실패를 볼 수 있게)
+		ImGui::SetNextItemWidth(fFont * 4.f);
+		bDescChanged |= ImGui::DragFloat("걷는 속도", &tDesc.fWalkSpeed, 1.f, 0.f, 0.f, "%.0f");
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(fFont * 4.f);
+		bDescChanged |= ImGui::DragFloat("접근 거리", &tDesc.fApproachDist, 1.f, 0.f, 0.f, "%.0f");
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(fFont * 8.f);
+		bDescChanged |= ImGui::DragFloat2("발밑 크기", &tDesc.vFootSize.fX, 1.f, 0.f, 0.f, "%.0f");
 		if (bDescChanged)
 			rState.Set_BossDesc(tDesc);
+
+		bool bSingle = rState.Is_SinglePatternMode();
+		if (ImGui::Checkbox("단일 패턴 검사", &bSingle))
+			rState.Set_SinglePatternMode(bSingle);
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip("다음 소환부터: 보스 타임라인 창에서 마지막으로 변환한 시간표 하나만 반복한다");
 
 		ImGui::SameLine();
 		ImGui::BeginDisabled(rState.Has_Boss());
@@ -769,7 +904,7 @@ namespace
 		ImGui::Text("상태 %s / %s", optState ? Get_BossStateName(*optState) : "(시작 전)", optCombat ? Get_CombatStateName(*optCombat) : "-");
 		ImGui::SameLine();
 		const Shared::VEC2 vBossPos = pBoss->Get_Pos();
-		ImGui::Text("  위치 (%.0f, %.0f)", vBossPos.fX, vBossPos.fY);
+		ImGui::Text("  위치 (%.2f, %.2f)", vBossPos.fX, vBossPos.fY);	// 재현성 비교용으로 소수 둘째 자리
 
 		// 진행 (꺼낸 이벤트로 툴이 기록한 것)
 		if (rState.Get_CurrentPatternID().has_value())

@@ -1,17 +1,11 @@
 ﻿#include "pch.h"
 #include "CBossSimState.h"
+#include "Conditions.h"
 
 USING(Tool)
 
 namespace
 {
-	// [임시] 테스트용 조건. SharedLib에 표준 조건 등록 함수가 생기면 그것으로 바꾼다 (작업 문서 "SharedLib 요청").
-	// 경계는 "이하/이상"으로 둔다: HP 50% 패턴은 정확히 50%에서도 나와야 한다
-	bool Condition_HpBelow(const Shared::SELECT_CONTEXT& tContext, float fParam)	{ return tContext.fHPRatio <= fParam; }
-	bool Condition_HpAbove(const Shared::SELECT_CONTEXT& tContext, float fParam)	{ return tContext.fHPRatio > fParam; }
-	bool Condition_Near(const Shared::SELECT_CONTEXT& tContext, float fParam)		{ return tContext.fNearestPlayerDist <= fParam; }
-	bool Condition_Far(const Shared::SELECT_CONTEXT& tContext, float fParam)		{ return tContext.fNearestPlayerDist >= fParam; }
-
 	Shared::PATTERN_ENTRY Make_Entry(const char* pID, Shared::PATTERN_CATEGORY eCategory, uint32 iWeight)
 	{
 		Shared::PATTERN_ENTRY tEntry;
@@ -78,19 +72,81 @@ namespace
 		return tData;
 	}
 
+	// 이동 예시 시간표 (작업 문서 5단계 "이동 예시 시간표" 표). 단일 패턴 검사 모드로 바로 확인하는 용도
+	Shared::TIMELINE_ACTION Make_Teleport(uint32 iTimeMs, Shared::MOVE_ANCHOR eAnchor, Shared::VEC2 vOffset)
+	{
+		return { iTimeMs, Shared::TELEPORT_ACTION{ Shared::MOVE_TARGET{ eAnchor, vOffset } } };
+	}
+
+	Shared::TIMELINE_ACTION Make_Chase(uint32 iTimeMs, float fSpeed, float fStopDist, uint32 iDurationMs)
+	{
+		return { iTimeMs, Shared::CHASE_ACTION{ fSpeed, fStopDist, iDurationMs } };
+	}
+
+	struct TIMELINE_EXAMPLE
+	{
+		const char*	pName;
+		Shared::PATTERN_DATA (*fnMake)();
+	};
+
+	constexpr TIMELINE_EXAMPLE TIMELINE_EXAMPLES[] = {
+		{ "MV_CENTER", [] { return Shared::PATTERN_DATA{ "MV_CENTER", 600, { Make_Teleport(0, Shared::MOVE_ANCHOR::MapCenter, { 0.f, 0.f }) } }; } },
+		{ "MV_WALL", [] { return Shared::PATTERN_DATA{ "MV_WALL", 600, { Make_Teleport(0, Shared::MOVE_ANCHOR::World, { 660.f, 150.f }) } }; } },	// 세로 벽 안
+		{ "MV_NEAR", [] { return Shared::PATTERN_DATA{ "MV_NEAR", 600, { Make_Teleport(0, Shared::MOVE_ANCHOR::NearestPlayer, { 100.f, 0.f }) } }; } },
+		{ "MV_SIDE", [] { return Shared::PATTERN_DATA{ "MV_SIDE", 600, { Make_Teleport(0, Shared::MOVE_ANCHOR::MapRandomSide, { 50.f, 0.f }) } }; } },
+		{ "MV_CHASE_1S", [] { return Shared::PATTERN_DATA{ "MV_CHASE_1S", 2000, { Make_Chase(0, 300.f, 0.f, 1000) } }; } },
+		{ "MV_CHASE_ALL", [] { return Shared::PATTERN_DATA{ "MV_CHASE_ALL", 2000, { Make_Chase(0, 300.f, 0.f, 0) } }; } },
+		{ "MV_MOVETO", [] {
+			return Shared::PATTERN_DATA{ "MV_MOVETO", 3000,
+				{ { 0, Shared::MOVE_TO_ACTION{ Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::MapCenter, { 0.f, 0.f } }, 200.f, 0 } } } };
+		} },
+		{ "MV_STOP", [] {
+			return Shared::PATTERN_DATA{ "MV_STOP", 2000, { Make_Chase(0, 300.f, 0.f, 0), { 500, Shared::STOP_MOVE_ACTION{} } } };
+		} },
+	};
+
+	std::string Format_Vec2(const Shared::VEC2& vValue)
+	{
+		char szText[64]{};
+		sprintf_s(szText, "(%.1f, %.1f)", vValue.fX, vValue.fY);
+		return szText;
+	}
+
+	std::string Describe_Target(const Shared::MOVE_TARGET& tTarget)
+	{
+		char szText[96]{};
+		sprintf_s(szText, "%s (%.0f, %.0f)", Get_MoveAnchorName(tTarget.eAnchor), tTarget.vOffset.fX, tTarget.vOffset.fY);
+		return szText;
+	}
+
 	// std::visit용: 람다 여러 개를 오버로드 하나로 묶는다
 	template<typename... Ts>
 	struct OVERLOADED : Ts... { using Ts::operator()...; };
+}
 
-	// 액션 종류마다 표시 문자열. 나머지를 전부 받는 람다를 두지 않는다:
-	// ACTION_DATA에 종류가 늘면 여기서 컴파일 오류가 나 빠뜨리지 않게
-	std::string Describe_Action(const Shared::ACTION_DATA& tData)
-	{
-		return std::visit(OVERLOADED{
-			[](const Shared::LOG_ACTION& tLog) -> std::string { return tLog.strText; },
-		}, tData);
-	}
+// 액션 종류마다 표시 문자열. 나머지를 전부 받는 람다를 두지 않는다:
+// ACTION_DATA에 종류가 늘면 여기서 컴파일 오류가 나 빠뜨리지 않게
+std::string Tool::Describe_TimelineAction(const Shared::ACTION_DATA& tData)
+{
+	return std::visit(OVERLOADED{
+		[](const Shared::LOG_ACTION& tLog) -> std::string { return tLog.strText; },
+		[](const Shared::TELEPORT_ACTION& tTeleport) -> std::string { return "Teleport " + Describe_Target(tTeleport.tTarget); },
+		[](const Shared::CHASE_ACTION& tChase) -> std::string {
+			char szText[96]{};
+			sprintf_s(szText, "Chase v%.0f stop%.0f %ums", tChase.fSpeed, tChase.fStopDist, tChase.iDurationMs);
+			return szText;
+		},
+		[](const Shared::MOVE_TO_ACTION& tMoveTo) -> std::string {
+			char szText[64]{};
+			sprintf_s(szText, " v%.0f %ums", tMoveTo.fSpeed, tMoveTo.iDurationMs);
+			return "MoveTo " + Describe_Target(tMoveTo.tTarget) + szText;
+		},
+		[](const Shared::STOP_MOVE_ACTION&) -> std::string { return "StopMove"; },
+	}, tData);
+}
 
+namespace
+{
 	// 방 이벤트 종류마다 표시 문자열. 위와 같이 나머지를 받는 람다를 두지 않는다
 	std::string Describe_RoomEvent(const Shared::ROOM_EVENT_DATA& tData)
 	{
@@ -103,6 +159,7 @@ namespace
 			[](const Shared::BOSS_STATE_CHANGED_EVENT& tEvent) -> std::string {
 				return std::string("BossState ") + Get_BossStateName(tEvent.ePrev) + " → " + Get_BossStateName(tEvent.eNext);
 			},
+			[](const Shared::BOSS_TELEPORTED_EVENT& tEvent) -> std::string { return "BossTeleported " + Format_Vec2(tEvent.vPos); },
 		}, tData);
 	}
 }
@@ -111,10 +168,8 @@ void CBossSimState::Initialize(const Shared::CTileGrid* pGrid)
 {
 	m_pGrid = pGrid;
 
-	m_tRegistry.Register("HpBelow", &Condition_HpBelow);
-	m_tRegistry.Register("HpAbove", &Condition_HpAbove);
-	m_tRegistry.Register("Near", &Condition_Near);
-	m_tRegistry.Register("Far", &Condition_Far);
+	// 서버와 같은 표준 조건 (HpBelow·HpAbove·Near·Far)
+	Shared::Register_DefaultConditions(m_tRegistry);
 
 	Restore_DefaultEntries();
 	Rebuild_Selector();
@@ -235,6 +290,24 @@ void CBossSimState::Restore_DefaultTimeline()
 	m_bTimelineDirty = true;
 }
 
+size_t CBossSimState::Get_TimelineExampleCount()
+{
+	return std::size(TIMELINE_EXAMPLES);
+}
+
+const char* CBossSimState::Get_TimelineExampleName(size_t iIndex)
+{
+	return iIndex < std::size(TIMELINE_EXAMPLES) ? TIMELINE_EXAMPLES[iIndex].pName : "?";
+}
+
+void CBossSimState::Load_TimelineExample(size_t iIndex)
+{
+	if (iIndex >= std::size(TIMELINE_EXAMPLES))
+		return;
+	m_tEditTimeline = TIMELINE_EXAMPLES[iIndex].fnMake();
+	m_bTimelineDirty = true;
+}
+
 void CBossSimState::Set_TickMs(uint32 iTickMs)
 {
 	if (iTickMs == m_iTickMs)
@@ -322,7 +395,7 @@ void CBossSimState::Pop_TimelineActions()
 
 	const uint32 iElapsed = Get_TimelineElapsed();
 	for (const Shared::ACTION_DATA* pData : vecPopped)
-		m_vecTimelineLog.push_back(BOSS_TIMELINE_LOG{ iElapsed, Describe_Action(*pData) });
+		m_vecTimelineLog.push_back(BOSS_TIMELINE_LOG{ iElapsed, Describe_TimelineAction(*pData) });
 }
 
 // ---- 3단계: 방 이벤트 로그 ----
@@ -337,6 +410,7 @@ bool CBossSimState::Create_Room()
 	m_pBossForHp = nullptr;
 	m_strBossError.clear();
 	Clear_BossTracking();
+	m_deqBossTrail.clear();
 
 	Shared::ROOM_DESC tDesc{};
 	tDesc.iTickMs = m_iRoomTickMs;
@@ -370,7 +444,11 @@ void CBossSimState::Step_Room()
 	if (!m_pRoom)
 		return;
 	m_pRoom->Step();
-	Drain_RoomEvents();
+	Drain_RoomEvents();		// 순간이동은 여기서 궤적에 들어간다
+
+	// 이번 틱 끝의 보스 위치 (이동 계산은 보스가 한다. 툴은 기록만)
+	if (const Shared::CBoss* pBoss = m_pRoom->Get_Boss())
+		Push_BossTrail(pBoss->Get_Pos(), false);
 }
 
 void CBossSimState::Update_Room(float fTimeDelta)
@@ -418,6 +496,11 @@ void CBossSimState::Drain_RoomEvents()
 			m_optCurrentPattern.reset();
 			m_iRepositionStartTick = tEvent.iTick;
 		}
+		// 궤적: 순간이동은 걷기와 구분해 그리도록 표시해 둔다
+		else if (const Shared::BOSS_TELEPORTED_EVENT* pTeleported = std::get_if<Shared::BOSS_TELEPORTED_EVENT>(&tEvent.data))
+		{
+			Push_BossTrail(pTeleported->vPos, true);
+		}
 
 		m_vecRoomLog.push_back(BOSS_ROOM_LOG{ tEvent.iTick, Describe_RoomEvent(tEvent.data) });
 	}
@@ -446,20 +529,54 @@ const char* Tool::Get_CombatStateName(Shared::COMBAT_STATE eState)
 	}
 }
 
+const char* Tool::Get_MoveAnchorName(Shared::MOVE_ANCHOR eAnchor)
+{
+	switch (eAnchor)
+	{
+	case Shared::MOVE_ANCHOR::World:			return "World";
+	case Shared::MOVE_ANCHOR::NearestPlayer:	return "NearestPlayer";
+	case Shared::MOVE_ANCHOR::MapCenter:		return "MapCenter";
+	case Shared::MOVE_ANCHOR::MapLeft:			return "MapLeft";
+	case Shared::MOVE_ANCHOR::MapRight:			return "MapRight";
+	case Shared::MOVE_ANCHOR::MapRandomSide:	return "MapRandomSide";
+	default:									return "?";
+	}
+}
+
 bool CBossSimState::Build_BossData(Shared::BOSS_DATA& tOut)
 {
-	if (m_vecBuiltEntries.empty())
-	{
-		m_strBossError = "선택기가 없다 (보스 검사 창에서 선택기 다시 만들기)";
-		return false;
-	}
-
 	tOut = Shared::BOSS_DATA{};
 	tOut.strId = "TestBoss";
 	tOut.fMaxHp = m_tBossDesc.fMaxHp;
 	tOut.iRepositionMinMs = m_tBossDesc.iRepositionMinMs;
 	tOut.iRepositionMaxMs = m_tBossDesc.iRepositionMaxMs;
-	tOut.vecEntries = m_vecBuiltEntries;
+	tOut.fWalkSpeed = m_tBossDesc.fWalkSpeed;
+	tOut.fApproachDist = m_tBossDesc.fApproachDist;
+	tOut.vFootSize = m_tBossDesc.vFootSize;
+
+	if (m_bSinglePatternMode)
+	{
+		// 단일 패턴: 변환한 시간표 하나만 반복 (조건 없음 → 매번 이 항목이 선택된다)
+		if (!m_optCompiledSource.has_value())
+		{
+			m_strBossError = "단일 패턴 모드: 변환한 시간표가 없다 (보스 타임라인 창에서 변환)";
+			return false;
+		}
+		Shared::PATTERN_ENTRY tEntry;
+		tEntry.strPatternID = m_optCompiledSource->strID;
+		tEntry.eCategory = Shared::PATTERN_CATEGORY::Strong;
+		tEntry.iWeight = 1;
+		tOut.vecEntries.push_back(tEntry);
+	}
+	else
+	{
+		if (m_vecBuiltEntries.empty())
+		{
+			m_strBossError = "선택기가 없다 (보스 검사 창에서 선택기 다시 만들기)";
+			return false;
+		}
+		tOut.vecEntries = m_vecBuiltEntries;
+	}
 
 	// 시간표: 2단계에서 변환한 것 + 나머지 항목 ID는 [임시]
 	m_vecPlaceholderIDs.clear();
@@ -510,8 +627,13 @@ bool CBossSimState::Spawn_Boss()
 
 	m_pBossForHp = pRaw;
 	m_fSpawnedMaxHp = tData.fMaxHp;
+	m_vSpawnedFootSize = tData.vFootSize;
+	m_fSpawnedApproachDist = tData.fApproachDist;
 	Clear_BossTracking();
 	m_iRepositionStartTick = m_pRoom->Get_Tick();	// 첫 Step에서 Reposition으로 시작한다
+
+	m_deqBossTrail.clear();
+	Push_BossTrail(pRaw->Get_Pos(), false);
 	return true;
 }
 
@@ -559,6 +681,13 @@ void CBossSimState::Clear_BossTracking()
 	m_optCurrentPattern.reset();
 	m_iPatternStartTick = 0;
 	m_iRepositionStartTick = 0;
+}
+
+void CBossSimState::Push_BossTrail(Shared::VEC2 vPos, bool bTeleported)
+{
+	m_deqBossTrail.push_back(BOSS_TRAIL_POINT{ vPos, bTeleported });
+	while (m_deqBossTrail.size() > TRAIL_MAX)
+		m_deqBossTrail.pop_front();
 }
 
 uint32 CBossSimState::Elapsed_Since(uint32 iStartTick) const

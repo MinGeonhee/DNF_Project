@@ -42,6 +42,13 @@ namespace
 	constexpr ImU32			COLOR_DUMMY			= IM_COL32(120, 240, 140, 255);		// Dummy 박스
 	constexpr ImU32			COLOR_TRAIL			= IM_COL32(120, 240, 140, 110);		// Dummy 지나온 경로
 	constexpr ImU32			COLOR_CONTACT_FAINT	= IM_COL32(255, 220, 60, 120);		// Dummy: 틱 도중 닿은 순간의 중심
+	constexpr ImU32			COLOR_BOSS_FOOT		= IM_COL32(200, 110, 255, 70);		// 보스 발밑 박스 (채움)
+	constexpr ImU32			COLOR_BOSS			= IM_COL32(200, 110, 255, 255);		// 보스 발밑 테두리·중심
+	constexpr ImU32			COLOR_BOSS_TRAIL	= IM_COL32(200, 110, 255, 120);		// 보스 걸어온 궤적
+	constexpr ImU32			COLOR_BOSS_TELEPORT	= IM_COL32(255, 255, 255, 220);		// 순간이동 (점선 화살표)
+	constexpr ImU32			COLOR_APPROACH		= IM_COL32(200, 110, 255, 150);		// 접근 거리 원 (점선)
+	constexpr ImU32			COLOR_SLOTS[]		= { IM_COL32(90, 200, 255, 255), IM_COL32(255, 170, 60, 255) };	// 슬롯 0·1 플레이어
+	static_assert(std::size(COLOR_SLOTS) == Shared::MAX_PLAYERS, "슬롯 색 수가 MAX_PLAYERS와 다르다");
 	constexpr ImU32			COLOR_ERROR_TEXT	= IM_COL32(255, 110, 110, 255);
 	constexpr ImU32			COLOR_HIT_TEXT		= IM_COL32(255, 220, 60, 255);
 
@@ -82,6 +89,20 @@ namespace
 			const float fEnd = (std::min)(fStart + fDash, fLength);
 			pDrawList->AddLine(ImVec2(vFrom.x + fDX * fStart / fLength, vFrom.y + fDY * fStart / fLength),
 							   ImVec2(vFrom.x + fDX * fEnd / fLength, vFrom.y + fDY * fEnd / fLength), iColor);
+		}
+	}
+
+	// 점선 원: 둘레를 조각내 하나 걸러 그린다 (ImGui에 점선 원이 없다)
+	void Draw_DashedCircle(ImDrawList* pDrawList, const ImVec2& vCenter, float fRadius, ImU32 iColor)
+	{
+		constexpr int32 iSegments = 48;
+		constexpr float fStep = 6.2831853f / static_cast<float>(iSegments);
+		for (int32 i = 0; i < iSegments; i += 2)
+		{
+			const float fA = fStep * static_cast<float>(i);
+			const float fB = fA + fStep;
+			pDrawList->AddLine(ImVec2(vCenter.x + cosf(fA) * fRadius, vCenter.y + sinf(fA) * fRadius),
+							   ImVec2(vCenter.x + cosf(fB) * fRadius, vCenter.y + sinf(fB) * fRadius), iColor);
 		}
 	}
 
@@ -254,6 +275,8 @@ void CSimulationTool::Draw_SceneOverlay(const SIMULATION_MOUSE& tMouse)
 			case SIMULATION_MODE::DUMMY:		Draw_Dummy(pDrawList);		break;
 			default:															break;
 			}
+
+			Draw_BossRoom(pDrawList);
 
 			pDrawList->PopClipRect();
 		}
@@ -436,6 +459,65 @@ void CSimulationTool::Draw_Dummy(ImDrawList* pDrawList) const
 		const Shared::VEC2 vFace = Sub(vCenter, Shared::VEC2{ vNormal.fX * vHalf.fX, vNormal.fY * vHalf.fY });
 		Draw_Arrow(pDrawList, World_To_Screen(vFace), World_To_Screen(Add(vFace, Scale(vNormal, NORMAL_LENGTH))), COLOR_NORMAL);
 	}
+}
+
+void CSimulationTool::Draw_BossRoom(ImDrawList* pDrawList) const
+{
+	if (!m_tBossState.Has_Room())
+		return;
+
+	// 참가한 슬롯의 플레이어 바닥 위치 (번호와 함께)
+	for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+	{
+		if (!m_tBossState.Is_SlotJoined(iSlot))
+			continue;
+		const ImVec2 vPos = World_To_Screen(m_tBossState.Get_PlayerPos(iSlot));
+		pDrawList->AddCircleFilled(vPos, 6.f, COLOR_SLOTS[iSlot]);
+		char szSlot[8]{};
+		sprintf_s(szSlot, "%u", static_cast<uint32>(iSlot));
+		pDrawList->AddText(ImVec2(vPos.x + 8.f, vPos.y - 16.f), COLOR_SLOTS[iSlot], szSlot);
+	}
+
+	const Shared::CBoss* pBoss = m_tBossState.Get_Boss();
+	if (!pBoss)
+		return;
+
+	// 궤적: 걷기는 실선, 순간이동은 점선 화살표 (위치는 툴이 틱마다 기록한 Get_Pos)
+	const std::deque<BOSS_TRAIL_POINT>& deqTrail = m_tBossState.Get_BossTrail();
+	for (size_t i = 1; i < deqTrail.size(); ++i)
+	{
+		const ImVec2 vFrom = World_To_Screen(deqTrail[i - 1].vPos);
+		const ImVec2 vTo = World_To_Screen(deqTrail[i].vPos);
+		if (deqTrail[i].bTeleported)
+		{
+			Draw_DashedLine(pDrawList, vFrom, vTo, COLOR_BOSS_TELEPORT);
+			// 화살촉: 끝에서 10픽셀 앞부터 짧게 Draw_Arrow (점선 위에 촉만 보이게)
+			const float fDX = vTo.x - vFrom.x;
+			const float fDY = vTo.y - vFrom.y;
+			const float fLength = sqrtf(fDX * fDX + fDY * fDY);
+			if (fLength > 10.f)
+				Draw_Arrow(pDrawList, ImVec2(vTo.x - fDX / fLength * 10.f, vTo.y - fDY / fLength * 10.f), vTo, COLOR_BOSS_TELEPORT);
+			pDrawList->AddCircle(vTo, 5.f, COLOR_BOSS_TELEPORT);
+		}
+		else
+			pDrawList->AddLine(vFrom, vTo, COLOR_BOSS_TRAIL, 2.f);
+	}
+
+	// 발밑 박스 (중심 = 보스 위치, 크기 = 소환 때 값) + 중심 점 + 접근 거리 원
+	const Shared::VEC2 vBossPos = pBoss->Get_Pos();
+	const Shared::VEC2 vHalf = Scale(m_tBossState.Get_SpawnedFootSize(), 0.5f);
+	const ImVec2 vMin = World_To_Screen(Sub(vBossPos, vHalf));
+	const ImVec2 vMax = World_To_Screen(Add(vBossPos, vHalf));
+	pDrawList->AddRectFilled(vMin, vMax, COLOR_BOSS_FOOT);
+	pDrawList->AddRect(vMin, vMax, COLOR_BOSS, 0.f, 0, 2.f);
+
+	const ImVec2 vCenter = World_To_Screen(vBossPos);
+	pDrawList->AddCircleFilled(vCenter, 4.f, COLOR_BOSS);
+	// 반지름: 월드 거리만큼 오른쪽 점을 화면으로 옮긴 길이 (월드→화면 배율을 따로 계산하지 않는다)
+	const ImVec2 vEdge = World_To_Screen(Shared::VEC2{ vBossPos.fX + m_tBossState.Get_SpawnedApproachDist(), vBossPos.fY });
+	const float fRadius = vEdge.x - vCenter.x;
+	if (fRadius > 1.f)
+		Draw_DashedCircle(pDrawList, vCenter, fRadius, COLOR_APPROACH);
 }
 
 void CSimulationTool::Draw_PanelWindow(const SIMULATION_MOUSE& tMouse)

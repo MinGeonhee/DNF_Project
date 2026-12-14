@@ -64,6 +64,8 @@ private:
 	void					Draw_SweepQuery(ImDrawList* pDrawList) const;	// 박스 스윕·격자 스윕 공용
 	void					Draw_MoveSlide(ImDrawList* pDrawList) const;
 	void					Draw_Dummy(ImDrawList* pDrawList) const;
+	// 방 이벤트 창의 보스·참가 플레이어 (모드와 상관없이 위에 겹쳐 그린다). 보스 검사 상태를 읽기만 한다
+	void					Draw_BossRoom(ImDrawList* pDrawList) const;
 
 	void					Draw_PanelWindow(const SIMULATION_MOUSE& tMouse);
 	void					Draw_QueryPanel();
