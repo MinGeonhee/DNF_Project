@@ -12,9 +12,15 @@
 //  - 바닥 평면은 (x, y). 이 라이브러리의 2D 타입은 모두 바닥 평면이다.
 //  - 단위: 월드 픽셀. 입력한 값이 변환 없이 그대로 월드 크기다.
 
+#include <cmath>
+#include <algorithm>
+#include <numbers>
 #include "SharedLib_Macro.h"
 
 NS_BEGIN(Shared)
+
+inline constexpr float PI = std::numbers::pi_v<float>;
+
 // 바닥 평면 벡터 (x, y). 높이(z)는 들어가지 않는다
 struct VEC2
 {
@@ -98,4 +104,22 @@ struct AABB2
 		return { vMin + offset, vMax + offset };
 	}
 };
+
+inline float Distance_Segmant_sqrt(const VEC2 &vPoint, const VEC2 &vDir, float fLength)
+{
+	float fT = std::clamp(vPoint.Dot(vDir), 0.f, fLength);
+	VEC2 vNearest = vDir * fT;
+	VEC2 vDiff = vPoint - vNearest;
+	return vDiff.Dot(vDiff);
+}
+inline VEC2 Rotate(const VEC2& v, float fRadius)
+{
+	return VEC2{ v.fX * std::cos(fRadius) - v.fY * std::sin(fRadius),
+				v.fX * std::sin(fRadius) + v.fY * std::cos(fRadius) };
+}
+inline constexpr float Deg_To_Rad(float fDeg)
+{
+	return fDeg * PI / 180.f;
+}
+
 NS_END

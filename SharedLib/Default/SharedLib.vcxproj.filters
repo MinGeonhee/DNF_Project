@@ -64,6 +64,9 @@
     <Filter Include="97. Header\00. Data\Room">
       <UniqueIdentifier>{2a3e4745-dea1-4b68-a2c1-512d89f967be}</UniqueIdentifier>
     </Filter>
+    <Filter Include="97. Header\00. Data\Hazard">
+      <UniqueIdentifier>{f6e26a00-3097-4e51-ad20-12ac0c14b557}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="framework.h">
@@ -129,6 +132,12 @@
     <ClInclude Include="..\Public\CBossMover.h">
       <Filter>01. System\Boss</Filter>
     </ClInclude>
+    <ClInclude Include="..\public\HazardShape.h">
+      <Filter>97. Header\00. Data\Hazard</Filter>
+    </ClInclude>
+    <ClInclude Include="..\public\FloorShape.h">
+      <Filter>97. Header\00. Data\Hazard</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -172,6 +181,9 @@
     </ClCompile>
     <ClCompile Include="..\private\CBossMover.cpp">
       <Filter>01. System\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="..\private\HazardShape.cpp">
+      <Filter>97. Header\00. Data\Hazard</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

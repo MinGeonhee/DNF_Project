@@ -150,6 +150,8 @@
     <ClInclude Include="..\public\CRoom.h" />
     <ClInclude Include="..\Public\CTileGrid.h" />
     <ClInclude Include="..\public\CTimelineRunner.h" />
+    <ClInclude Include="..\public\FloorShape.h" />
+    <ClInclude Include="..\public\HazardShape.h" />
     <ClInclude Include="..\Public\IState.h" />
     <ClInclude Include="..\public\CStateMachine.h" />
     <ClInclude Include="..\Public\PatternData.h" />
@@ -172,6 +174,7 @@
     <ClCompile Include="..\Private\CTileGrid.cpp" />
     <ClCompile Include="..\private\CTimelineRunner.cpp" />
     <ClCompile Include="..\private\CStateMachine.cpp" />
+    <ClCompile Include="..\private\HazardShape.cpp" />
     <ClCompile Include="..\Private\PatternData.cpp" />
     <ClCompile Include="..\Private\MapData.cpp" />
     <ClCompile Include="pch.cpp">
