@@ -23,6 +23,21 @@ bool CPlayerState::Is_KeyDown(KEY_TYPE eKey) const
 	return CGameManager::GetInstance()->InputManager_GetButtonDown(eKey);
 }
 
+bool CPlayerState::Check_ActionInput(CStateMachine* pMyStateMachine)
+{
+	if (Is_KeyDown(KEY_TYPE::C))
+	{
+		Change_State(pMyStateMachine, CHARACTER_STATE::Jump);
+		return true;
+	}
+	if (Is_KeyDown(KEY_TYPE::X))
+	{
+		Change_State(pMyStateMachine, CHARACTER_STATE::Attack);
+		return true;
+	}
+	return false;
+}
+
 void CPlayerState::Change_State(CStateMachine* pMyStateMachine, CHARACTER_STATE eState)
 {
 	Request_ChangeState(pMyStateMachine, CStateMachine::CHANGE_DESC{ Cast_Uint(eState) });

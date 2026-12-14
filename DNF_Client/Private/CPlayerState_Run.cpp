@@ -18,6 +18,8 @@ HRESULT CPlayerState_Run::Enter(CStateMachine* pMyStateMachine)
 
 HRESULT CPlayerState_Run::Update(CStateMachine* pMyStateMachine, float DT)
 {
+	if (Check_ActionInput(pMyStateMachine)) return S_OK;
+
 	/* 좌우 키를 뗐거나 양쪽을 같이 누르면 달리기를 멈춤 */
 	const Float2 vInput = Get_MoveInput();
 	if (0.f == vInput.x)
@@ -29,7 +31,7 @@ HRESULT CPlayerState_Run::Update(CStateMachine* pMyStateMachine, float DT)
 	CCharacter* pCharacter = Get_Character(pMyStateMachine);
 	NULLPTR_RETURN_EFAIL(pCharacter);
 
-	pCharacter->Move(Float2(vInput.x * RUN_SPEED, vInput.y * DEPTH_SPEED), DT);
+	pCharacter->Move(Float2(vInput.x * RUN_SPEED, vInput.y * DEPTH_SPEED));
 
 	return S_OK;
 }
