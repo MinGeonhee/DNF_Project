@@ -34,6 +34,7 @@ struct HAZARD_DRAW_UI
 	bool			bShowBack{ true };
 	bool			bShowFill{ true };
 	bool			bShowOutline{ true };
+	bool			bShowPreview{ true };		// 창의 미리보기 장판 (끄면 방 장판만)
 	bool			bPlaceByClick{ false };		// 켜면 장면 왼쪽 클릭 = 위치, Shift+왼쪽 = 목표 (다른 장면 클릭 조작은 쉰다)
 };
 

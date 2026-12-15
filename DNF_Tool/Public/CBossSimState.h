@@ -66,6 +66,17 @@ struct BOSS_TRAIL_POINT
 	bool			bTeleported{ false };
 };
 
+// tool-hazard 4단계: 방 이벤트(HAZARD_SPAWNED)로 만든 툴 쪽 장판 하나. 판정은 이 목록으로 한다 (클라이언트 경로 검증)
+struct TOOL_HAZARD
+{
+	uint32							iId{ 0 };
+	const Shared::COMPILED_HAZARD*	pHazard{ nullptr };		// 표 안 (빌린 것. 표를 바꾸면 방과 함께 목록도 버린다)
+	Shared::HAZARD_GEOMETRY			tGeometry;
+	uint32							iStartTick{ 0 };		// 이벤트 틱 = 방의 시작 틱
+	float							fCancelFade{ -1.f };	// 0 이상이면 취소됨, 남은 흐려짐 시간 (초)
+};
+constexpr float	HAZARD_CANCEL_FADE_SEC = 0.3f;
+
 // 보스 상태 이름 (이벤트 문자열·창 표시 공용)
 const char*	Get_BossStateName(Shared::BOSS_STATE eState);
 const char*	Get_CombatStateName(Shared::COMBAT_STATE eState);
@@ -118,14 +129,29 @@ public:
 	const std::string&	Get_HazardGeometryError() const	{ return m_strHazardGeometryError; }
 
 	// 진행: 경과 틱만 센다. 단계(Warning/Active/Finished)는 Get_HazardPhase로 그때그때 구한다
-	void		Restart_HazardPreview()			{ m_iHazardElapsed = 0; m_fHazardAcc = 0.f; }
-	void		Step_HazardPreview()			{ ++m_iHazardElapsed; }
+	void		Restart_HazardPreview()			{ m_iHazardElapsed = 0; m_fHazardAcc = 0.f; m_iPreviewHitCount = 0; }
+	void		Step_HazardPreview();			// 한 틱 + 그 틱의 때림 판정
 	void		Set_HazardPlaying(bool bPlaying)	{ m_bHazardPlaying = bPlaying; m_fHazardAcc = 0.f; }
 	bool		Is_HazardPlaying() const		{ return m_bHazardPlaying; }
 	// 재생 중이면 표의 틱 길이마다 한 틱. Finished가 되면 스스로 멈춘다
 	void		Update_HazardPreview(float fTimeDelta);
 	uint32		Get_HazardElapsed() const		{ return m_iHazardElapsed; }
 	uint32		Get_HazardTableTickMs() const	{ return m_iHazardTableTickMs; }
+
+	// ---- tool-hazard 3·4단계: 판정 대상(더미)과 방 장판 ----
+	// 판정 대상: 바닥 위치는 툴이 매 프레임 Simulation 더미 위치로 넣는다. 반지름은 정규화 공간 값
+	const Shared::HAZARD_TARGET&	Get_HazardDummy() const	{ return m_tHazardDummy; }
+	void		Set_HazardDummyPos(Shared::VEC2 vPos)	{ m_tHazardDummy.vFloorPos = vPos; }
+	void		Set_HazardDummyShape(float fRadius, float fHeight)	{ m_tHazardDummy.fRadius = fRadius; m_tHazardDummy.fHeight = fHeight; }
+	// 미리보기 때림 기록 (한 틱 진행마다 Is_HitByHazard)
+	uint32		Get_PreviewHitCount() const		{ return m_iPreviewHitCount; }
+	uint32		Get_PreviewLastHitTick() const	{ return m_iPreviewLastHitTick; }
+	// 방 이벤트로 만든 장판 목록과, 그 경과 기준 틱 (마지막으로 진행한 방 틱)
+	const std::vector<TOOL_HAZARD>&	Get_ToolHazards() const	{ return m_vecToolHazards; }
+	uint32		Get_ToolHazardElapsed(const TOOL_HAZARD& tHazard) const;
+	size_t		Get_ToolHazardLiveCount() const;	// 취소 흐려짐 중인 것은 뺀다 (방 목록 수와 비교용)
+	size_t		Get_RoomHazardCount() const		{ return m_pRoom ? m_pRoom->Get_Hazards().size() : 0; }
+	uint32		Get_RoomHitCount() const		{ return m_iRoomHitCount; }
 
 	// ---- 항목 편집 ----
 	// 편집본은 "다시 만들기" 전까지 선택기에 반영되지 않는다
@@ -277,6 +303,9 @@ private:
 	// 편집본으로 표만 만든다 (방은 건드리지 않는다. 부르는 쪽이 방을 먼저 없앤다)
 	void		Build_HazardTableOnly();
 	void		Rebuild_HazardGeometry();
+	// 방 한 틱 뒤: 툴 목록으로 때림 판정 → 로그, 끝난 장판 제거 (방의 Update_Hazards와 같은 경과)
+	void		Update_ToolHazardsAfterStep();
+	void		Update_ToolHazardFade(float fTimeDelta);
 	uint32		Elapsed_Since(uint32 iStartTick) const;
 
 private:
@@ -320,6 +349,12 @@ private:
 	uint32									m_iHazardElapsed{ 0 };
 	bool									m_bHazardPlaying{ false };
 	float									m_fHazardAcc{ 0.f };
+	Shared::HAZARD_TARGET					m_tHazardDummy{ {}, 10.f, 0.f };
+	uint32									m_iPreviewHitCount{ 0 };
+	uint32									m_iPreviewLastHitTick{ 0 };
+	std::vector<TOOL_HAZARD>				m_vecToolHazards;
+	uint32									m_iLastRoomStepTick{ 0 };	// 마지막 Step의 틱 (경과 기준)
+	uint32									m_iRoomHitCount{ 0 };
 
 	// 3단계: 방
 	const Shared::CTileGrid*				m_pGrid{ nullptr };			// 빌린 것

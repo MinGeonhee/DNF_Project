@@ -83,6 +83,12 @@ namespace
 		return { iTimeMs, Shared::CHASE_ACTION{ fSpeed, fStopDist, iDurationMs } };
 	}
 
+	// 장판 예시 시간표 (tool-hazard 4단계). 프리셋 ID는 테스트 프리셋 (circle·line·sector)
+	Shared::TIMELINE_ACTION Make_SpawnHazard(uint32 iTimeMs, const char* pPresetId, Shared::MOVE_ANCHOR ePos, Shared::MOVE_ANCHOR eTarget)
+	{
+		return { iTimeMs, Shared::SPAWN_HAZARD_ACTION{ pPresetId, Shared::MOVE_TARGET{ ePos, {} }, Shared::MOVE_TARGET{ eTarget, {} }, Shared::VISIBLE_ALL } };
+	}
+
 	struct TIMELINE_EXAMPLE
 	{
 		const char*	pName;
@@ -102,6 +108,21 @@ namespace
 		} },
 		{ "MV_STOP", [] {
 			return Shared::PATTERN_DATA{ "MV_STOP", 2000, { Make_Chase(0, 300.f, 0.f, 0), { 500, Shared::STOP_MOVE_ACTION{} } } };
+		} },
+		{ "HZ_CIRCLE", [] {
+			return Shared::PATTERN_DATA{ "HZ_CIRCLE", 1500, { Make_SpawnHazard(0, "circle", Shared::MOVE_ANCHOR::Self, Shared::MOVE_ANCHOR::Self) } };
+		} },
+		{ "HZ_LINE", [] {
+			return Shared::PATTERN_DATA{ "HZ_LINE", 1500, { Make_SpawnHazard(0, "line", Shared::MOVE_ANCHOR::Self, Shared::MOVE_ANCHOR::NearestPlayer) } };
+		} },
+		{ "HZ_SECTOR", [] {
+			return Shared::PATTERN_DATA{ "HZ_SECTOR", 1500, { Make_SpawnHazard(0, "sector", Shared::MOVE_ANCHOR::Self, Shared::MOVE_ANCHOR::NearestPlayer) } };
+		} },
+		{ "HZ_MULTI", [] {
+			return Shared::PATTERN_DATA{ "HZ_MULTI", 2000, {
+				Make_SpawnHazard(0, "circle", Shared::MOVE_ANCHOR::NearestPlayer, Shared::MOVE_ANCHOR::NearestPlayer),
+				Make_SpawnHazard(300, "circle", Shared::MOVE_ANCHOR::NearestPlayer, Shared::MOVE_ANCHOR::NearestPlayer),
+				Make_SpawnHazard(600, "circle", Shared::MOVE_ANCHOR::NearestPlayer, Shared::MOVE_ANCHOR::NearestPlayer) } };
 		} },
 	};
 
@@ -454,6 +475,9 @@ bool CBossSimState::Create_Room()
 	m_fRoomAcc = 0.f;
 	m_arrSlotJoined.fill(false);
 	m_vecRoomLog.clear();
+	m_vecToolHazards.clear();
+	m_iLastRoomStepTick = 0;
+	m_iRoomHitCount = 0;
 	// 방이 보스를 들고 있으므로 방을 바꾸면 보스 관련 기록도 버린다
 	m_pBossForHp = nullptr;
 	m_strBossError.clear();
@@ -498,7 +522,9 @@ void CBossSimState::Step_Room()
 	if (!m_pRoom)
 		return;
 	m_pRoom->Step();
-	Drain_RoomEvents();		// 순간이동은 여기서 궤적에 들어간다
+	m_iLastRoomStepTick = m_pRoom->Get_Tick() - 1;	// Step은 끝에서 틱을 하나 올린다
+	Drain_RoomEvents();		// 순간이동은 여기서 궤적에 들어간다. 장판 생성·취소도 여기서 툴 목록에 반영
+	Update_ToolHazardsAfterStep();
 
 	// 이번 틱 끝의 보스 위치 (이동 계산은 보스가 한다. 툴은 기록만)
 	if (const Shared::CBoss* pBoss = m_pRoom->Get_Boss())
@@ -507,6 +533,8 @@ void CBossSimState::Step_Room()
 
 void CBossSimState::Update_Room(float fTimeDelta)
 {
+	Update_ToolHazardFade(fTimeDelta);	// 취소 흐려짐은 재생과 상관없이 실제 시간으로
+
 	if (!m_bRoomPlaying || !m_pRoom || 0 == m_iRoomTickMs)
 		return;
 
@@ -554,6 +582,22 @@ void CBossSimState::Drain_RoomEvents()
 		else if (const Shared::BOSS_TELEPORTED_EVENT* pTeleported = std::get_if<Shared::BOSS_TELEPORTED_EVENT>(&tEvent.data))
 		{
 			Push_BossTrail(pTeleported->vPos, true);
+		}
+		// 장판: 이벤트만으로 툴 목록을 만든다 (클라이언트와 같은 경로). 경과는 이벤트 틱부터 센다
+		else if (const Shared::HAZARD_SPAWNED_EVENT* pSpawned = std::get_if<Shared::HAZARD_SPAWNED_EVENT>(&tEvent.data))
+		{
+			const Shared::CHazardTable* pTable = Get_HazardTable();
+			const Shared::COMPILED_HAZARD* pHazard = pTable ? pTable->Find(pSpawned->strPresetId) : nullptr;
+			if (nullptr != pHazard)
+				m_vecToolHazards.push_back(TOOL_HAZARD{ pSpawned->iId, pHazard, pSpawned->tGeometry, tEvent.iTick });
+		}
+		else if (const Shared::HAZARD_CANCELLED_EVENT* pCancelled = std::get_if<Shared::HAZARD_CANCELLED_EVENT>(&tEvent.data))
+		{
+			for (TOOL_HAZARD& tHazard : m_vecToolHazards)
+			{
+				if (tHazard.iId == pCancelled->iId)
+					tHazard.fCancelFade = HAZARD_CANCEL_FADE_SEC;
+			}
 		}
 
 		m_vecRoomLog.push_back(BOSS_ROOM_LOG{ tEvent.iTick, Describe_RoomEvent(tEvent.data) });
@@ -895,6 +939,20 @@ void CBossSimState::Rebuild_HazardGeometry()
 	m_optHazardGeometry = tGeometry;
 }
 
+void CBossSimState::Step_HazardPreview()
+{
+	++m_iHazardElapsed;
+
+	// 이 틱의 때림 판정 (SharedLib). 맞는 틱에만 true
+	const Shared::COMPILED_HAZARD* pHazard = Find_SelectedHazard();
+	if (nullptr != pHazard && m_optHazardGeometry.has_value()
+		&& Shared::Is_HitByHazard(*pHazard, *m_optHazardGeometry, m_iHazardElapsed, m_tHazardDummy))
+	{
+		++m_iPreviewHitCount;
+		m_iPreviewLastHitTick = m_iHazardElapsed;
+	}
+}
+
 void CBossSimState::Update_HazardPreview(float fTimeDelta)
 {
 	if (!m_bHazardPlaying || 0 == m_iHazardTableTickMs)
@@ -919,4 +977,50 @@ void CBossSimState::Update_HazardPreview(float fTimeDelta)
 			break;
 		}
 	}
+}
+
+// ---- tool-hazard 4단계: 방 장판 (이벤트로 만든 툴 목록) ----
+
+uint32 CBossSimState::Get_ToolHazardElapsed(const TOOL_HAZARD& tHazard) const
+{
+	return m_iLastRoomStepTick >= tHazard.iStartTick ? m_iLastRoomStepTick - tHazard.iStartTick : 0;
+}
+
+size_t CBossSimState::Get_ToolHazardLiveCount() const
+{
+	return static_cast<size_t>(std::count_if(m_vecToolHazards.begin(), m_vecToolHazards.end(),
+		[](const TOOL_HAZARD& tHazard) { return tHazard.fCancelFade < 0.f; }));
+}
+
+void CBossSimState::Update_ToolHazardsAfterStep()
+{
+	for (const TOOL_HAZARD& tHazard : m_vecToolHazards)
+	{
+		if (tHazard.fCancelFade >= 0.f)
+			continue;
+		const uint32 iElapsed = Get_ToolHazardElapsed(tHazard);
+		if (Shared::Is_HitByHazard(*tHazard.pHazard, tHazard.tGeometry, iElapsed, m_tHazardDummy))
+		{
+			++m_iRoomHitCount;
+			m_vecRoomLog.push_back(BOSS_ROOM_LOG{ m_iLastRoomStepTick,
+				"HIT #" + std::to_string(tHazard.iId) + " " + tHazard.pHazard->tData.strId + " (경과 " + std::to_string(iElapsed) + "틱)" });
+		}
+	}
+
+	// 끝난 장판은 방과 같은 경과로 지운다 (방 Update_Hazards와 같은 계산 → 두 목록 수가 같아야 한다)
+	std::erase_if(m_vecToolHazards, [this](const TOOL_HAZARD& tHazard)
+	{
+		return tHazard.fCancelFade < 0.f
+			&& Shared::HAZARD_PHASE::Finished == Shared::Get_HazardPhase(*tHazard.pHazard, Get_ToolHazardElapsed(tHazard));
+	});
+}
+
+void CBossSimState::Update_ToolHazardFade(float fTimeDelta)
+{
+	for (TOOL_HAZARD& tHazard : m_vecToolHazards)
+	{
+		if (tHazard.fCancelFade >= 0.f)
+			tHazard.fCancelFade = (std::max)(tHazard.fCancelFade - fTimeDelta, 0.f);
+	}
+	std::erase_if(m_vecToolHazards, [](const TOOL_HAZARD& tHazard) { return 0.f == tHazard.fCancelFade; });
 }

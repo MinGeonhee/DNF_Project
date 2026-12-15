@@ -68,6 +68,8 @@ namespace
 	constexpr ImU32			COLOR_HIT_TEXT		= IM_COL32(255, 220, 60, 255);
 	constexpr ImU32			COLOR_HAZARD_OUTLINE	= IM_COL32(80, 255, 255, 255);	// 판정 외곽선 (SharedLib 상수 k)
 	constexpr ImU32			COLOR_HAZARD_CENTER		= IM_COL32(80, 255, 255, 160);
+	constexpr ImU32			COLOR_HAZARD_DUMMY_HIT	= IM_COL32(255, 70, 70, 255);	// 더미가 장판과 겹침
+	constexpr ImU32			COLOR_HAZARD_DUMMY_SAFE	= IM_COL32(80, 230, 80, 255);
 
 	Shared::VEC2 Add(const Shared::VEC2& vA, const Shared::VEC2& vB)		{ return Shared::VEC2{ vA.fX + vB.fX, vA.fY + vB.fY }; }
 	Shared::VEC2 Sub(const Shared::VEC2& vA, const Shared::VEC2& vB)		{ return Shared::VEC2{ vA.fX - vB.fX, vA.fY - vB.fY }; }
@@ -197,6 +199,10 @@ void CSimulationTool::Update_World(float fTimeDelta)
 	// 키 입력은 Draw_Windows(ImGui 프레임 안)에서 상태에 넘겨 두고, 여기서는 틱만 진행한다
 	m_tState.Advance_Dummy(fTimeDelta);
 	m_tBossState.Update_Timeline(fTimeDelta);
+	// 장판 판정 대상 = Simulation 더미 발밑 박스 가운데 (판정은 방 진행·미리보기 진행 안에서 한다)
+	const Shared::AABB2& tDummyBox = m_tState.Get_Dummy().tBox;
+	m_tBossState.Set_HazardDummyPos((tDummyBox.vMin + tDummyBox.vMax) * 0.5f);
+
 	m_tBossState.Update_Room(fTimeDelta);
 	m_tBossState.Update_HazardPreview(fTimeDelta);
 }
@@ -873,15 +879,37 @@ void CSimulationTool::Reload_HazardVisuals()
 
 void CSimulationTool::Draw_HazardPreview(ImDrawList* pDrawList) const
 {
+	const Shared::HAZARD_TARGET& tDummy = m_tBossState.Get_HazardDummy();
+	bool bOverlap = false;
+
+	// 창의 미리보기 하나
 	const std::optional<Shared::HAZARD_GEOMETRY>& optGeometry = m_tBossState.Get_HazardGeometry();
 	const Shared::COMPILED_HAZARD* pHazard = m_tBossState.Find_SelectedHazard();
-	if (!optGeometry.has_value() || nullptr == pHazard)
-		return;
+	if (m_tHazardUI.bShowPreview && optGeometry.has_value() && nullptr != pHazard
+		&& Shared::HAZARD_PHASE::Finished != Shared::Get_HazardPhase(*pHazard, m_tBossState.Get_HazardElapsed()))
+	{
+		Draw_HazardShape(pDrawList, *optGeometry, *pHazard, m_tBossState.Get_HazardElapsed(), 1.f);
+		// 배치 목표 (직선 끝점·부채꼴 방향)
+		if (Shared::HAZARD_KIND::Line == pHazard->tData.eKind || Shared::HAZARD_KIND::Sector == pHazard->tData.eKind)
+			pDrawList->AddCircle(World_To_Screen(m_tBossState.Get_HazardTarget()), 5.f, COLOR_HAZARD_CENTER, 0, 2.f);
+		bOverlap |= Shared::Is_OverlapHazard(*optGeometry, tDummy.vFloorPos, tDummy.fRadius);
+	}
 
-	Draw_HazardShape(pDrawList, *optGeometry, *pHazard, m_tBossState.Get_HazardElapsed(), 1.f);
-	// 배치 목표 (직선 끝점·부채꼴 방향)
-	if (Shared::HAZARD_KIND::Line == pHazard->tData.eKind || Shared::HAZARD_KIND::Sector == pHazard->tData.eKind)
-		pDrawList->AddCircle(World_To_Screen(m_tBossState.Get_HazardTarget()), 5.f, COLOR_HAZARD_CENTER, 0, 2.f);
+	// 방 장판 (이벤트로 만든 툴 목록). 취소된 것은 흐려지며 사라진다
+	for (const TOOL_HAZARD& tHazard : m_tBossState.Get_ToolHazards())
+	{
+		const float fAlpha = tHazard.fCancelFade >= 0.f ? tHazard.fCancelFade / HAZARD_CANCEL_FADE_SEC : 1.f;
+		Draw_HazardShape(pDrawList, tHazard.tGeometry, *tHazard.pHazard, m_tBossState.Get_ToolHazardElapsed(tHazard), fAlpha);
+		if (tHazard.fCancelFade < 0.f)
+			bOverlap |= Shared::Is_OverlapHazard(tHazard.tGeometry, tDummy.vFloorPos, tDummy.fRadius);
+	}
+
+	// 판정 대상 테두리: 정규화 공간 원 (반지름 = 더미 반지름)을 장판 외곽선과 같은 방식으로 그린다
+	Shared::HAZARD_GEOMETRY tDummyShape{};
+	tDummyShape.eShape = Shared::HAZARD_SHAPE::Circle;
+	tDummyShape.vCenter = tDummy.vFloorPos;
+	tDummyShape.fRadius = (std::max)(tDummy.fRadius, 1.f);
+	Draw_HazardOutline(pDrawList, tDummyShape, bOverlap ? COLOR_HAZARD_DUMMY_HIT : COLOR_HAZARD_DUMMY_SAFE);
 }
 
 void CSimulationTool::Draw_HazardShape(ImDrawList* pDrawList, const Shared::HAZARD_GEOMETRY& tGeometry,

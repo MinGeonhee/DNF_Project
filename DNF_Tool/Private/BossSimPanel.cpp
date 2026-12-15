@@ -1162,6 +1162,51 @@ namespace
 			pHazard->iWarnTicks, pHazard->iActiveTicks, pHazard->iRehitTicks);
 	}
 
+	// 3·4단계: 판정 대상(더미)과 방 장판 목록
+	void Draw_HazardJudgeSection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("판정 (더미)");
+		const float fFont = ImGui::GetFontSize();
+		const Shared::HAZARD_TARGET& tDummy = rState.Get_HazardDummy();
+		float fRadius = tDummy.fRadius;
+		float fHeight = tDummy.fHeight;
+		bool bChanged = false;
+		ImGui::SetNextItemWidth(fFont * 4.f);
+		bChanged |= ImGui::DragFloat("반지름 (정규화)", &fRadius, 0.5f, 0.f, 500.f, "%.1f");
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(fFont * 4.f);
+		bChanged |= ImGui::DragFloat("높이", &fHeight, 0.5f, 0.f, 500.f, "%.1f");
+		if (bChanged)
+			rState.Set_HazardDummyShape(fRadius, fHeight);
+		ImGui::TextDisabled("위치 = Simulation 더미 (DUMMY 모드에서 클릭·WASD). 테두리: 겹침 빨강 / 아님 초록");
+
+		const Shared::COMPILED_HAZARD* pHazard = rState.Find_SelectedHazard();
+		const std::optional<Shared::HAZARD_GEOMETRY>& optGeometry = rState.Get_HazardGeometry();
+		if (nullptr != pHazard && optGeometry.has_value())
+		{
+			const bool bOverlap = Shared::Is_OverlapHazard(*optGeometry, tDummy.vFloorPos, tDummy.fRadius);
+			ImGui::Text("미리보기: 겹침 %s, HIT %u회", bOverlap ? "예" : "아니오", rState.Get_PreviewHitCount());
+			if (rState.Get_PreviewHitCount() > 0)
+			{
+				ImGui::SameLine();
+				ImGui::TextColored(ImColor(COLOR_WARN_TEXT), "(마지막 %u틱)", rState.Get_PreviewLastHitTick());
+			}
+		}
+
+		ImGui::SeparatorText("방 장판 (이벤트로 만든 툴 목록)");
+		const size_t iRoomCount = rState.Get_RoomHazardCount();
+		const size_t iToolCount = rState.Get_ToolHazardLiveCount();
+		ImGui::Text("방 목록 %zu / 툴 목록 %zu, HIT %u회 (방 이벤트 창에 기록)", iRoomCount, iToolCount, rState.Get_RoomHitCount());
+		if (iRoomCount != iToolCount)
+			ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "두 목록 수가 다르다");
+		for (const TOOL_HAZARD& tHazard : rState.Get_ToolHazards())
+		{
+			const uint32 iElapsed = rState.Get_ToolHazardElapsed(tHazard);
+			ImGui::BulletText("#%u %s  경과 %u틱  %s%s", tHazard.iId, tHazard.pHazard->tData.strId.c_str(), iElapsed,
+				Get_HazardPhaseName(Shared::Get_HazardPhase(*tHazard.pHazard, iElapsed)), tHazard.fCancelFade >= 0.f ? " (취소됨)" : "");
+		}
+	}
+
 	void Draw_HazardVisualRow(const char* pLabel, HAZARD_VISUAL_UI& tVisual, bool bBack, float fFont)
 	{
 		ImGui::PushID(pLabel);
@@ -1216,6 +1261,8 @@ namespace
 		ImGui::Checkbox("채움", &tUI.bShowFill);
 		ImGui::SameLine();
 		ImGui::Checkbox("판정 외곽선", &tUI.bShowOutline);
+		ImGui::SameLine();
+		ImGui::Checkbox("미리보기 장판", &tUI.bShowPreview);
 
 		// 고른 프리셋 종류의 그림만 보여 준다
 		const size_t iPreset = rState.Get_HazardPresetIndex();
@@ -1275,6 +1322,7 @@ void Tool::Draw_HazardWindow(const char* pWindowName, CBossSimState& rState, HAZ
 		Draw_HazardPresetSection(rState);
 		Draw_HazardPlaceSection(rState, tUI);
 		Draw_HazardProgressSection(rState);
+		Draw_HazardJudgeSection(rState);
 		Draw_HazardDrawSection(rState, tUI);
 	}
 	ImGui::End();
