@@ -9,10 +9,14 @@
 #include "CAvatar.h"
 #include "CCharacterFile.h"
 #include "CClipFile.h"
+#include "CAction.h"
+#include "CActionFile.h"
 #include "CStateMachine.h"
 #include "CPlayerState_Idle.h"
 #include "CPlayerState_Walk.h"
 #include "CPlayerState_Run.h"
+#include "CPlayerState_Jump.h"
+#include "CPlayerState_Attack.h"
 
 USING(Client)
 USING(Engine)
@@ -159,6 +163,19 @@ HRESULT CLoader::Loading_Title()
 	if (!CClipFile::Load(L"../../Data/Clip/Imperialknight.clip.json", vecClipData) || vecClipData.empty())
 		return E_FAIL;
 
+	/* 제국기사 Action (재생 속도). 파일 형식은 엔진 CActionFile만 앎. 리소스 Tag = Action 이름 */
+	/* CCharacter::Play_Clip 이 이름으로 찾아 씀. 로딩 화면이 없는 작은 작업이라 진행 수에는 넣지 않음 */
+	vector<ACTION_DATA> vecActionData;
+	if (!CActionFile::Load(L"../../Data/Action/Imperialknight.action.json", vecActionData))
+		return E_FAIL;
+	for (const ACTION_DATA& tAction : vecActionData)
+	{
+		CAction* pAction = CAction::Create(tAction.wstrName, tAction.fSpeedRate, tAction.vecFrameMs, m_pDevice, m_pDeviceContext);
+		NULLPTR_RETURN_EFAIL(pAction);
+		if (FAILED(m_pGameManager->ResourceManager_Add_Resource(tAction.wstrName, pAction)))
+			return E_FAIL;
+	}
+
 	m_iMaxWorkCount = 4 + Cast_Int(tCharacterData.vecAvatars.size());	/* 재생기 + 상태 머신 + 아바타 + 캐릭터 프로토타입 + 시트들 */
 
 #pragma region Component Prototype
@@ -181,17 +198,25 @@ HRESULT CLoader::Loading_Title()
 	++m_iCurWorkCount;
 
 	/* 플레이어 상태 머신. State 클래스는 모든 직업이 같이 쓰고, 직업마다 다른 것은 여기서 넘기는 (Clip, Action) 짝 */
-	/* TODO : 짝을 character.json 에서 읽어 오기. Action 은 아직 없어서 비워 둠 */
-	CCharacterState::MAKE_DESC tIdleDesc{}, tWalkDesc{}, tRunDesc{};
-	tIdleDesc.vecClipPlay	= { { L"ik_Idle", L"" } };	/* 0번 = 기본 대기. 뒤에 더 넣으면 가끔 섞여 나옴 */
+	/* TODO : 짝을 character.json 에서 읽어 오기. Action 이름이 비어 있으면 Clip 원래 속도로 재생 */
+	CCharacterState::MAKE_DESC tIdleDesc{}, tWalkDesc{}, tRunDesc{}, tJumpDesc{}, tAttackDesc{};
+	tIdleDesc.vecClipPlay	= { { L"ik_Idle", L"ik_Idle_Action" }, { L"ik_Idle_2", L"ik_Idle_2_Action" } };	/* 0번 = 기본 대기. 뒤에 더 넣으면 가끔 섞여 나옴 */
 	tWalkDesc.vecClipPlay	= { { L"ik_Walk", L"" } };
 	tRunDesc.vecClipPlay	= { { L"ik_Run",  L"" } };
+	/* 순서 고정 : 준비, 상승, 하강, 착지 */
+	tJumpDesc.vecClipPlay	= { { L"ik_jump_st", L"" }, { L"ik_jump", L"ik_jump_Action" }, { L"ik_jump_ed", L"" }, { L"ik_jump_rand", L"" } };
+	/* 평타 : 넣은 순서가 곧 타수 (1타, 2타 ...) */
+	tAttackDesc.vecClipPlay	= {
+		{ L"ik_breaker_baseattack_a", L"ik_breaker_baseattack_a_Action" }, { L"ik_breaker_baseattack_b", L"ik_breaker_baseattack_b_Action" },
+		{ L"ik_breaker_baseattack_c", L"ik_breaker_baseattack_c_Action" }, { L"ik_breaker_baseattack_d", L"ik_breaker_baseattack_d_Action" } };
 
 	CStateMachine::PROTO_DESC tStateMachineDesc{};
 	tStateMachineDesc.vecStateData = {
 		{ CPlayerState_Idle::Create(tIdleDesc),	Cast_Uint(CHARACTER_STATE::Idle) },
 		{ CPlayerState_Walk::Create(tWalkDesc),	Cast_Uint(CHARACTER_STATE::Walk) },
 		{ CPlayerState_Run::Create(tRunDesc),	Cast_Uint(CHARACTER_STATE::Run) },
+		{ CPlayerState_Jump::Create(tJumpDesc),	Cast_Uint(CHARACTER_STATE::Jump) },
+		{ CPlayerState_Attack::Create(tAttackDesc),	Cast_Uint(CHARACTER_STATE::Attack) },
 	};
 
 	/* 넘긴 State 는 머신 프로토타입이 소유 */

@@ -26,6 +26,8 @@ HRESULT CPlayerState_Idle::Enter(CStateMachine* pMyStateMachine)
 
 HRESULT CPlayerState_Idle::Update(CStateMachine* pMyStateMachine, float DT)
 {
+	if (Check_ActionInput(pMyStateMachine)) return S_OK;
+
 	if (Check_RunInput())
 	{
 		Change_State(pMyStateMachine, CHARACTER_STATE::Run);

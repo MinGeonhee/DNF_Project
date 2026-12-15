@@ -20,6 +20,12 @@
     <ClCompile Include="..\Private\CPlayerState_Walk.cpp">
       <Filter>01. Utility\04. State</Filter>
     </ClCompile>
+    <ClCompile Include="..\Private\CPlayerState_Attack.cpp">
+      <Filter>01. Utility\04. State</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CPlayerState_Jump.cpp">
+      <Filter>01. Utility\04. State</Filter>
+    </ClCompile>
     <ClCompile Include="..\Private\CPlayerState_Run.cpp">
       <Filter>01. Utility\04. State</Filter>
     </ClCompile>
@@ -56,6 +62,12 @@
       <Filter>01. Utility\04. State</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CPlayerState_Walk.h">
+      <Filter>01. Utility\04. State</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPlayerState_Attack.h">
+      <Filter>01. Utility\04. State</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPlayerState_Jump.h">
       <Filter>01. Utility\04. State</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CPlayerState_Run.h">

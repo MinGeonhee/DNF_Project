@@ -50,6 +50,78 @@
 			"end": 17,
 			"loop": true,
 			"frameMs": 83
+		},
+		"ik_YeokjoYeongyeok": {
+			"frames": [
+				97,
+				98,
+				99,
+				105,
+				106,
+				107,
+				108
+			],
+			"loop": false,
+			"frameMs": 100
+		},
+		"ik_breaker_baseattack_a": {
+			"start": 26,
+			"end": 31,
+			"loop": false,
+			"frameMs": 100
+		},
+		"ik_breaker_baseattack_b": {
+			"start": 33,
+			"end": 37,
+			"loop": false,
+			"frameMs": 100
+		},
+		"ik_breaker_baseattack_c": {
+			"start": 38,
+			"end": 41,
+			"loop": false,
+			"frameMs": 100
+		},
+		"ik_breaker_baseattack_d": {
+			"start": 42,
+			"end": 45,
+			"loop": false,
+			"frameMs": 100
+		},
+		"ik_breaker_hookshot": {
+			"frames": [
+				48,
+				49,
+				147,
+				148,
+				149
+			],
+			"loop": false,
+			"frameMs": 100
+		},
+		"ik_jump": {
+			"start": 47,
+			"end": 49,
+			"loop": false,
+			"frameMs": 100
+		},
+		"ik_jump_st": {
+			"start": 46,
+			"end": 46,
+			"loop": false,
+			"frameMs": 100
+		},
+		"ik_jump_ed": {
+			"start": 50,
+			"end": 51,
+			"loop": false,
+			"frameMs": 100
+		},
+		"ik_jump_rand": {
+			"start": 52,
+			"end": 52,
+			"loop": false,
+			"frameMs": 100
 		}
 	}
 }

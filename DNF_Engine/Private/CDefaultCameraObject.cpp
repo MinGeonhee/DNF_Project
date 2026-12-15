@@ -39,9 +39,10 @@ HRESULT CDefaultCameraObject::Camera_Initialize(void* pArg)
     if (m_pTargetObject == nullptr)
         m_eCameraType = CAMERA_TYPE::FREE;
 
-    m_vRenderAreaXZ = { 48.f , 48.f };
+    /* 그리는 영역 = 카메라가 찍는 화면 크기 (1단위 = 1픽셀) */
+    m_vRenderAreaXZ = { m_tInfo.tViewPortDesc.Width , m_tInfo.tViewPortDesc.Height };
     
-    Set_CameraType(m_eCameraType);
+    Set_CameraType(m_eCameraType, m_pTargetObject);
 
     /* 내가 필요한 컴포넌트 추가 */
     if (FAILED(Ready_Component(pArg)))
@@ -73,7 +74,7 @@ void CDefaultCameraObject::ImGuiUpdate()
         if (m_eCameraType != eSelectedCameraType)
         {
             m_eCameraType = eSelectedCameraType;
-            Set_CameraType(m_eCameraType);
+            Set_CameraType(eSelectedCameraType, m_pTargetObject);
         }
 
         MYIMGUI::EnumRadioButton<MOVE_TYPE> MoveType_Radio(m_eMoveType);
@@ -199,9 +200,16 @@ void CDefaultCameraObject::ImGuiUpdate()
 
 #pragma region  타입별 세팅 함수
 
-void    CDefaultCameraObject::Set_CameraType(CAMERA_TYPE eType)
+void    CDefaultCameraObject::Set_CameraType(CAMERA_TYPE eType, CGameObject* pTarget)
 {
     HRESULT hr{ E_FAIL };
+
+    /* 대상 없이는 따라갈 수 없으므로 자유 카메라로 돌림 */
+    if (eType == CAMERA_TYPE::THIRDPERSON && pTarget == nullptr)
+        eType = CAMERA_TYPE::FREE;
+
+    m_pTargetObject = pTarget;
+    m_eCameraType   = eType;
 
     switch (eType)
     {
@@ -238,7 +246,9 @@ HRESULT CDefaultCameraObject::Set_PipeLineTransform()
         }
         else 
         {
-            m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, XMMatrixIdentity());
+            /* 직교 : 카메라 위치(X, Y)만큼 반대로 옮김. Z는 앞뒤 순서(깊이)로 쓰므로 그대로 둠 */
+            const Float4 vCamPos = Get_Component<CTransform>()->Get_State_ToStore(STATE::POSITION);
+            m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, XMMatrixTranslation(-vCamPos.x, -vCamPos.y, 0.f));
             m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::PROJ, XMMatrixOrthographicLH(m_tInfo.tViewPortDesc.Width, m_tInfo.tViewPortDesc.Height,m_tInfo.fNear, m_tInfo.fFar));
         }
         break;
@@ -251,7 +261,9 @@ HRESULT CDefaultCameraObject::Set_PipeLineTransform()
         }
         else // 직교 투영이라면
         {
-            m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, XMMatrixIdentity());
+            /* 직교 : 카메라 위치(X, Y)만큼 반대로 옮김. Z는 앞뒤 순서(깊이)로 쓰므로 그대로 둠 */
+            const Float4 vCamPos = Get_Component<CTransform>()->Get_State_ToStore(STATE::POSITION);
+            m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::VIEW, XMMatrixTranslation(-vCamPos.x, -vCamPos.y, 0.f));
             m_pGameManager->PipeLine_Set_PipeLineMatrix(m_strName, D3DTS::PROJ, XMMatrixOrthographicLH(m_tInfo.tViewPortDesc.Width, m_tInfo.tViewPortDesc.Height, m_tInfo.fNear, m_tInfo.fFar));
         }
         break;
