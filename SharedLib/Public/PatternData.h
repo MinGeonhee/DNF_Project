@@ -29,6 +29,12 @@ enum class MOVE_ANCHOR : uint8_t
 	MapRight,       // (격자 오른쪽 끝 − vOffset.fX, 격자 세로 중앙 + vOffset.fY)
 	MapRandomSide,  // MapLeft / MapRight 중 방의 난수로 하나
 	Self,			// 자신의 기준, 예를들면 보스 현재 위치 + 오프셋으로 장판을 생성 하는 등
+	SelfRandom,			// 보스 위치 + 원 안의 무작위 점. vOffset.fX = 반지름 (정규화 바닥 공간, 화면에서 원으로 보임). 방의 난수
+	SelfTowardCenter,	// 보스 위치 + (vOffset.fX × 맵 가운데 쪽 부호, vOffset.fY). 벽 쪽에 선 보스의 "앞"
+	OppositeSide,		// 보스 반대편 벽 (벽 끝에서 vOffset.fX 안쪽, 보스 y + vOffset.fY). 가로지르기의 끝점
+	RandomSideAtPlayer,	// 왼쪽/오른쪽 벽 중 난수 하나 (벽 끝에서 vOffset.fX 안쪽), y = 가장 가까운 플레이어 y + vOffset.fY
+	NearestPlayerRandomSide,	// 가장 가까운 플레이어 + (±vOffset.fX 중 난수, vOffset.fY). 플레이어 옆으로 순간이동
+	SelfAtPlayerDepth,	// (보스 x + vOffset.fX, 가장 가까운 플레이어 y + vOffset.fY). 선 자리에서 깊이만 맞춤. 플레이어가 없으면 보스 y
 };
 
 struct MOVE_TARGET

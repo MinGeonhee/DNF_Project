@@ -803,6 +803,12 @@ const char* Tool::Get_MoveAnchorName(Shared::MOVE_ANCHOR eAnchor)
 	case Shared::MOVE_ANCHOR::MapRight:			return "MapRight";
 	case Shared::MOVE_ANCHOR::MapRandomSide:	return "MapRandomSide";
 	case Shared::MOVE_ANCHOR::Self:				return "Self";
+	case Shared::MOVE_ANCHOR::SelfRandom:		return "SelfRandom";
+	case Shared::MOVE_ANCHOR::SelfTowardCenter:	return "SelfTowardCenter";
+	case Shared::MOVE_ANCHOR::OppositeSide:		return "OppositeSide";
+	case Shared::MOVE_ANCHOR::RandomSideAtPlayer:	return "RandomSideAtPlayer";
+	case Shared::MOVE_ANCHOR::NearestPlayerRandomSide:	return "NearestPlayerRandomSide";
+	case Shared::MOVE_ANCHOR::SelfAtPlayerDepth:	return "SelfAtPlayerDepth";
 	default:									return "?";
 	}
 }

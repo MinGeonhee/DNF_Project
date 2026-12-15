@@ -53,10 +53,14 @@ struct HAZARD_PRESET
 	float       fDamage{ 0.f };
 	float       fHitHeight{ HIT_HEIGHT_UNLIMITED };   // 플레이어 높이가 이보다 크면 안 맞음 (jumpwarning 계열)
 
-	// 그리기
+	// 그리기 (판정과 무관. 서버는 쓰지 않는다)
 	HAZARD_FILL eFill{ HAZARD_FILL::InsideOut };
-	std::string strVisualId;            // 예: "labyrinth_circle", "warningfloor_circle1000"
+	std::string strVisualId;            // 예: "labyrinth_circle", "warningfloor_circle1000". HAZARD_VISUAL_NONE = 경고를 그리지 않음
+	std::string strSpawnEffectId;       // 생길 때 그 자리에 재생할 이펙트 (빈 문자열 = 없음)
+	std::string strImpactEffectId;      // 경고가 끝나는 순간(터질 때) 재생할 이펙트 (빈 문자열 = 없음)
 };
+
+inline constexpr const char* HAZARD_VISUAL_NONE = "none";   // 경고 없이 터지는 장판 (이펙트만 보임)
 
 struct COMPILED_HAZARD
 {

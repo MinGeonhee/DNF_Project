@@ -31,12 +31,17 @@ namespace
 		return a;
 	}
 
-	// P1 원기옥: 마름모 6개가 보스 위 공중에서 차례로 가장 가까운 플레이어를 추적 → 고정 → 충돌
+	// 모든 패턴 앞부분: 사라지는 클립(약 0.63초) 뒤에 순간이동 (원작은 걷기보다 순간이동 → 공격으로 이어지는 경우가 많다)
+	constexpr uint32_t TELEPORT_MS = 600;
+
+	// P1 원기옥: 플레이어 옆으로 순간이동 → 마름모 6개가 보스 위 공중에서 차례로 가장 가까운 플레이어를 추적 → 고정 → 충돌
 	PATTERN_DATA Make_P1()
 	{
 		PATTERN_DATA p{};
 		p.strID = "P1_Wongiok";
 		p.vecActions.push_back({ 0, LOG_ACTION{ "P1 원기옥" } });
+		p.vecActions.push_back({ TELEPORT_MS, TELEPORT_ACTION{ Target(MOVE_ANCHOR::NearestPlayerRandomSide, VEC2{ 260.f, 0.f }) } });
+		constexpr uint32_t FIRST_MS = TELEPORT_MS + 600;
 		for (int i = 0; i < 6; ++i)
 		{
 			SPAWN_HAZARD_ACTION a{};
@@ -44,9 +49,9 @@ namespace
 			a.eTrack = HAZARD_TRACK::Player;
 			a.tSource = Target(MOVE_ANCHOR::Self, VEC2{ -150.f + 60.f * i, 0.f });
 			a.fSourceHeight = 170.f + ((i % 2) ? 40.f : 0.f);
-			p.vecActions.push_back({ static_cast<uint32_t>(600 + 300 * i), a });
+			p.vecActions.push_back({ FIRST_MS + 300u * i, a });
 		}
-		p.iLengthMs = 600 + 300 * 5 + 2000 + 300;      // 마지막 발 경고(2000)가 끝날 때까지
+		p.iLengthMs = FIRST_MS + 300 * 5 + 2000 + 300;      // 마지막 발 경고(2000)가 끝날 때까지
 		return p;
 	}
 
@@ -70,36 +75,139 @@ namespace
 		return p;
 	}
 
-	// P7 돌진: 빠르게 가장 가까운 플레이어를 쫓으며 발밑에 원 장판을 계속 남김
+	// P7 돌진: 플레이어와 조금 떨어진 옆으로 순간이동 → 빠르게 쫓으며 바닥을 찍음.
+	// 가시는 보스 발밑이 아니라 보스 둘레 원(반지름 = 보스 크기의 약 3배) 안 무작위 위치에, 1초에 5개쯤 불규칙하게 솟음
 	PATTERN_DATA Make_P7()
 	{
+		constexpr float		SPIKE_AREA_RADIUS	= 240.f;	// 정규화. 보스를 원 하나로 볼 때 반지름 80의 3배
+		constexpr uint32_t	CHASE_MS			= TELEPORT_MS + 300;
+		constexpr uint32_t	CHASE_LENGTH_MS		= 2200;
+		// 가시 사이 간격(ms). 평균 약 200ms(1초에 5개), 고정된 표라 매번 같은 리듬 (위치만 방의 난수)
+		constexpr uint32_t	SPIKE_GAPS_MS[] = { 90, 260, 140, 310, 170, 220, 120, 280, 150, 240, 110 };
+
 		PATTERN_DATA p{};
 		p.strID = "P7_Rush";
 		p.vecActions.push_back({ 0, LOG_ACTION{ "P7 돌진" } });
-		p.vecActions.push_back({ 0, CHASE_ACTION{ 420.f, 60.f, 2100 } });
-		for (int i = 0; i < 7; ++i)
-			p.vecActions.push_back({ static_cast<uint32_t>(150 + 300 * i), Hazard_At("piu_stomp_circle", Target(MOVE_ANCHOR::Self)) });
-		p.vecActions.push_back({ 2100, STOP_MOVE_ACTION{} });
-		p.iLengthMs = 150 + 300 * 6 + 800 + 300;
+		p.vecActions.push_back({ TELEPORT_MS, TELEPORT_ACTION{ Target(MOVE_ANCHOR::NearestPlayerRandomSide, VEC2{ 380.f, 0.f }) } });
+		p.vecActions.push_back({ CHASE_MS, CHASE_ACTION{ 420.f, 60.f, CHASE_LENGTH_MS } });
+
+		uint32_t iTimeMs = CHASE_MS;
+		for (uint32_t iGapMs : SPIKE_GAPS_MS)
+		{
+			iTimeMs += iGapMs;
+			p.vecActions.push_back({ iTimeMs, Hazard_At("piu_spike", Target(MOVE_ANCHOR::SelfRandom, VEC2{ SPIKE_AREA_RADIUS, 0.f })) });
+		}
+		p.vecActions.push_back({ CHASE_MS + CHASE_LENGTH_MS, STOP_MOVE_ACTION{} });
+		p.iLengthMs = (std::max)(iTimeMs + 700, CHASE_MS + CHASE_LENGTH_MS) + 300;		// 마지막 가시 경고(700)까지
 		return p;
 	}
 
-	// P9 회오리: 맵 중앙으로 순간이동 → 바깥에서 안쪽으로 나선 모양 원 장판
+	// P9 회오리: 맵 중앙으로 순간이동 → 바깥에서 안쪽으로 나선을 따라 원 장판.
+	// 아르키메데스 나선 r = R0 - b·θ 위에서 이웃 중심 거리(현)가 SPACING이 되게 하나씩 놓는다. 한 바퀴에 SPACING만큼 안으로 들어오므로
+	// 바퀴 사이도, 이웃끼리도 원 지름(130) + 여유만큼 떨어져 겹치지 않는다. 반지름이 SPACING보다 작아지면 가운데 원 하나로 끝
 	PATTERN_DATA Make_P9()
 	{
+		constexpr float		START_RADIUS	= 340.f;					// 정규화
+		constexpr float		SPACING			= 65.f * 2.f + 12.f;		// 원 지름 + 여유
+		constexpr float		END_RADIUS		= SPACING;					// 이보다 안쪽은 가운데 원 하나로 (가운데와도 SPACING 떨어짐)
+		constexpr float		TURN_GAP		= SPACING / (PI * 2.f);	// θ 1 라디안마다 줄어드는 반지름
+		constexpr uint32_t	FIRST_MS		= TELEPORT_MS + 400;
+		constexpr uint32_t	STEP_MS			= 120;
+
 		PATTERN_DATA p{};
 		p.strID = "P9_Spiral";
 		p.vecActions.push_back({ 0, LOG_ACTION{ "P9 회오리" } });
-		p.vecActions.push_back({ 0, TELEPORT_ACTION{ Target(MOVE_ANCHOR::MapCenter) } });
-		constexpr int COUNT = 14;
-		for (int i = 0; i < COUNT; ++i)
+		p.vecActions.push_back({ TELEPORT_MS, TELEPORT_ACTION{ Target(MOVE_ANCHOR::MapCenter) } });
+
+		uint32_t iTimeMs = FIRST_MS;
+		float fAngle = -PI * 0.5f;		// 화면 위쪽에서 시작
+		float fRadius = START_RADIUS;
+		while (fRadius > END_RADIUS)
 		{
-			const float fRadius = 330.f - 21.f * i;       // 바깥 → 안쪽 (정규화)
-			const float fAngle = -90.f + 52.f * i;
-			p.vecActions.push_back({ static_cast<uint32_t>(300 + 130 * i),
-				Hazard_At("piu_spiral_circle", Target(MOVE_ANCHOR::MapCenter, Floor_Circle(fRadius, fAngle))) });
+			p.vecActions.push_back({ iTimeMs, Hazard_At("piu_spiral_circle",
+				Target(MOVE_ANCHOR::MapCenter, Floor_Circle(fRadius, fAngle * 180.f / PI))) });
+			// 현의 길이가 SPACING이 되는 각도만큼 진행 (반지름이 작을수록 각도가 커짐)
+			const float fStep = 2.f * std::asin((std::min)(1.f, SPACING / (2.f * fRadius)));
+			fAngle += fStep;
+			fRadius -= TURN_GAP * fStep;
+			iTimeMs += STEP_MS;
 		}
-		p.iLengthMs = 300 + 130 * (COUNT - 1) + 1000 + 300;
+		p.vecActions.push_back({ iTimeMs, Hazard_At("piu_spiral_circle", Target(MOVE_ANCHOR::MapCenter)) });	// 마지막 가운데
+		p.iLengthMs = iTimeMs + 1000 + 300;
+		return p;
+	}
+
+	// P10 가로지르기 (분석 10번, 영상 2:11~2:23): 플레이어 깊이의 벽으로 순간이동 → 벽에서 벽까지 가로 장판(세로로 가운데부터 참)
+	// → 다 차면 반대편 벽으로 돌진 → 지나간 줄의 위아래에 원이 순서대로 터짐. 방향을 바꿔 한 번 더
+	PATTERN_DATA Make_P10()
+	{
+		constexpr float		WALL_MARGIN		= 120.f;	// 벽 끝에서 안쪽
+		constexpr uint32_t	LANE_WARN_MS	= 2500;		// 영상: 테두리 → 돌진 약 3.3초 (순간이동 시간 포함)
+		constexpr uint32_t	DASH_MS			= 550;
+		constexpr float		DASH_SPEED		= 2200.f;
+		constexpr uint32_t	RUN_GAP_MS		= 5500;		// 영상: 두 번째 돌진까지 약 5.5초
+		constexpr float		BURST_ROW_Y		= 50.f + 60.f + 8.f;	// 장판 반폭 + 원 반지름 + 여유 (정규화)
+		constexpr int		BURST_COUNT		= 7;
+		constexpr float		BURST_STEP_X	= 160.f;
+
+		PATTERN_DATA p{};
+		p.strID = "P10_Dash";
+		p.vecActions.push_back({ 0, LOG_ACTION{ "P10 가로지르기" } });
+
+		uint32_t iRunMs = TELEPORT_MS;
+		for (int iRun = 0; iRun < 2; ++iRun, iRunMs += RUN_GAP_MS)
+		{
+			// 첫 번째는 무작위 벽, 두 번째는 지금 선 벽에서 플레이어 깊이로만 옮김 → 반대 방향으로 돌진 (좌우 번갈아)
+			const MOVE_ANCHOR eStart = (iRun == 0) ? MOVE_ANCHOR::RandomSideAtPlayer : MOVE_ANCHOR::SelfAtPlayerDepth;
+			p.vecActions.push_back({ iRunMs, TELEPORT_ACTION{ Target(eStart, VEC2{ (iRun == 0) ? WALL_MARGIN : 0.f, 0.f }) } });
+
+			SPAWN_HAZARD_ACTION lane{};
+			lane.strPresetId = "piu_dash_lane";
+			lane.tPos = Target(MOVE_ANCHOR::Self);
+			lane.tTarget = Target(MOVE_ANCHOR::OppositeSide, VEC2{ WALL_MARGIN, 0.f });
+			p.vecActions.push_back({ iRunMs + 50, lane });
+
+			const uint32_t iDashMs = iRunMs + 50 + LANE_WARN_MS;
+			p.vecActions.push_back({ iDashMs, MOVE_TO_ACTION{ Target(MOVE_ANCHOR::OppositeSide, VEC2{ WALL_MARGIN, 0.f }), DASH_SPEED, DASH_MS + 200 } });
+
+			// 도착한 쪽에서 출발한 쪽으로 위아래 두 줄이 차례로 (보스는 이제 벽 쪽이라 "가운데 쪽" = 지나온 길)
+			const uint32_t iBurstMs = iDashMs + DASH_MS;
+			for (int i = 0; i < BURST_COUNT; ++i)
+			{
+				const float fX = 60.f + BURST_STEP_X * i;
+				for (float fSign : { -1.f, 1.f })
+				{
+					const VEC2 vOffset{ fX, From_FloorSpace(VEC2{ 0.f, BURST_ROW_Y * fSign }).fY };
+					p.vecActions.push_back({ iBurstMs + 90u * i, Hazard_At("piu_dash_burst", Target(MOVE_ANCHOR::SelfTowardCenter, vOffset)) });
+				}
+			}
+		}
+		const uint32_t iLastBurstMs = TELEPORT_MS + RUN_GAP_MS + 50 + LANE_WARN_MS + DASH_MS + 90 * (BURST_COUNT - 1);
+		p.iLengthMs = iLastBurstMs + 900 + 300;
+		return p;
+	}
+
+	// P11 찌르기 (분석 11번 뒷부분): 플레이어 깊이의 벽으로 순간이동 → 앞으로 찌름 → 균열이 먼저 땅을 가로지르고
+	// 그 자리에서 기둥이 차례로 터짐. 경고 장판 없이 터질 때만 판정 (이펙트가 경고 역할)
+	PATTERN_DATA Make_P11()
+	{
+		constexpr uint32_t	STAB_MS			= TELEPORT_MS + 1100;	// 나타남(약 1초) 뒤 찌르기
+		constexpr int		PILLAR_COUNT	= 13;
+		constexpr float		PILLAR_STEP_X	= 85.f;
+		constexpr uint32_t	PILLAR_STEP_MS	= 55;
+		constexpr int		CRACK_EVERY		= 4;		// 균열 그림은 길어서 기둥 4개마다 하나
+
+		PATTERN_DATA p{};
+		p.strID = "P11_Stab";
+		p.vecActions.push_back({ 0, LOG_ACTION{ "P11 찌르기" } });
+		p.vecActions.push_back({ TELEPORT_MS, TELEPORT_ACTION{ Target(MOVE_ANCHOR::RandomSideAtPlayer, VEC2{ 150.f, 0.f }) } });
+		for (int i = 0; i < PILLAR_COUNT; ++i)
+		{
+			const char* pPreset = (i % CRACK_EVERY == 0) ? "piu_stab_pillar_crack" : "piu_stab_pillar";
+			p.vecActions.push_back({ STAB_MS + PILLAR_STEP_MS * i,
+				Hazard_At(pPreset, Target(MOVE_ANCHOR::SelfTowardCenter, VEC2{ 110.f + PILLAR_STEP_X * i, 0.f })) });
+		}
+		p.iLengthMs = STAB_MS + PILLAR_STEP_MS * (PILLAR_COUNT - 1) + 450 + 500;
 		return p;
 	}
 
@@ -126,6 +234,7 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	diamond.fDamage = 80.f;
 	diamond.eFill = HAZARD_FILL::InsideOut;
 	diamond.strVisualId = "circle";
+	diamond.strImpactEffectId = "bottomboom";     // 마름모가 바닥에 닿는 순간
 	vecPresets.push_back(diamond);
 
 	HAZARD_PRESET ringBurst{};              // P6: 플레이어 둘레 원
@@ -147,14 +256,15 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	grab.strVisualId = "circle";
 	vecPresets.push_back(grab);
 
-	HAZARD_PRESET stomp{};                  // P7: 돌진 발밑
-	stomp.strId = "piu_stomp_circle";
-	stomp.eKind = HAZARD_KIND::Circle;
-	stomp.fRadius = 75.f;
-	stomp.iWarnMs = 800;
-	stomp.fDamage = 50.f;
-	stomp.strVisualId = "circle";
-	vecPresets.push_back(stomp);
+	HAZARD_PRESET spike{};                  // P7: 보스 둘레 무작위 가시
+	spike.strId = "piu_spike";
+	spike.eKind = HAZARD_KIND::Circle;
+	spike.fRadius = 45.f;
+	spike.iWarnMs = 700;
+	spike.fDamage = 50.f;
+	spike.strVisualId = "circle";
+	spike.strImpactEffectId = "bottomboom";        // [임시] 가시 그림 대신
+	vecPresets.push_back(spike);
 
 	HAZARD_PRESET spiral{};                 // P9: 나선
 	spiral.strId = "piu_spiral_circle";
@@ -164,6 +274,42 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	spiral.fDamage = 60.f;
 	spiral.strVisualId = "circle";
 	vecPresets.push_back(spiral);
+
+	HAZARD_PRESET lane{};                   // P10: 벽에서 벽까지 가로 장판. 다 차는 순간부터 돌진이 지나가는 동안 판정
+	lane.strId = "piu_dash_lane";
+	lane.eKind = HAZARD_KIND::Line;
+	lane.fHalfWidth = 50.f;                 // 플레이어 판정 지름(40)의 약 2.5배 폭
+	lane.iWarnMs = 2500;
+	lane.iActiveMs = 550;
+	lane.fDamage = 90.f;
+	lane.eFill = HAZARD_FILL::InsideOut;    // 가운데 줄에서 위아래로 참
+	lane.strVisualId = "box";
+	vecPresets.push_back(lane);
+
+	HAZARD_PRESET burst{};                  // P10: 지나간 줄 위아래 폭발
+	burst.strId = "piu_dash_burst";
+	burst.eKind = HAZARD_KIND::Circle;
+	burst.fRadius = 60.f;
+	burst.iWarnMs = 900;
+	burst.fDamage = 70.f;
+	burst.strVisualId = "circle";           // 분석글은 장판 없이 이펙트만. 피할 단서가 없어 경고 원을 그림 (HAZARD_VISUAL_NONE으로 바꾸면 원작대로)
+	burst.strImpactEffectId = "bottomboom";
+	vecPresets.push_back(burst);
+
+	HAZARD_PRESET pillar{};                 // P11: 찌르기 기둥. 경고 없이 터질 때만 판정
+	pillar.strId = "piu_stab_pillar";
+	pillar.eKind = HAZARD_KIND::Circle;
+	pillar.fRadius = 50.f;
+	pillar.iWarnMs = 450;
+	pillar.fDamage = 80.f;
+	pillar.strVisualId = HAZARD_VISUAL_NONE;
+	pillar.strImpactEffectId = "bottomboom";
+	vecPresets.push_back(pillar);
+
+	HAZARD_PRESET pillarCrack = pillar;     // P11: 균열 그림이 같이 나오는 기둥 (생길 때 균열)
+	pillarCrack.strId = "piu_stab_pillar_crack";
+	pillarCrack.strSpawnEffectId = "dashcrack";
+	vecPresets.push_back(pillarCrack);
 
 	return vecPresets;
 }
@@ -188,18 +334,20 @@ BOSS_DATA Make_PiuBossData()
 	tData.fMaxHp = 20000.f;
 	tData.fWalkSpeed = 110.f;
 	tData.fApproachDist = 160.f;
-	tData.iRepositionMinMs = 800;
-	tData.iRepositionMaxMs = 1500;
+	tData.iRepositionMinMs = 500;      // 패턴마다 순간이동으로 시작하므로 걷는 시간은 짧게
+	tData.iRepositionMaxMs = 1000;
 	tData.vFootSize = VEC2{ 80.f, 30.f };
 
-	tData.vecPatterns = { Make_P1(), Make_P6(), Make_P7(), Make_P9() };
+	tData.vecPatterns = { Make_P1(), Make_P6(), Make_P7(), Make_P9(), Make_P10(), Make_P11() };
 
-	// 큰 것(P1, P9)과 중간(P6, P7)이 번갈아 나오게 (같은 카테고리 연속 없음)
+	// 큰 것(P1, P9, P10)과 중간(P6, P7, P11)이 번갈아 나오게 (같은 카테고리 연속 없음)
 	tData.vecEntries = {
 		Entry("P1_Wongiok",  PATTERN_CATEGORY::Strong),
 		Entry("P9_Spiral",   PATTERN_CATEGORY::Strong),
+		Entry("P10_Dash",    PATTERN_CATEGORY::Strong),
 		Entry("P6_Teleport", PATTERN_CATEGORY::Medium),
 		Entry("P7_Rush",     PATTERN_CATEGORY::Medium),
+		Entry("P11_Stab",    PATTERN_CATEGORY::Medium),
 	};
 
 	PAIN_GIMMICK_DATA pain{};

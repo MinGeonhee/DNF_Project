@@ -1,5 +1,7 @@
 ﻿#include "pch.h"
 #include "BossStates.h"
+#include "FloorSpace.h"
+#include <cmath>
 
 NS_BEGIN(Shared)
 
@@ -49,6 +51,45 @@ namespace
 		}
 		case MOVE_ANCHOR::Self: {
 			return tContext.Runtime.vPos + tTarget.vOffset;
+		}
+		case MOVE_ANCHOR::SelfRandom: {
+			// 원 안에 고르게: 반지름은 sqrt(난수)로 (가운데로 몰리지 않게)
+			std::uniform_real_distribution<float> dist01(0.f, 1.f);
+			const float fRadius = tTarget.vOffset.fX * std::sqrt(dist01(tContext.Rng));
+			const float fAngle = dist01(tContext.Rng) * PI * 2.f;
+			return tContext.Runtime.vPos + From_FloorSpace(VEC2{ std::cos(fAngle) * fRadius, std::sin(fAngle) * fRadius });
+		}
+		case MOVE_ANCHOR::SelfTowardCenter: {
+			const float fSign = tContext.Runtime.vPos.fX <= (fGridLeft + fGridRight) * 0.5f ? 1.f : -1.f;
+			return tContext.Runtime.vPos + VEC2{ tTarget.vOffset.fX * fSign, tTarget.vOffset.fY };
+		}
+		case MOVE_ANCHOR::OppositeSide: {
+			const bool isOnLeft = tContext.Runtime.vPos.fX <= (fGridLeft + fGridRight) * 0.5f;
+			const float fX = isOnLeft ? fGridRight - tTarget.vOffset.fX : fGridLeft + tTarget.vOffset.fX;
+			return VEC2{ fX, tContext.Runtime.vPos.fY + tTarget.vOffset.fY };
+		}
+		case MOVE_ANCHOR::RandomSideAtPlayer: {
+			std::optional<NEAREST_PLAYER> find = Find_NearestPlayer(tContext.Input, tContext.Runtime.vPos);
+			const float fY = (find ? find->vPos.fY : fGridHeightCenter) + tTarget.vOffset.fY;
+			const bool isLeft = std::uniform_int_distribution<int>(0, 1)(tContext.Rng) == 1;
+			return VEC2{ isLeft ? vLeft.fX : vRight.fX, fY };
+		}
+		case MOVE_ANCHOR::SelfAtPlayerDepth: {
+			std::optional<NEAREST_PLAYER> find = Find_NearestPlayer(tContext.Input, tContext.Runtime.vPos);
+			const float fY = find ? find->vPos.fY : tContext.Runtime.vPos.fY;
+			return VEC2{ tContext.Runtime.vPos.fX + tTarget.vOffset.fX, fY + tTarget.vOffset.fY };
+		}
+		case MOVE_ANCHOR::NearestPlayerRandomSide: {
+			std::optional<NEAREST_PLAYER> find = Find_NearestPlayer(tContext.Input, tContext.Runtime.vPos);
+			if (find == std::nullopt)
+				return std::nullopt;
+			const bool isLeft = std::uniform_int_distribution<int>(0, 1)(tContext.Rng) == 1;
+			VEC2 vResult = find->vPos + VEC2{ isLeft ? -tTarget.vOffset.fX : tTarget.vOffset.fX, tTarget.vOffset.fY };
+			// 고른 쪽이 격자 밖이면 반대쪽 (벽에 붙은 플레이어 옆으로 갈 때 순간이동이 취소되지 않게)
+			const float fHalfFoot = tContext.Runtime.vFootSize.fX * 0.5f;
+			if (vResult.fX - fHalfFoot < fGridLeft || vResult.fX + fHalfFoot > fGridRight)
+				vResult.fX = find->vPos.fX + (isLeft ? tTarget.vOffset.fX : -tTarget.vOffset.fX);
+			return vResult;
 		}
 		default:
 			break;
