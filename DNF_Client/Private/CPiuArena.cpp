@@ -433,6 +433,23 @@ void CPiuArena::Ready_PiuVisual()
 
 		if (tKind.tNormal.pSheet)	tKind.iFrameCnt = (std::max)(tKind.iFrameCnt, tKind.tNormal.pSheet->Get_FrameCnt());
 		if (tKind.tAdd.pSheet)		tKind.iFrameCnt = (std::max)(tKind.iFrameCnt, tKind.tAdd.pSheet->Get_FrameCnt());
+
+		/* 바닥에서 솟는 그림(폭발 기둥)은 캔버스 가운데가 아니라 그림 아래 끝이 바닥 점에 오게 */
+		/* Packer 피벗이 캔버스 가운데라 그대로 두면 기둥 아래 절반이 바닥 밑으로 내려감 */
+		tKind.isGroundAnchor = (wstrKind == L"bottomboom");
+		if (tKind.isGroundAnchor)
+		{
+			for (SPRITE_SET* pSet : { &tKind.tNormal, &tKind.tAdd })
+			{
+				if (nullptr == pSet->pSheet) continue;
+				float fBottom = 0.f;
+				for (uint32 i = 0; i < pSet->pSheet->Get_FrameCnt(); ++i)
+					if (const SPRITE_FRAME* pFrame = pSet->pSheet->Get_Frame(i))
+						fBottom = (std::max)(fBottom, pFrame->vOffset.y + pFrame->vSize.y);
+				if (fBottom > 0.f)
+					pSet->vPivot.y = fBottom;
+			}
+		}
 		if (tKind.iFrameCnt > 0)
 			m_umapEffects.emplace(wstrKind, tKind);
 	}
@@ -546,8 +563,10 @@ HRESULT CPiuArena::Ready_Background()
 	auto Read_BE32 = [&](size_t iAt) { return static_cast<float>((arrHeader[iAt] << 24) | (arrHeader[iAt + 1] << 16) | (arrHeader[iAt + 2] << 8) | arrHeader[iAt + 3]); };
 	m_vBackgroundSize = Float2(Read_BE32(16), Read_BE32(20));
 
-	m_pBackground = CTexture::Create(tImagePath.wstring(), 1, m_pDevice, m_pDeviceContext);
-	if (nullptr == m_pBackground)
+	/* PNG에 sRGB 표시(sRGB 청크)가 있으면 DirectXTK가 sRGB 텍스처로 만들어, 읽을 때 선형으로 바뀌어 어둡게 나옴 */
+	/* (화면 버퍼는 일반 형식이라 다시 밝히지 않음). room.png는 합칠 때 표시가 붙었고, Packer 그림에는 없음 → 표시를 무시하고 픽셀 그대로 */
+	if (FAILED(CreateWICTextureFromFileEx(m_pDevice.Get(), tImagePath.wstring().c_str(), 0, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0,
+		WIC_LOADER_IGNORE_SRGB, nullptr, m_pBackground.ReleaseAndGetAddressOf())))
 		OutputDebugStringA(("CPiuArena::Ready_Background Failed, texture. path: " + tImagePath.string() + "\n").c_str());
 
 	return S_OK;
@@ -1240,7 +1259,7 @@ HRESULT CPiuArena::Render_FloorFx()
 		const Shared::VEC2	vCenter{ m_vBackgroundPos.fX + m_vBackgroundSize.x * 0.5f, m_vBackgroundPos.fY + m_vBackgroundSize.y * 0.5f };
 		const Float2		vEngine	= RoomView::To_Engine(vCenter);
 		const XMMATRIX		matWorld = XMMatrixScaling(m_vBackgroundSize.x, m_vBackgroundSize.y, 1.f) * XMMatrixTranslation(vEngine.x, vEngine.y, RoomView::BACKGROUND_Z);
-		if (FAILED(Draw_Fx(matWorld, "Sprite", Float4(1.f, 1.f, 1.f, 1.f), Float4(0.f, 0.f, 0.f, 1.f), Float4(0.f, 0.f, 1.f, 1.f), m_pBackground->GetShaderResourceView(0))))
+		if (FAILED(Draw_Fx(matWorld, "Sprite", Float4(1.f, 1.f, 1.f, 1.f), Float4(0.f, 0.f, 0.f, 1.f), Float4(0.f, 0.f, 1.f, 1.f), m_pBackground.Get())))
 			return E_FAIL;
 	}
 
@@ -1681,7 +1700,7 @@ void CPiuArena::Free()
 	m_pEffect.reset();
 	Safe_Release(m_pFxShader);
 	Safe_Release(m_pWarnCircle);
-	Safe_Release(m_pBackground);
+	m_pBackground.Reset();
 	Safe_Release(m_tBossBody.pSheet);
 	for (auto& [wstrKind, tKind] : m_umapEffects)
 	{

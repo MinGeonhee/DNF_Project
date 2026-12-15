@@ -106,6 +106,7 @@ private:
 		SPRITE_SET		tNormal;
 		SPRITE_SET		tAdd;
 		uint32			iFrameCnt{ 0 };
+		bool			isGroundAnchor{ false };	/* 바닥에서 솟는 그림 : 피벗을 그림 아래 끝으로 (Ready_PiuVisual) */
 	};
 
 	/* 재생 중인 이펙트 하나 (한 번 재생하고 사라짐) */
@@ -256,7 +257,8 @@ private:
 	CShader*							m_pFxShader{ nullptr };		/* 원본을 AddRef 해서 가짐 */
 	CVIBuffer_Rect*						m_pFxBuffer{ nullptr };		/* 컴포넌트 (CGameObject가 놓음) */
 	CSpriteSheet*						m_pWarnCircle{ nullptr };	/* 장판 바탕 그림. 리소스가 없으면 nullptr */
-	CTexture*							m_pBackground{ nullptr };	/* 방 배경 그림 (맵 툴 배경 정보). 없으면 nullptr */
+	/* 방 배경 그림 (맵 툴 배경 정보). 없으면 비어 있음. CTexture가 아니라 직접 읽음 : PNG의 sRGB 표시를 무시해야 해서 (Ready_Background) */
+	ComPtr<ID3D11ShaderResourceView>	m_pBackground;
 	Shared::VEC2						m_vBackgroundPos{};			/* 배경 그림 왼쪽 위 (방 좌표) */
 	Float2								m_vBackgroundSize{};		/* 배경 그림 크기 (픽셀 = 방 좌표 단위) */
 
