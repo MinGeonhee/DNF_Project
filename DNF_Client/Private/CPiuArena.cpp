@@ -43,11 +43,60 @@ namespace
 	constexpr float		EFFECT_FPS			= 20.f;			/* 이펙트 img는 클립이 없어 프레임을 이 빠르기로 차례로 */
 	constexpr float		BOSS_TURN_DISTANCE	= 15.f;			/* 가장 가까운 플레이어가 이만큼 넘어가야 보스가 돌아봄 (떨림 방지) */
 
-	/* 패턴 ID -> 보스 클립 (PiuData Make_P*). 순간이동이 있는 패턴은 BOSS_TELEPORTED에서 이어서 고름 */
-	constexpr const char*	PATTERN_WONGIOK		= "P1_Wongiok";
-	constexpr const char*	PATTERN_TELEPORT	= "P6_Teleport";
-	constexpr const char*	PATTERN_RUSH		= "P7_Rush";
-	constexpr const char*	PATTERN_SPIRAL		= "P9_Spiral";
+	/* 보스 클립 이름 (Data/Clip/Piu.clip.json, 툴 Animation 탭) */
+	constexpr const wchar_t*	CLIP_IDLE		= L"piu_idle";
+	constexpr const wchar_t*	CLIP_APPEAR		= L"piu_appear";		/* 첫 등장에만 */
+	constexpr const wchar_t*	CLIP_APPEAR2	= L"piu_appear2";		/* 그 뒤 순간이동 등장 */
+	constexpr const wchar_t*	CLIP_VANISH		= L"piu_vanish";
+	constexpr const wchar_t*	CLIP_WALK		= L"piu_attack1";		/* 일반 이동이자 돌진 공격 */
+	constexpr const wchar_t*	CLIP_GROGGY		= L"piu_groggy";
+
+	/* 패턴 -> 보스 클립 (PiuData Make_P*). 모든 패턴이 사라짐 -> 순간이동으로 시작하므로 나머지는 BOSS_TELEPORTED에서 이어서 */
+	/* vecTeleport 가 비면 순간이동해도 클립을 바꾸지 않음. pMoveClip 이 있으면 패턴 중 움직이는 동안 그 클립 (Update_BossMoveClip) */
+	struct PATTERN_LOOK
+	{
+		const char*						pPatternId{ nullptr };
+		vector<const wchar_t*>			vecStart;
+		vector<const wchar_t*>			vecTeleport;
+		vector<const wchar_t*>			vecEnd;
+		const wchar_t*					pMoveClip{ nullptr };
+		bool							isFaceCenter{ false };		/* 멈춰 있을 때 플레이어 대신 맵 가운데를 봄 (벽에서 앞으로 찌르기) */
+	};
+
+	const vector<PATTERN_LOOK>& Get_PatternLooks()
+	{
+		static const vector<PATTERN_LOOK> s_vecLooks = {
+			{ "P1_Wongiok",		{ CLIP_VANISH }, { CLIP_APPEAR2, L"piu_cast", CLIP_IDLE },	{ CLIP_IDLE } },
+			{ "P6_Teleport",	{ CLIP_VANISH }, { CLIP_APPEAR2, L"piu_grab", CLIP_IDLE },	{ CLIP_IDLE } },
+			{ "P7_Rush",		{ CLIP_VANISH }, { CLIP_APPEAR2, CLIP_WALK },				{ CLIP_IDLE },	CLIP_WALK },
+			{ "P9_Spiral",		{ CLIP_VANISH }, { CLIP_APPEAR2, L"piu_stab" },				{ L"piu_stab_end", CLIP_IDLE } },
+			{ "P10_Dash",		{ CLIP_VANISH }, { CLIP_APPEAR2, CLIP_IDLE },				{ CLIP_IDLE },	L"piu_dash" },
+			{ "P11_Stab",		{ CLIP_VANISH }, { CLIP_APPEAR2, L"piu_rush", CLIP_IDLE },	{ CLIP_IDLE },	nullptr, true },
+		};
+		return s_vecLooks;
+	}
+
+	const PATTERN_LOOK* Find_PatternLook(const std::string& strPatternId)
+	{
+		for (const PATTERN_LOOK& tLook : Get_PatternLooks())
+			if (strPatternId == tLook.pPatternId)
+				return &tLook;
+		return nullptr;
+	}
+
+	constexpr float		BOSS_MOVE_SPEED		= 60.f;			/* 이보다 빠르면 움직이는 중 (픽셀/초) */
+	constexpr float		BOSS_STOP_SPEED		= 20.f;			/* 이보다 느리면 멈춤 (사이 값은 그대로 : 떨림 방지) */
+	constexpr float		BOSS_VELOCITY_RATE	= 12.f;			/* 속도를 부드럽게 따라가는 빠르기 */
+
+	wstring To_EffectKind(const std::string& strId)		/* 장판 프리셋의 이펙트 ID (ASCII) -> 이펙트 종류 이름 */
+	{
+		return wstring(strId.begin(), strId.end());
+	}
+
+	bool Is_WarningHidden(const Shared::COMPILED_HAZARD& tHazard)	/* 경고 없이 터지는 장판 (이펙트만) */
+	{
+		return tHazard.tData.strVisualId == Shared::HAZARD_VISUAL_NONE;
+	}
 
 	/* 장판 바탕 그림 warningfloor_circle1000 : 툴(CSimulationTool HAZARD_IMG_DEFAULTS)과 같은 값 */
 	constexpr const wchar_t*	WARN_CIRCLE_TAG		= L"SpriteSheet_warningfloor_circle1000";
@@ -176,7 +225,8 @@ NS_END
 namespace
 {
 	/* 장판 모양을 fProgress(0~1)만큼 채워 그림. 원·고리·부채꼴은 안에서 밖으로, 사각형은 축 방향으로 쓸어 나감 */
-	void Draw_HazardFill(CShapeDrawer& tDraw, const Shared::HAZARD_GEOMETRY& tGeo, float fProgress, const Float4& vColor)
+	void Draw_HazardFill(CShapeDrawer& tDraw, const Shared::HAZARD_GEOMETRY& tGeo, float fProgress, const Float4& vColor,
+		Shared::HAZARD_FILL eFill = Shared::HAZARD_FILL::Sweep)
 	{
 		if (fProgress <= 0.f) return;
 		const float fZ = RoomView::FLOOR_Z;
@@ -189,7 +239,10 @@ namespace
 			tDraw.Floor_Arc(tGeo.vCenter, tGeo.fInnerRadius, tGeo.fInnerRadius + (tGeo.fRadius - tGeo.fInnerRadius) * fProgress, 0.f, Shared::PI * 2.f, fZ, vColor);
 			break;
 		case Shared::HAZARD_SHAPE::Rect:
-			tDraw.Floor_Rect(tGeo.vCenter, tGeo.vAxis, -tGeo.vHalfSize.fX, -tGeo.vHalfSize.fX + tGeo.vHalfSize.fX * 2.f * fProgress, tGeo.vHalfSize.fY, fZ, vColor);
+			if (eFill == Shared::HAZARD_FILL::InsideOut)	/* 가운데 줄에서 폭 방향으로 (가로지르기 장판) */
+				tDraw.Floor_Rect(tGeo.vCenter, tGeo.vAxis, -tGeo.vHalfSize.fX, tGeo.vHalfSize.fX, tGeo.vHalfSize.fY * fProgress, fZ, vColor);
+			else											/* 축 방향으로 쓸어 나감 */
+				tDraw.Floor_Rect(tGeo.vCenter, tGeo.vAxis, -tGeo.vHalfSize.fX, -tGeo.vHalfSize.fX + tGeo.vHalfSize.fX * 2.f * fProgress, tGeo.vHalfSize.fY, fZ, vColor);
 			break;
 		case Shared::HAZARD_SHAPE::Sector:
 		{
@@ -441,7 +494,7 @@ void CPiuArena::Ready_PiuVisual()
 		else
 			OutputDebugStringA(("CPiuArena::Ready_PiuVisual, 보스 클립 없음 (Data/Clip/Piu.clip.json). reason: " + strError + "\n").c_str());
 	}
-	Play_BossClips({ L"piu_idle" });
+	Play_BossClips({ CLIP_IDLE });
 
 	/* 이펙트 : 종류마다 일반("_n" 또는 접미사 없음) + 더하기("_d") */
 	for (const wchar_t* pKind : { L"bottomboom", L"bloodball_loop", L"bloodball_end", L"dashcrack" })
@@ -478,16 +531,16 @@ void CPiuArena::Ready_PiuVisual()
 	}
 }
 
-void CPiuArena::Play_BossClips(std::initializer_list<const wchar_t*> listClips)
+void CPiuArena::Play_BossClips(const vector<const wchar_t*>& vecClips)
 {
 	m_vecBossClipQueue.clear();
-	for (const wchar_t* pClip : listClips)
+	for (const wchar_t* pClip : vecClips)
 		if (m_umapBossClips.contains(pClip))
 			m_vecBossClipQueue.emplace_back(pClip);
 
 	/* 하나도 없으면 대기 클립 (그것도 없으면 그리지 않음 : Is_BossSpriteReady) */
 	if (m_vecBossClipQueue.empty())
-		m_vecBossClipQueue.emplace_back(L"piu_idle");
+		m_vecBossClipQueue.emplace_back(CLIP_IDLE);
 
 	m_wstrBossClip = m_vecBossClipQueue.front();
 	m_vecBossClipQueue.erase(m_vecBossClipQueue.begin());
@@ -508,7 +561,19 @@ void CPiuArena::Update_BossClip(float DT)
 		m_fBossClipTime = 0.f;
 	}
 
-	/* 가장 가까운 플레이어 쪽을 봄 (원본 그림은 오른쪽을 봄) */
+	Update_BossMoveClip();
+
+	/* 바라보는 쪽 (원본 그림은 오른쪽을 봄) : 움직이는 중이면 가는 쪽, 벽에서 찌르는 패턴이면 맵 가운데, 아니면 가장 가까운 플레이어 */
+	if (std::abs(m_vBossVelocity.fX) > BOSS_MOVE_SPEED)
+	{
+		m_isBossFacingLeft = m_vBossVelocity.fX < 0.f;
+		return;
+	}
+	if (const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern); nullptr != pLook && pLook->isFaceCenter)
+	{
+		m_isBossFacingLeft = m_vBossPos.fX > RoomView::g_tFrame.Get_CenterX();
+		return;
+	}
 	float fNearest = FLT_MAX;
 	for (uint8_t iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
 	{
@@ -522,6 +587,21 @@ void CPiuArena::Update_BossClip(float DT)
 		m_isBossFacingLeft = fNearest < 0.f;
 }
 
+void CPiuArena::Update_BossMoveClip()
+{
+	/* 움직이는 동안 틀 클립 : 패턴 중이면 그 패턴의 것(없으면 바꾸지 않음), 패턴 사이(재정비 걷기)면 걷기 */
+	const PATTERN_LOOK*	pLook		= Find_PatternLook(m_strBossPattern);
+	const wchar_t*		pMoveClip	= m_strBossPattern.empty() ? CLIP_WALK : (nullptr != pLook ? pLook->pMoveClip : nullptr);
+	if (nullptr == pMoveClip || !m_umapBossClips.contains(pMoveClip)) return;
+
+	/* 대기 중에만 움직임 클립으로 (나타남·시전 같은 동작은 끊지 않음), 멈추면 대기로 */
+	const float fSpeed = std::sqrt(m_vBossVelocity.Dot(m_vBossVelocity));
+	if (fSpeed > BOSS_MOVE_SPEED && m_wstrBossClip == CLIP_IDLE)
+		Play_BossClips({ pMoveClip });
+	else if (fSpeed < BOSS_STOP_SPEED && m_wstrBossClip == pMoveClip)
+		Play_BossClips({ CLIP_IDLE });
+}
+
 uint32 CPiuArena::Get_BossFrame() const
 {
 	const auto iter = m_umapBossClips.find(m_wstrBossClip);
@@ -530,8 +610,10 @@ uint32 CPiuArena::Get_BossFrame() const
 	const BOSS_CLIP&	tClip	= iter->second;
 	const float			fLength	= tClip.Get_Length();
 	float				fTime	= m_fBossClipTime;
-	if (tClip.isLoop && fLength > 0.f)
-		fTime = std::fmod(fTime, fLength);
+	/* 반복 : 끝을 넘으면 반복 시작 칸(iLoopFrom)부터 끝까지를 돎. 앞부분은 처음 한 번만 */
+	const float			fLoopStart	= tClip.Get_LoopStart();
+	if (tClip.isLoop && fTime >= fLength && fLength > fLoopStart)
+		fTime = fLoopStart + std::fmod(fTime - fLoopStart, fLength - fLoopStart);
 
 	/* 끝나는 시각이 지금보다 뒤인 첫 칸. 다 지났으면(반복 아님) 마지막 칸 */
 	const auto		iterEnd	= std::upper_bound(tClip.vecEndSec.begin(), tClip.vecEndSec.end(), fTime);
@@ -544,6 +626,7 @@ CPiuArena::BOSS_CLIP CPiuArena::Make_BossClip(const CLIP_DATA& tClip, const ACTI
 	BOSS_CLIP tOut;
 	tOut.vecFrames	= tClip.vecFrames;
 	tOut.isLoop		= tClip.isLoop;
+	tOut.iLoopFrom	= tClip.iLoopFrom;
 
 	/* 칸별 시간은 칸 수가 맞을 때만 (툴이 칸 수 불일치를 오류로 보여 줌). 배속은 칸별 시간이 없어도 적용 */
 	const float	fClipMs		= tClip.fFPS > 0.f ? 1000.f / tClip.fFPS : 100.f;
@@ -788,9 +871,9 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 		tView.iVisibleMask	= pSpawn->iVisibleMask;
 		m_vecHazards.push_back(tView);
 
-		/* P7 돌진 : 발밑 원마다 바닥 균열 */
-		if (pSpawn->strPresetId == "piu_stomp_circle")
-			Spawn_Effect(L"dashcrack", pSpawn->tGeometry.vCenter, 0.f);
+		/* 생길 때 이펙트 (프리셋 데이터. 예: 찌르기 균열) */
+		if (!pHazard->tData.strSpawnEffectId.empty())
+			Spawn_Effect(To_EffectKind(pHazard->tData.strSpawnEffectId), pSpawn->tGeometry.vCenter, 0.f);
 	}
 	else if (const auto* pCancel = std::get_if<Shared::HAZARD_CANCELLED_EVENT>(&tEvent.data))
 	{
@@ -864,23 +947,24 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 	{
 		/* 순간이동은 보간하지 않고 바로 옮김. 나타나는 클립 뒤에 그 패턴의 동작 */
 		m_vBossPos		= pTeleport->vPos;
+		m_vBossPrevPos	= pTeleport->vPos;		/* 순간이동은 움직임으로 치지 않음 */
 		m_isBossShown	= true;
-		if (m_strBossPattern == PATTERN_TELEPORT)		Play_BossClips({ L"piu_appear", L"piu_grab", L"piu_idle" });
-		else if (m_strBossPattern == PATTERN_SPIRAL)	Play_BossClips({ L"piu_appear", L"piu_bound" });
-		else											Play_BossClips({ L"piu_appear", L"piu_idle" });
+		const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern);
+		if (nullptr == pLook)						Play_BossClips({ CLIP_APPEAR2, CLIP_IDLE });
+		else if (!pLook->vecTeleport.empty())		Play_BossClips(pLook->vecTeleport);
 	}
 	else if (const auto* pStarted = std::get_if<Shared::PATTERN_STARTED_EVENT>(&tEvent.data))
 	{
-		/* 패턴 -> 보스 클립 (기획서 모션). 순간이동 패턴은 사라지는 클립부터 (나타남은 BOSS_TELEPORTED) */
+		/* 패턴 -> 보스 클립 (PATTERN_LOOK). 사라지는 클립부터, 나타남은 BOSS_TELEPORTED */
 		m_strBossPattern = pStarted->strPatternID;
-		if (m_strBossPattern == PATTERN_WONGIOK)												Play_BossClips({ L"piu_cast", L"piu_idle" });
-		else if (m_strBossPattern == PATTERN_TELEPORT || m_strBossPattern == PATTERN_SPIRAL)	Play_BossClips({ L"piu_vanish" });
-		else if (m_strBossPattern == PATTERN_RUSH)												Play_BossClips({ L"piu_rush" });
+		if (const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern))
+			Play_BossClips(pLook->vecStart);
 	}
 	else if (std::holds_alternative<Shared::PATTERN_ENDED_EVENT>(tEvent.data))
 	{
+		const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern);
 		m_strBossPattern.clear();
-		Play_BossClips({ L"piu_idle" });
+		Play_BossClips(nullptr != pLook ? pLook->vecEnd : vector<const wchar_t*>{ CLIP_IDLE });
 	}
 	/* 나머지(입장·퇴장, 보스 상태 바뀜)는 서버 변수(boss.state)로 봄 */
 }
@@ -911,13 +995,22 @@ void CPiuArena::Update_Boss(float DT)
 	m_fBossHpTrail	= (std::max)(m_fBossHp, m_fBossHpTrail - DT * 0.3f);
 	m_fBossFlash	= (std::max)(0.f, m_fBossFlash - DT);
 
-	/* 큰 상태가 바뀌면 클립 : 그로기·사망 = 그로기 클립, 전투로 돌아오면 대기 */
+	/* 큰 상태가 바뀌면 클립 : 처음 나타남 = 첫 등장 클립, 그로기·사망 = 그로기 클립, 전투로 돌아오면 대기 */
 	if (m_iBossState != m_iPrevBossState)
 	{
-		if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Combat))	Play_BossClips({ L"piu_idle" });
-		else																	Play_BossClips({ L"piu_groggy", L"piu_idle" });
+		if (m_iPrevBossState == 0xFFu)												Play_BossClips({ CLIP_APPEAR, CLIP_IDLE });
+		else if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Combat))	Play_BossClips({ CLIP_IDLE });
+		else																		Play_BossClips({ CLIP_GROGGY, CLIP_IDLE });
 		m_iPrevBossState = m_iBossState;
 	}
+
+	/* 그리는 위치 기준 속도 (움직임 클립, 바라보는 방향) */
+	if (DT > 0.f)
+	{
+		const Shared::VEC2 vFrameVelocity = (m_vBossPos - m_vBossPrevPos) * (1.f / DT);
+		m_vBossVelocity += (vFrameVelocity - m_vBossVelocity) * (1.f - std::exp(-BOSS_VELOCITY_RATE * DT));
+	}
+	m_vBossPrevPos = m_vBossPos;
 }
 
 void CPiuArena::Update_Hazards(float DT)
@@ -964,11 +1057,12 @@ void CPiuArena::Update_Hazards(float DT)
 		}
 		tView.iLastTick = (std::max)(tView.iLastTick, iNowTick);
 
-		/* 마름모가 바닥에 닿는 순간 (경고 끝 = 충돌 틱) 충돌 이펙트 */
-		if (!tView.isImpactShown && tView.fSourceHeight > 0.f && tView.fAge >= tView.pHazard->iWarnTicks * TICK_SEC)
+		/* 터지는 순간 (경고 끝 = 충돌 틱) 이펙트 (프리셋 데이터. 예: 마름모 충돌, 가시, 기둥) */
+		const std::string& strImpact = tView.pHazard->tData.strImpactEffectId;
+		if (!tView.isImpactShown && !strImpact.empty() && tView.fAge >= tView.pHazard->iWarnTicks * TICK_SEC)
 		{
 			tView.isImpactShown = true;
-			Spawn_Effect(L"bottomboom", tView.tGeometry.vCenter, 0.f);
+			Spawn_Effect(To_EffectKind(strImpact), tView.tGeometry.vCenter, 0.f);
 		}
 	}
 
@@ -1341,6 +1435,7 @@ HRESULT CPiuArena::Render_FloorFx()
 	for (const HAZARD_VIEW& tView : m_vecHazards)
 	{
 		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
+		if (Is_WarningHidden(*tView.pHazard)) continue;
 		const Shared::HAZARD_SHAPE eShape = tView.tGeometry.eShape;
 		if (eShape != Shared::HAZARD_SHAPE::Circle && eShape != Shared::HAZARD_SHAPE::Ring) continue;
 
@@ -1623,6 +1718,7 @@ void CPiuArena::Render_Floor(CShapeDrawer& tDraw)
 	for (const HAZARD_VIEW& tView : m_vecHazards)
 	{
 		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
+		if (Is_WarningHidden(*tView.pHazard)) continue;
 		const Shared::HAZARD_SHAPE eShape = tView.tGeometry.eShape;
 		if (eShape == Shared::HAZARD_SHAPE::Circle || eShape == Shared::HAZARD_SHAPE::Ring) continue;
 
@@ -1636,7 +1732,7 @@ void CPiuArena::Render_Floor(CShapeDrawer& tDraw)
 		else if (!tView.isCancelled)
 		{
 			const float fWarnSec = tView.pHazard->iWarnTicks * TICK_SEC;
-			Draw_HazardFill(tDraw, tLook.tGeometry, fWarnSec > 0.f ? tView.fAge / fWarnSec : 1.f, COLOR_WARN_FILL);
+			Draw_HazardFill(tDraw, tLook.tGeometry, fWarnSec > 0.f ? tView.fAge / fWarnSec : 1.f, COLOR_WARN_FILL, tView.pHazard->tData.eFill);
 		}
 	}
 }

@@ -60,7 +60,7 @@ private:
 		int32_t							iLastTick{ -1 };		/* 판정까지 끝낸 마지막 틱 */
 		bool							isCancelled{ false };
 		float							fCancelAge{ 0.f };
-		bool							isImpactShown{ false };	/* 마름모 충돌 이펙트를 냈는지 */
+		bool							isImpactShown{ false };	/* 터질 때 이펙트(HAZARD_PRESET::strImpactEffectId)를 냈는지 */
 	};
 
 	/* 받은 줍기 물체 하나 */
@@ -101,8 +101,10 @@ private:
 		vector<uint32>	vecFrames;
 		vector<float>	vecEndSec;				/* 칸 i 가 끝나는 시각(초, 누적). 마지막 값 = 클립 길이 */
 		bool			isLoop{ false };
+		uint32			iLoopFrom{ 0 };			/* 반복할 때 되돌아갈 칸 (CLIP_DATA::iLoopFrom). 앞부분은 한 번만 */
 
-		float			Get_Length() const	{ return vecEndSec.empty() ? 0.f : vecEndSec.back(); }
+		float			Get_Length() const		{ return vecEndSec.empty() ? 0.f : vecEndSec.back(); }
+		float			Get_LoopStart() const	{ return (iLoopFrom == 0 || iLoopFrom > vecEndSec.size()) ? 0.f : vecEndSec[iLoopFrom - 1]; }
 	};
 
 	/* 그리는 층 (원작 2D 게임의 그리는 순서). 위 층부터 차례로 그리고, 물체 층 안에서만 깊이(바닥 y)로 앞뒤를 정함 */
@@ -171,8 +173,9 @@ private:
 	void				On_Event(const Shared::ROOM_EVENT& tEvent);
 
 	/* 보스 클립 : 차례로 틀 클립들. 반복하지 않는 클립이 끝나면 다음으로, 마지막은 그대로 (없는 클립은 건너뜀) */
-	void				Play_BossClips(std::initializer_list<const wchar_t*> listClips);
+	void				Play_BossClips(const vector<const wchar_t*>& vecClips);
 	void				Update_BossClip(float DT);
+	void				Update_BossMoveClip();		/* 걷기·돌진처럼 움직이는 동안의 클립 (PATTERN_LOOK::pMoveClip) */
 	bool				Is_BossSpriteReady() const	{ return nullptr != m_tBossBody.pSheet && !m_umapBossClips.empty(); }
 	uint32				Get_BossFrame() const;
 	static BOSS_CLIP	Make_BossClip(const Engine::Clip_Data& tClip, const Engine::Action_Data* pAction);	/* CClipFile.h, CActionFile.h */
@@ -293,6 +296,8 @@ private:
 	std::string							m_strBossPattern;			/* 지금 패턴 ID (순간이동 뒤 클립을 고를 때) */
 	uint32_t							m_iPrevBossState{ 0xFF };
 	bool								m_isBossFacingLeft{ false };
+	Shared::VEC2						m_vBossPrevPos{};			/* 지난 프레임 위치 (움직임 빠르기·방향) */
+	Shared::VEC2						m_vBossVelocity{};			/* 화면에 그리는 위치 기준 속도 (픽셀/초, 부드럽게) */
 
 	/* 이펙트 */
 	unordered_map<wstring, EFFECT_KIND>	m_umapEffects;				/* 종류 이름 (bottomboom ...) -> 그림 */
