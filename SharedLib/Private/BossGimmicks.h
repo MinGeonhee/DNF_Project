@@ -1,0 +1,43 @@
+﻿#pragma once
+#include "CBoss.h"
+
+NS_BEGIN(Shared)
+
+// 보스 기믹 부품 (D28 조합, D38). 보스마다 데이터에 있는 것만 만든다
+//  - 패턴과 별개로 매 틱 돈다. 물체는 방에 요청하고, 결과는 BOSS_STEP_INPUT::pNotices로 받는다
+class IBossGimmick
+{
+public:
+	virtual ~IBossGimmick() = default;
+
+	// bActive = 보스가 전투 중. 아니면(그로기·사망) 새로 만들지 않고 결과만 받는다
+	virtual void Step(BOSS_CONTEXT& tCtx, bool bActive) = 0;
+};
+
+// 피우: 주기 HP 흡수 → 구슬 → 놓친 구슬 게이지 → 둔화·연타
+class CPainGimmick final : public IBossGimmick
+{
+public:
+	static constexpr uint32_t   TAG = 1;                // 이 기믹이 만든 구슬 표시 (알림에서 자기 것을 고른다)
+	static constexpr const char* GIMMICK_ID = "pain";
+
+	CPainGimmick(const PAIN_GIMMICK_DATA& tData, uint32_t iTickMs);
+
+	void Step(BOSS_CONTEXT& tCtx, bool bActive) override;
+
+	uint32_t Get_Gauge() const { return m_iGauge; }
+
+private:
+	void    Handle_Notices(BOSS_CONTEXT& tCtx);
+	void    Drain_Players(BOSS_CONTEXT& tCtx);
+	VEC2    Pick_Landing(BOSS_CONTEXT& tCtx, VEC2 vPlayerPos);
+
+private:
+	PAIN_GIMMICK_DATA       m_tData;
+	uint32_t                m_iFirstDelayTicks{ 0 };
+	uint32_t                m_iIntervalTicks{ 0 };
+	std::optional<uint32_t> m_iNextDrainTick;      // 첫 활성 Step에서 정한다
+	uint32_t                m_iGauge{ 0 };
+};
+
+NS_END

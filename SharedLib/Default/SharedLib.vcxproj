@@ -139,6 +139,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="..\Private\BossGimmicks.h" />
     <ClInclude Include="..\Private\BossStates.h" />
     <ClInclude Include="..\public\BossData.h" />
     <ClInclude Include="..\public\BossRequest.h" />
@@ -158,6 +159,7 @@
     <ClInclude Include="..\Public\IState.h" />
     <ClInclude Include="..\public\CStateMachine.h" />
     <ClInclude Include="..\Public\PatternData.h" />
+    <ClInclude Include="..\Public\PickupData.h" />
     <ClInclude Include="..\Public\RoomEvent.h" />
     <ClInclude Include="..\Public\MapData.h" />
     <ClInclude Include="..\Public\RoomTypes.h" />
@@ -167,6 +169,7 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\Private\BossGimmicks.cpp" />
     <ClCompile Include="..\private\BossStates.cpp" />
     <ClCompile Include="..\private\CBoss.cpp" />
     <ClCompile Include="..\private\CBossMover.cpp" />
@@ -181,6 +184,7 @@
     <ClCompile Include="..\private\HazardData.cpp" />
     <ClCompile Include="..\private\HazardShape.cpp" />
     <ClCompile Include="..\Private\PatternData.cpp" />
+    <ClCompile Include="..\Private\PickupData.cpp" />
     <ClCompile Include="..\Private\MapData.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>

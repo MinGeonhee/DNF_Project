@@ -129,6 +129,12 @@
     <ClInclude Include="..\Private\BossStates.h">
       <Filter>01. System\Boss</Filter>
     </ClInclude>
+    <ClInclude Include="..\Private\BossGimmicks.h">
+      <Filter>01. System\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\PickupData.h">
+      <Filter>97. Header\00. Data</Filter>
+    </ClInclude>
     <ClInclude Include="..\public\Conditions.h">
       <Filter>01. System\StateMachine</Filter>
     </ClInclude>
@@ -187,6 +193,12 @@
     </ClCompile>
     <ClCompile Include="..\private\BossStates.cpp">
       <Filter>01. System\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\BossGimmicks.cpp">
+      <Filter>01. System\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\PickupData.cpp">
+      <Filter>97. Header\00. Data</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\Conditions.cpp">
       <Filter>01. System\StateMachine</Filter>

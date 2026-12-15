@@ -93,11 +93,29 @@ std::optional<CHazardTable> CHazardTable::Create(const std::vector<HAZARD_PRESET
 			return std::nullopt;
 		}
 
+		if (preset.iTrackMs > preset.iWarnMs)
+		{
+			if (pOutError)
+				*pOutError = "CHazardTable::Create Failed, track time exceeds warn time. id: " + preset.strId;
+
+			return std::nullopt;
+		}
+
+		// 중심이 하나로 정해지는 모양만 따라갈 수 있다
+		if (preset.iTrackMs > 0 && (preset.eKind == HAZARD_KIND::Line || preset.eKind == HAZARD_KIND::Sector))
+		{
+			if (pOutError)
+				*pOutError = "CHazardTable::Create Failed, track only for circle, ring, box. id: " + preset.strId;
+
+			return std::nullopt;
+		}
+
 		COMPILED_HAZARD result{};
 		result.tData = preset;
 		result.iWarnTicks = Ms_To_Ticks(preset.iWarnMs, iTickMs);
 		result.iActiveTicks = std::max<uint32_t>(1, Ms_To_Ticks(preset.iActiveMs, iTickMs));
 		result.iRehitTicks = Ms_To_Ticks(preset.iRehitMs, iTickMs);
+		result.iTrackTicks = Ms_To_Ticks(preset.iTrackMs, iTickMs);		// 올림 변환은 순서를 지키므로 추적 <= 경고 유지
 		table.m_umapPresets.emplace(preset.strId, result);
 	}
 
