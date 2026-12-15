@@ -17,6 +17,7 @@ struct HAZARD_VISUAL_UI
 	std::string		strError;
 	Shared::VEC2	vTexHalf{};					// 그림의 반크기 px (모양 축 기준). 원·고리·부채꼴은 x(반지름)만 쓴다. 0이면 읽을 때 기본값
 	float			fTexRotDeg{ 0.f };			// 그림을 모양 축(+x)에 맞추는 회전 (도, 화면 시계 방향 +)
+	float			fTexDepthScale{ 1.f };		// 그림 자체가 이미 눌린 비율 (1 = 안 눌림). 먼저 1/이 값으로 편 뒤 모양에 맞춘다
 	Shared::VEC2	vTexOffset{};				// 피벗 → 모양 중심 보정 px (회전 전, 그림 좌표)
 	int32			iFixedFrame{ -1 };			// 바탕만: 그릴 프레임 (-1 = 마지막)
 	bool			bAdditive{ false };			// 가산 블렌드 (배경이 불투명 검정인 원작 add 그림). IMG가 바뀔 때 이름 규칙으로 기본값
@@ -25,7 +26,7 @@ struct HAZARD_VISUAL_UI
 
 struct HAZARD_KIND_VISUAL
 {
-	HAZARD_VISUAL_UI	tBack;					// 경고 범위 (Warning·Active 동안 항상)
+	HAZARD_VISUAL_UI	tBack;					// 경고 범위 (Warning·Active 동안 항상). IMG 이름이 비면 그리지 않는다
 	HAZARD_VISUAL_UI	tFill;					// 진행도 (경과에 따라 프레임)
 };
 

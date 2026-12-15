@@ -21,14 +21,40 @@ namespace
 
 	// 장판 텍스처 폴더 (실행 위치 Default 기준. 원작 리소스라 커밋하지 않는다)
 	constexpr const wchar_t*	HAZARD_RESOURCE_DIR = L"../../Resource/Effect/Hazard/";
-	// [임시] 종류별 바탕·채움 IMG (HAZARD_KIND 순서). 사용자가 고르기 전 이름 규칙으로 고른 것 (작업 문서 1단계 결과)
+	// [임시] 종류별 바탕·채움 IMG (HAZARD_KIND 순서). 사용자 지시로 warning 계열 경고 그림 하나를 채움(진행 프레임)으로 쓴다.
+	// 바탕은 비운다 (""). 고리 전용 warning 그림이 없어 고리도 원 그림을 쓴다 (안쪽 안전지대는 외곽선으로만 보인다)
 	constexpr const char*	HAZARD_DEFAULT_IMGS[][2] = {
-		{ "circle_n",		"circle_swap_add" },	// Circle
-		{ "ring_n_bg",		"ring_wave_a" },		// Ring
-		{ "box_n1",			"box_a1" },				// Box
-		{ "attack_line_n1",	"attack_line_n2" },		// Line
-		{ "half_n",			"half_swap_add" },		// Sector
+		{ "",	"warningfloor_circle1000" },	// Circle
+		{ "",	"warningfloor_circle1000" },	// Ring
+		{ "",	"warningfloor_rectangle500" },	// Box
+		{ "",	"warningfloor_thin_line" },		// Line
+		{ "",	"base_warning_sector" },		// Sector
 	};
+
+	// [임시] IMG별 기본값 (대응표 대신). 0 = 그림 영역에서 자동
+	struct HAZARD_IMG_DEFAULT
+	{
+		const char*	pImg;
+		float		fTexDepthScale;		// 그림 자체의 세로 누름
+		float		fTexHalfX;			// 텍스처 반지름·반길이 (px)
+		bool		bAdditive;
+	};
+	constexpr HAZARD_IMG_DEFAULT HAZARD_IMG_DEFAULTS[] = {
+		{ "warningfloor_circle1000",	Shared::FLOOR_DEPTH_SCALE,	500.f,	false },	// 테두리 지름 1000 (바깥 번짐 제외), 세로 약 0.29
+		{ "warningfloor_rectangle500",	Shared::FLOOR_DEPTH_SCALE,	0.f,	false },	// 기울어진 평행사변형이라 판정 사각형과 완전히 맞지 않는다
+		{ "warningfloor_thin_line",		1.f,						0.f,	false },	// 가로 흰 띠
+		{ "base_warning_sector",		Shared::FLOOR_DEPTH_SCALE,	0.f,	true },		// 왼쪽이 꼭짓점인 원뿔, 배경 검정
+	};
+
+	const HAZARD_IMG_DEFAULT* Find_HazardImgDefault(const std::string& strImg)
+	{
+		for (const HAZARD_IMG_DEFAULT& tDefault : HAZARD_IMG_DEFAULTS)
+		{
+			if (strImg == tDefault.pImg)
+				return &tDefault;
+		}
+		return nullptr;
+	}
 	static_assert(std::size(HAZARD_DEFAULT_IMGS) == HAZARD_KIND_COUNT, "장판 기본 IMG 수가 HAZARD_KIND와 다르다");
 	constexpr int32			HAZARD_OUTLINE_SEGMENTS = 64;
 
@@ -842,6 +868,16 @@ void CSimulationTool::Reload_HazardVisuals()
 				continue;
 			tVisual.bReload = false;
 
+			// 이름이 비면 그리지 않는다 (오류 아님)
+			if (tVisual.strImg.empty())
+			{
+				pSet->Unload();
+				tVisual.iFrameCount = 0;
+				tVisual.strError.clear();
+				tVisual.strLoadedImg.clear();
+				continue;
+			}
+
 			string strError;
 			const wstring wstrPath = wstring(HAZARD_RESOURCE_DIR) + wstring(tVisual.strImg.begin(), tVisual.strImg.end()) + L".sprite.json";	// IMG 이름은 ASCII
 			if (!pSet->Load(wstrPath, &strError))
@@ -893,11 +929,13 @@ void CSimulationTool::Reload_HazardVisuals()
 			if (tVisual.strLoadedImg == tVisual.strImg)
 				continue;
 			tVisual.strLoadedImg = tVisual.strImg;
-			tVisual.bAdditive = Is_AdditiveImgName(tVisual.strImg);
+			const HAZARD_IMG_DEFAULT* pImgDefault = Find_HazardImgDefault(tVisual.strImg);
+			tVisual.bAdditive = pImgDefault ? pImgDefault->bAdditive : Is_AdditiveImgName(tVisual.strImg);
+			tVisual.fTexDepthScale = pImgDefault ? pImgDefault->fTexDepthScale : 1.f;
 			// [임시] 바탕은 가장 큰 프레임 (마지막 프레임이 사라지는 장면인 IMG가 있다: box_n1)
 			tVisual.iFixedFrame = iLargestFrame;
 			const float fWidth = fMaxX - fMinX;
-			const float fHeight = fMaxY - fMinY;
+			const float fHeight = (fMaxY - fMinY) / tVisual.fTexDepthScale;		// 편 뒤의 세로 크기
 			// 중심 보정: 그림 영역 가운데를 모양 중심으로 (피벗이 캔버스 가운데라 그림과 어긋나는 IMG가 있다)
 			tVisual.vTexOffset = Shared::VEC2{ -(fMinX + fMaxX) * 0.5f, -(fMinY + fMaxY) * 0.5f };
 			tVisual.vTexHalf = Shared::VEC2{ fWidth * 0.5f, fHeight * 0.5f };
@@ -921,6 +959,8 @@ void CSimulationTool::Reload_HazardVisuals()
 			default:
 				break;
 			}
+			if (nullptr != pImgDefault && pImgDefault->fTexHalfX > 0.f)
+				tVisual.vTexHalf.fX = pImgDefault->fTexHalfX;
 		}
 	}
 }
@@ -1020,11 +1060,12 @@ void CSimulationTool::Draw_HazardSprite(ImDrawList* pDrawList, const CAnimSprite
 		break;
 	}
 
-	// 행 벡터 순서: 프레임(피벗 원점) → 중심 보정 → 그림 회전 → 크기 → 축 회전(정규화 공간) → 세로 k배 → 중심(월드).
+	// 행 벡터 순서: 프레임(피벗 원점) → 중심 보정 → 그림 펴기(1/그림 누름) → 그림 회전 → 크기 → 축 회전(정규화 공간) → 세로 k배 → 중심(월드).
 	// 회전 뒤에 누르므로 기울어진 직선·부채꼴은 평행사변형처럼 보인다 (원작 모양)
 	const float fAxisAngle = atan2f(tGeometry.vAxis.fY, tGeometry.vAxis.fX);
 	const XMMATRIX matWorld = XMLoadFloat4x4(&tDraw.matWorld)
 		* XMMatrixTranslation(tVisual.vTexOffset.fX, tVisual.vTexOffset.fY, 0.f)
+		* XMMatrixScaling(1.f, 1.f / (std::max)(tVisual.fTexDepthScale, 0.01f), 1.f)	// 이미 눌린 그림을 편다
 		* XMMatrixRotationZ(XMConvertToRadians(tVisual.fTexRotDeg))
 		* XMMatrixScaling(fScaleX, fScaleY, 1.f)
 		* XMMatrixRotationZ(fAxisAngle)

@@ -149,6 +149,18 @@
 | `warningfloor_rectangle500` | 13 | 800×599 | 783×202 | |
 | `warningfloor_thin_line` | 8 | 600×200 | 540×151 | |
 
+- **테스트 텍스처 변경 (2026-12-15, 사용자 지시 "테스트할 텍스처는 warning…으로")**: 바탕은 비우고, warning 그림 하나를 채움(진행 프레임)으로 쓴다. 아래 표의 circle_n 등 [임시] 값은 이전 선택 기록으로 남긴다.
+
+| 모양 | 채움 IMG | 그림 누름 | 텍스처 반크기 | 화면 확인 (Claude) |
+|---|---|---|---|---|
+| 원 | `warningfloor_circle1000` | 0.3 | 500 (테두리 지름 1000, 번짐 제외) | 노란 테두리가 판정 외곽선과 거의 겹침 |
+| 고리 | `warningfloor_circle1000` (고리 전용 warning 그림 없음) | 0.3 | 500 | 바깥 원까지 채움. 안쪽 안전지대는 외곽선으로만 보임 |
+| 사각형 | `warningfloor_rectangle500` | 0.3 | 자동 (그림 영역 ÷ 2) | **그림이 기울어진 평행사변형**이라 높이만 맞고 옆으로 비스듬함 |
+| 직선 | `warningfloor_thin_line` | 1 | 자동 | 흰 띠가 외곽선 안 (SharedLib 수정 후 폭 생김) |
+| 부채꼴 | `base_warning_sector` (가산) | 0.3 | 자동 (가로 폭 = 반지름) | 원뿔이 반각 30도 외곽선에 맞음. 테스트 프리셋 반각을 90 → 30으로 바꿈 |
+
+- **그림 누름**: warning 그림은 이미 세로로 눌린 그림이라, 그리기 변환 맨 앞에 "1/그림 누름"으로 펴는 단계를 넣었다 (프레임 → 중심 보정 → 펴기 → 그림 회전 → 크기 → 축 회전 → 세로 k배 → 중심). IMG별 기본값은 `CSimulationTool.cpp` `HAZARD_IMG_DEFAULTS` [임시] 표.
+
 - **임시 값 (2026-12-15, 사용자 지시 "대응표 없이 일단 임시로")**: 위 [임시] 열은 툴 자동 기본값(그림 영역 ÷ 2, 세로로 긴 그림은 90도 눕힘, 반원은 가로 폭)이다. 별도 표 없이 코드 규칙으로 정해진다. 화면에서 원·고리·부채꼴·직선 그림이 외곽선 안에 들어오는 것을 Claude가 확인했다 (정밀 맞춤은 아님).
 - 같이 정한 [임시] 규칙: (1) 이름에 `add`가 있거나 마지막 `_` 뒤가 `a`로 시작하면 **가산 블렌드** (`_add`·`wave_a`·`box_a1`·`ring_an`은 배경이 불투명 검정이라 일반 블렌드면 검은 사각형으로 보인다). ImGui 그리기 콜백으로 블렌드 상태를 잠깐 바꾼다. (2) 바탕 기본 프레임 = **그림 영역이 가장 큰 프레임** (`box_n1`은 마지막 프레임이 사라지는 장면이라 거의 안 보였다).
 - 원형 IMG(`circle_n` 493×491, `ring_n_bg` 513×514 등)는 **눌리지 않은 정원**이다 → 툴의 세로 k배 그리기가 맞다. 반대로 `warningfloor_*`는 이미 눌려 있어(1146×442) 그대로 쓰면 두 번 눌린다 (쓰려면 k = 1로 그려야 함).
@@ -194,7 +206,7 @@
 
 1. (완료 2026-12-15) `FloorSpace.h`에 역변환: `inline VEC2 From_FloorSpace(VEC2 vFloorDiff) { return { vFloorDiff.fX, vFloorDiff.fY * FLOOR_DEPTH_SCALE }; }` — 툴이 판정 외곽선을 월드로 되돌릴 때 같은 k를 쓰게 한다.
 
-2. (Claude 리뷰 2026-12-15, 미해결) `HazardData.cpp` `Build_HazardGeometry`의 Line: `Make_LineRect(vPos, vTarget, tPreset.fHalfAngleDeg)` → `tPreset.fHalfWidth`여야 한다. 지금은 방에서 만든 직선 장판의 반폭이 반각 값(기본 0)이 되어 폭이 0이다. 4단계 HZ_LINE 확인에 걸린다.
+2. (완료 2026-12-15, 사용자 지시로 Claude가 직접 수정) `HazardData.cpp` `Build_HazardGeometry`의 Line: `tPreset.fHalfAngleDeg` → `tPreset.fHalfWidth`. 툴의 [임시] 우회(직접 `Make_LineRect`)도 지우고 미리보기도 `Build_HazardGeometry`를 쓴다.
 3. (Claude 리뷰, 미해결) `RoomTypes.h` 44줄 `std::numeric_limits<float>::max()` → `(std::numeric_limits<float>::max)()`. 툴은 `CBossSimState.h`에서 push_macro로 감싸 쓰고 있다.
 
 ## 사용자 확인 목록

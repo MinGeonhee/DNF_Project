@@ -1217,7 +1217,9 @@ namespace
 		if (ImGui::Button("다시 읽기"))
 			tVisual.bReload = true;
 		ImGui::SameLine();
-		if (!tVisual.strError.empty())
+		if (tVisual.strImg.empty())
+			ImGui::TextDisabled("(그리지 않음)");
+		else if (!tVisual.strError.empty())
 			ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "%s", tVisual.strError.c_str());
 		else
 			ImGui::Text("프레임 %d, 그림 영역 %.0f x %.0f", tVisual.iFrameCount,
@@ -1233,6 +1235,10 @@ namespace
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(fFont * 8.f);
 		ImGui::DragFloat2("중심 보정(px)", &tVisual.vTexOffset.fX, 0.5f, 0.f, 0.f, "%.1f");
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(fFont * 4.f);
+		ImGui::DragFloat("그림 누름", &tVisual.fTexDepthScale, 0.005f, 0.05f, 1.f, "%.3f");
+		ImGui::SetItemTooltip("그림이 이미 세로로 눌려 있으면 그 비율 (warningfloor = 약 0.3). 1 = 안 눌림");
 		ImGui::SameLine();
 		ImGui::Checkbox("가산", &tVisual.bAdditive);
 		ImGui::SetItemTooltip("배경이 검정인 add 그림은 가산 블렌드로 그려야 검정이 사라진다");

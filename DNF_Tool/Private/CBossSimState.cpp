@@ -174,7 +174,7 @@ namespace
 
 		Shared::HAZARD_PRESET tSector = fnMake("sector", Shared::HAZARD_KIND::Sector);
 		tSector.fRadius = 100.f;
-		tSector.fHalfAngleDeg = 90.f;
+		tSector.fHalfAngleDeg = 30.f;	// [임시] 테스트 그림 base_warning_sector가 반각 약 30도 (눌림을 편 값)
 		vecPresets.push_back(tSector);
 		return vecPresets;
 	}
@@ -897,46 +897,10 @@ void CBossSimState::Rebuild_HazardGeometry()
 		return;
 	}
 
-	// [임시] SharedLib Build_HazardGeometry의 Line이 fHalfWidth 대신 fHalfAngleDeg를 넘긴다 (작업 문서 SharedLib 요청).
-	// 고쳐지면 아래를 Shared::Build_HazardGeometry 한 줄로 바꾼다. 모양 계산은 SharedLib 함수(Make_LineRect, Make_Sector)만 부른다
-	const Shared::HAZARD_PRESET& tPreset = pHazard->tData;
-	Shared::HAZARD_GEOMETRY tGeometry{};
-	tGeometry.vCenter = m_vHazardPos;
-	switch (tPreset.eKind)
-	{
-	case Shared::HAZARD_KIND::Circle:
-		tGeometry.eShape = Shared::HAZARD_SHAPE::Circle;
-		tGeometry.fRadius = tPreset.fRadius;
-		break;
-	case Shared::HAZARD_KIND::Ring:
-		tGeometry.eShape = Shared::HAZARD_SHAPE::Ring;
-		tGeometry.fRadius = tPreset.fRadius;
-		tGeometry.fInnerRadius = tPreset.fInnerRadius;
-		break;
-	case Shared::HAZARD_KIND::Box:
-		tGeometry.eShape = Shared::HAZARD_SHAPE::Rect;
-		tGeometry.vHalfSize = tPreset.vHalfSize;
-		break;
-	case Shared::HAZARD_KIND::Line:
-	{
-		// Make_LineRect는 길이 0을 assert로 막는다. 같은 점이면 부르지 않는다 (SharedLib Build_HazardGeometry와 같은 검사)
-		const Shared::VEC2 vDiff = Shared::To_FloorSpace(m_vHazardTarget - m_vHazardPos);
-		if (vDiff.Dot(vDiff) == 0.f)
-		{
-			m_strHazardGeometryError = "직선의 시작점과 끝점이 같다";
-			return;
-		}
-		tGeometry = Shared::Make_LineRect(m_vHazardPos, m_vHazardTarget, tPreset.fHalfWidth);
-		break;
-	}
-	case Shared::HAZARD_KIND::Sector:
-		tGeometry = Shared::Make_Sector(m_vHazardPos, m_vHazardTarget, tPreset.fRadius, tPreset.fHalfAngleDeg);
-		break;
-	default:
-		m_strHazardGeometryError = "알 수 없는 종류";
-		return;
-	}
-	m_optHazardGeometry = tGeometry;
+	// 모양 계산은 방과 같은 SharedLib 함수 하나 (Line·Sector는 vTarget을 쓴다. 같은 점이면 nullopt)
+	m_optHazardGeometry = Shared::Build_HazardGeometry(pHazard->tData, m_vHazardPos, m_vHazardTarget);
+	if (!m_optHazardGeometry.has_value())
+		m_strHazardGeometryError = "배치가 잘못됐다 (직선·부채꼴의 위치와 목표가 같다)";
 }
 
 void CBossSimState::Step_HazardPreview()

@@ -69,7 +69,7 @@ std::optional<HAZARD_GEOMETRY> Build_HazardGeometry(const HAZARD_PRESET& tPreset
 			const VEC2 vDiff = To_FloorSpace(vTarget - vPos);
 			if (vDiff.Dot(vDiff) == 0.f)
 				return std::nullopt;
-			return Make_LineRect(vPos, vTarget, tPreset.fHalfAngleDeg);
+			return Make_LineRect(vPos, vTarget, tPreset.fHalfWidth);
 		}
 		case HAZARD_KIND::Sector:
 			return Make_Sector(vPos, vTarget, tPreset.fRadius, tPreset.fHalfAngleDeg);
