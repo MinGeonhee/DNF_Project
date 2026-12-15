@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cassert>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <array>
 #include <variant>
@@ -70,7 +71,7 @@ inline std::optional<NEAREST_PLAYER> Find_NearestPlayer(const BOSS_STEP_INPUT& i
 {
 	assert(input.pJoined && input.pPlayers);
 	std::optional<NEAREST_PLAYER> result;
-	float fNearest = std::numeric_limits<float>::max();
+	float fNearest = (std::numeric_limits<float>::max)();	// 괄호: Windows.h min/max 매크로 방지 (서버가 먼저 include)
 	for (uint8_t i = 0; i < MAX_PLAYERS; ++i)
 	{
 		if (input.pJoined->at(i) == false)
