@@ -105,7 +105,14 @@ HRESULT CMainApp::Ready_Shader()
 	CShader* pShader = CShader::Create(L"../../DNF_Client/Bin/Shader/Shader_Sprite.hlsl", VTXPOSTEX().GetInputElementDesc().data(), VTXPOSTEX().GetInputElementDescSize(), m_pDevice, m_pContext);
 	NULLPTR_RETURN_EFAIL(pShader);
 
-	return m_pGameManager->ResourceManager_Add_Resource(L"Shader_Sprite", pShader);
+	if (FAILED(m_pGameManager->ResourceManager_Add_Resource(L"Shader_Sprite", pShader)))
+		return E_FAIL;
+
+	/* 보스방 연출 (장판 바탕 그림, 계산한 원). CPiuArena가 씀 */
+	CShader* pRoomFxShader = CShader::Create(L"../../DNF_Client/Bin/Shader/Shader_RoomFx.hlsl", VTXPOSTEX().GetInputElementDesc().data(), VTXPOSTEX().GetInputElementDescSize(), m_pDevice, m_pContext);
+	NULLPTR_RETURN_EFAIL(pRoomFxShader);
+
+	return m_pGameManager->ResourceManager_Add_Resource(L"Shader_RoomFx", pRoomFxShader);
 }
 
 HRESULT CMainApp::Ready_RegisterSceneFactory()

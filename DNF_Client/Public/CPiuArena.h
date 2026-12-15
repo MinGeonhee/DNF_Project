@@ -8,6 +8,9 @@
 
 NS_BEGIN(Engine)
 FD CCharacter;
+FD CShader;
+FD CVIBuffer_Rect;
+FD CSpriteSheet;
 NS_END
 
 NS_BEGIN(Client)
@@ -20,7 +23,8 @@ FD CShapeDrawer;		/* 색 도형을 모아 그리는 작은 도우미 (CPiuArena.
 /*  - 보내는 것 : 내 변수 (위치, 높이, 좌우, HP, 줍기 신청, 신청 틱, 보스 대미지 누적). anim은 CPlayerState가 씀 */
 /*  - 판정 (D37) : 장판 맞음, 구슬 닿음, 평타로 보스 때림은 내 클라가 정함. 구슬 줍기 확정은 서버 */
 /*  - 원격 플레이어(CRemotePlayer)를 접속자 목록대로 만들고 지움 */
-/* 보스 그림(cursedpius.img)이 아직 없어 보스, 장판, 구슬은 색 도형으로 그림 (그림이 생기면 이 클래스의 Render만 바꿈) */
+/* 그리기 : 장판 바탕은 원작 warning 그림, 채움·터짐·구슬은 셰이더(Shader_RoomFx)로 계산한 원, 보스는 임시 색 도형 */
+/*  (보스 그림 cursedpius.img가 아직 없음. 생기면 Render_Objects만 바꿈) */
 class CPiuArena final : public CGameObject
 {
 	using Super = CGameObject;
@@ -66,6 +70,17 @@ private:
 		bool							isClaimed{ false };		/* 내가 신청함 (서버 확정 전) */
 	};
 
+	/* 장판 하나를 이번 프레임에 어떻게 그릴지 (Get_HazardLook) */
+	struct HAZARD_LOOK
+	{
+		Shared::HAZARD_GEOMETRY		tGeometry{};			/* 그릴 모양 (추적 중이면 대상의 지금 위치) */
+		float						fAlpha{ 1.f };			/* 끝·취소 뒤 흐려짐 */
+		float						fFillRadius{ 0.f };		/* 채움 원 반지름 (정규화 공간) */
+		float						fBurst{ 0.f };			/* 터짐 밝기 1 -> 0 */
+		bool						isTracked{ false };		/* 추적 장판 (안쪽 원 표시) */
+		bool						isActive{ false };		/* 경고가 끝남 (터짐 이후) */
+	};
+
 	/* 한 플레이어가 내 화면에서 서 있는 곳 */
 	struct PLAYER_VIEW
 	{
@@ -79,6 +94,7 @@ private:
 private:
 	virtual HRESULT		Clone_Initialize(void* pArg) override;
 	HRESULT				Ready_Render();
+	void				Ready_WarnFrame();
 public:
 	virtual void		Update(float DT)							override;
 	virtual HRESULT		Add_RenderGroup()							override;
@@ -109,9 +125,22 @@ private:
 	bool						Is_VisibleToMe(uint8_t iMask) const;
 	uint32_t					Get_EstimatedRoomTick() const;
 private:
-	void				Render_Floor(CShapeDrawer& tDraw);
-	void				Render_Objects(CShapeDrawer& tDraw);
+	HRESULT				Render_FloorFx();					/* 셰이더 : 장판 바탕 그림, 채움, 터짐, 구슬 시간 원, 그림자 */
+	HRESULT				Render_ObjectFx();					/* 셰이더 : 구슬, 마름모 빛 */
+	void				Render_Floor(CShapeDrawer& tDraw);	/* 색 도형 : 셰이더로 안 그리는 장판 모양 (사각형, 부채꼴) */
+	void				Render_Objects(CShapeDrawer& tDraw);	/* 색 도형 : 보스(임시), 마름모 몸통, 머리 위 HP */
 	void				Render_Hud(CShapeDrawer& tDraw);
+
+	void				Begin_Batch(const XMMATRIX& matView, const XMMATRIX& matProj, ID3D11DepthStencilState* pDepthState);
+	/* Shader_RoomFx 한 번 그리기. pPass = Sprite, Disc, DiscAdd, DiscSolid. vShape는 셰이더 g_vFxShape 주석 참고 */
+	HRESULT				Draw_Fx(const XMMATRIX& matWorld, const char* pPass, const Float4& vColor, const Float4& vShape,
+							const Float4& vUVRect = Float4(0.f, 0.f, 1.f, 1.f), ShaderResourceView* pTexture = nullptr);
+	HRESULT				Draw_FloorDisc(const Shared::VEC2& vCenter, float fRadius, const char* pPass, const Float4& vColor, const Float4& vShape);
+	HRESULT				Draw_WarnSprite(const Shared::VEC2& vCenter, float fRadius, float fAlpha);
+
+	HAZARD_LOOK			Get_HazardLook(const HAZARD_VIEW& tView) const;
+	/* 마름모 투사체 위치 (방 좌표 바닥 + 높이)와 화면 방향. 그릴 게 없으면 false */
+	bool				Get_DiamondPose(const HAZARD_VIEW& tView, Shared::VEC2& vOutFloor, float& fOutHeight, Float2& vOutDir) const;
 private:
 	CCharacter*							m_pLocalPlayer{ nullptr };
 	uint32								m_iSceneID{ 0 };
@@ -169,6 +198,13 @@ private:
 	ComPtr<ID3D11DepthStencilState>		m_pDepthWrite;		/* 보스, 구슬 : 깊이로 캐릭터와 앞뒤를 가림 */
 	ComPtr<ID3D11DepthStencilState>		m_pDepthOff;		/* 화면 UI */
 	ComPtr<ID3D11RasterizerState>		m_pNoCull;
+
+	/* 그리기 : 셰이더 연출 (Shader_RoomFx + 사각형 하나) */
+	CShader*							m_pFxShader{ nullptr };		/* 원본을 AddRef 해서 가짐 */
+	CVIBuffer_Rect*						m_pFxBuffer{ nullptr };		/* 컴포넌트 (CGameObject가 놓음) */
+	CSpriteSheet*						m_pWarnCircle{ nullptr };	/* 장판 바탕 그림. 리소스가 없으면 nullptr */
+	uint32								m_iWarnFrame{ 0 };			/* 바탕으로 쓸 프레임 (그림 영역이 가장 큰 것) */
+	Float2								m_vWarnCenter{};			/* 모든 프레임을 합친 그림 영역의 가운데 (캔버스 픽셀) */
 public:
 	static CPiuArena*		Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	virtual CGameObject*	Clone(void* pArg) override;

@@ -255,6 +255,20 @@ HRESULT CLoader::Loading_Title()
 		tAvatarDesc.umapPartsData[tAvatar.eType].push_back(tPartsDesc);
 	}
 
+	/* 장판 바탕 그림 (Packer로 뽑은 원작 warning 그림, CPiuArena가 씀). Tag = "SpriteSheet_" + 이름 */
+	/* 원작 리소스라 커밋하지 않음 : 파일이 없으면 건너뛰고, CPiuArena가 계산한 원으로 대신 그림 */
+	for (const wchar_t* pHazardImg : { L"warningfloor_circle1000" })
+	{
+		CSpriteSheet* pHazardSheet = Create_SpriteSheet(m_pDevice, m_pDeviceContext, wstring(L"../../Resource/Effect/Hazard/") + pHazardImg + L".sprite.json");
+		if (nullptr == pHazardSheet)
+		{
+			OutputDebugStringW((wstring(L"CLoader::Loading_Title, 장판 그림 없음 (건너뜀). img: ") + pHazardImg + L"\n").c_str());
+			continue;
+		}
+		if (FAILED(m_pGameManager->ResourceManager_Add_Resource(wstring(L"SpriteSheet_") + pHazardImg, pHazardSheet)))
+			return E_FAIL;
+	}
+
 #pragma endregion
 
 #pragma region Component Prototype (Avatar)

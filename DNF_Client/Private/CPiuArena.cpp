@@ -11,6 +11,10 @@
 #include "RoomView.h"
 #include "RoomEventCodec.h"
 #include "PiuData.h"
+#include "CShader.h"
+#include "CVIBuffer_Rect.h"
+#include "CSpriteSheet.h"
+#include "CTexture.h"
 
 USING(Client)
 USING(Engine)
@@ -30,6 +34,13 @@ namespace
 	constexpr float		HEAD_HEIGHT			= 140.f;		/* 머리 위 HP 막대 높이 */
 	constexpr float		ROOM_EDGE			= 10.f;			/* 방 가장자리에서 이만큼 안쪽까지만 움직임 */
 	constexpr float		NO_VALUE			= -1.e9f;
+	constexpr float		BURST_SEC			= 0.35f;		/* 장판이 터질 때 번쩍임이 사라지는 시간 */
+	constexpr float		TRACK_INNER_RATIO	= 0.45f;		/* 추적 장판의 안쪽 원 크기 (바깥 원 대비). 안쪽이 다 차면 위치 고정 */
+
+	/* 장판 바탕 그림 warningfloor_circle1000 : 툴(CSimulationTool HAZARD_IMG_DEFAULTS)과 같은 값 */
+	constexpr const wchar_t*	WARN_CIRCLE_TAG		= L"SpriteSheet_warningfloor_circle1000";
+	constexpr float				WARN_TEX_HALF		= 500.f;							/* 테두리 반지름 (바깥 번짐 제외, 픽셀) */
+	constexpr float				WARN_TEX_DEPTH_SCALE	= Shared::FLOOR_DEPTH_SCALE;	/* 그림이 이미 세로로 눌려 있는 비율 */
 
 	/* 평타가 보스에게 닿는 범위 (방 좌표 픽셀). 바라보는 쪽 앞 HIT_FRONT, 뒤 HIT_BACK, 깊이 차이 HIT_DEPTH */
 	constexpr float		HIT_FRONT			= 150.f;
@@ -43,12 +54,8 @@ namespace
 	const Float4 COLOR_WARN_BASE	= RGBA(1.f, 0.15f, 0.1f, 0.18f);
 	const Float4 COLOR_WARN_FILL	= RGBA(1.f, 0.25f, 0.1f, 0.35f);
 	const Float4 COLOR_WARN_LINE	= RGBA(1.f, 0.35f, 0.25f, 0.85f);
-	const Float4 COLOR_TRACK_FILL	= RGBA(1.f, 0.85f, 0.2f, 0.4f);
 	const Float4 COLOR_ACTIVE		= RGBA(1.f, 0.65f, 0.25f, 0.75f);
-	const Float4 COLOR_ORB			= RGBA(0.25f, 1.f, 0.45f, 0.95f);
-	const Float4 COLOR_ORB_SHADOW	= RGBA(0.1f, 0.8f, 0.3f, 0.3f);
 	const Float4 COLOR_BOSS			= RGBA(0.35f, 0.1f, 0.45f, 1.f);
-	const Float4 COLOR_DEBUFF		= RGBA(0.6f, 0.2f, 0.9f, 0.45f);
 
 	Float2 Offset(const Float2& a, const Float2& b)	{ return Float2(a.x + b.x, a.y + b.y); }
 }
@@ -330,7 +337,47 @@ HRESULT CPiuArena::Ready_Render()
 	if (FAILED(m_pDevice->CreateRasterizerState(&tRasterDesc, m_pNoCull.GetAddressOf())))
 		return E_FAIL;
 
+	/* 셰이더 연출 : 원본을 같이 씀 (AddRef). 사각형 하나에 그림·계산한 원을 그림 */
+	m_pFxShader = m_pGameManager->ResourceManager_Get_Resource<CShader>(L"Shader_RoomFx", false);
+	NULLPTR_RETURN_EFAIL(m_pFxShader);
+	if (FAILED(Add_Component<CVIBuffer_Rect>(GLOBAL, L"Proto_Component_VIBuffer_Rect", L"Com_VIBuffer", nullptr)))
+		return E_FAIL;
+	m_pFxBuffer = Get_Component<CVIBuffer_Rect>();
+
+	/* 장판 바탕 그림. 원작 리소스라 커밋하지 않음 : 없으면(nullptr) 계산한 원으로 대신 그림 */
+	m_pWarnCircle = m_pGameManager->ResourceManager_Get_Resource<CSpriteSheet>(WARN_CIRCLE_TAG, false);
+	if (nullptr == m_pWarnCircle)
+		OutputDebugStringA("CPiuArena::Ready_Render, warning 그림 없음 (Resource/Effect/Hazard). 계산한 원으로 그림\n");
+	else
+		Ready_WarnFrame();
+
 	return S_OK;
+}
+
+void CPiuArena::Ready_WarnFrame()
+{
+	/* 툴(CSimulationTool)과 같은 규칙 : 모든 프레임을 합친 그림 영역의 가운데를 원점으로, 영역이 가장 큰 프레임을 바탕으로 (같으면 뒤 프레임) */
+	float fMinX = FLT_MAX, fMinY = FLT_MAX, fMaxX = -FLT_MAX, fMaxY = -FLT_MAX;
+	float fLargestArea = -1.f;
+	for (uint32 i = 0; i < m_pWarnCircle->Get_FrameCnt(); ++i)
+	{
+		const SPRITE_FRAME* pFrame = m_pWarnCircle->Get_Frame(i);
+		if (nullptr == pFrame) continue;
+
+		fMinX = (std::min)(fMinX, pFrame->vOffset.x);
+		fMinY = (std::min)(fMinY, pFrame->vOffset.y);
+		fMaxX = (std::max)(fMaxX, pFrame->vOffset.x + pFrame->vSize.x);
+		fMaxY = (std::max)(fMaxY, pFrame->vOffset.y + pFrame->vSize.y);
+
+		const float fArea = pFrame->vSize.x * pFrame->vSize.y;
+		if (fArea >= fLargestArea)
+		{
+			fLargestArea	= fArea;
+			m_iWarnFrame	= i;
+		}
+	}
+	if (fMinX <= fMaxX)
+		m_vWarnCenter = Float2((fMinX + fMaxX) * 0.5f, (fMinY + fMaxY) * 0.5f);
 }
 
 #pragma region Update
@@ -645,8 +692,8 @@ void CPiuArena::Update_Debuff(float DT)
 
 	if (m_fDebuffLeft <= 0.f) return;
 
-	/* 좌우 연타로 풀기 */
-	if (m_iMashLeft > 0 && (m_pGameManager->InputManager_GetButtonDown(KEY_TYPE::LEFT) || m_pGameManager->InputManager_GetButtonDown(KEY_TYPE::RIGHT)))
+	/* X 연타로 풀기 (원작 기획서 : 제한 시간 안에 X를 연타) */
+	if (m_iMashLeft > 0 && m_pGameManager->InputManager_GetButtonDown(KEY_TYPE::X))
 		--m_iMashLeft;
 
 	m_fDebuffLeft -= DT;
@@ -804,40 +851,29 @@ HRESULT CPiuArena::Render(CCameraObjectBase* pRenderCam)
 	const Float4x4* pProj = m_pGameManager->PipeLine_Get_PipeLineMatrixPtr(pRenderCam->GetName(), D3DTS::PROJ, false);
 	if (nullptr == pView || nullptr == pProj) return S_OK;
 
-	m_pDeviceContext->GSSetShader(nullptr, nullptr, 0);
-	m_pDeviceContext->OMSetBlendState(m_pBlendAlpha.Get(), nullptr, 0xFFFFFFFF);
-	m_pDeviceContext->RSSetState(m_pNoCull.Get());
-
 	CShapeDrawer tDraw(m_pBatch.get());
 
-	/* 월드 (카메라 행렬) */
-	m_pEffect->SetWorld(XMMatrixIdentity());
-	m_pEffect->SetView(XMLoadFloat4x4(pView));
-	m_pEffect->SetProjection(XMLoadFloat4x4(pProj));
-	m_pEffect->Apply(m_pDeviceContext.Get());
-	m_pDeviceContext->IASetInputLayout(m_pInputLayout.Get());
+	/* 1. 바닥 연출 (셰이더 Shader_RoomFx) : 장판 바탕 그림, 채움 원, 터짐, 구슬 시간 원, 그림자 */
+	if (FAILED(Render_FloorFx()))
+		return E_FAIL;
 
-	/* 바닥 : 캐릭터에 가려지되 바닥끼리는 서로 가리지 않음 (깊이 쓰기 끔) */
-	m_pDeviceContext->OMSetDepthStencilState(m_pDepthTestOnly.Get(), 0);
-	m_pBatch->Begin();
+	/* 2. 색 도형 (그림이 없는 것) : 바닥 대체 도형 -> 서 있는 것 */
+	Begin_Batch(XMLoadFloat4x4(pView), XMLoadFloat4x4(pProj), m_pDepthTestOnly.Get());
 	Render_Floor(tDraw);
 	tDraw.Flush();
 	m_pBatch->End();
 
-	/* 서 있는 것 : 깊이로 캐릭터와 앞뒤를 가림 */
-	m_pDeviceContext->OMSetDepthStencilState(m_pDepthWrite.Get(), 0);
-	m_pBatch->Begin();
+	Begin_Batch(XMLoadFloat4x4(pView), XMLoadFloat4x4(pProj), m_pDepthWrite.Get());
 	Render_Objects(tDraw);
 	tDraw.Flush();
 	m_pBatch->End();
 
-	/* 화면 UI : 화면 픽셀 (가운데 0, 위가 +) */
-	m_pEffect->SetView(XMMatrixIdentity());
-	m_pEffect->SetProjection(XMMatrixOrthographicLH(static_cast<float>(WINCX), static_cast<float>(WINCY), 0.f, 1.f));
-	m_pEffect->Apply(m_pDeviceContext.Get());
-	m_pDeviceContext->IASetInputLayout(m_pInputLayout.Get());
-	m_pDeviceContext->OMSetDepthStencilState(m_pDepthOff.Get(), 0);
-	m_pBatch->Begin();
+	/* 3. 서 있는 연출 (셰이더) : 구슬, 빛 */
+	if (FAILED(Render_ObjectFx()))
+		return E_FAIL;
+
+	/* 4. 화면 UI : 화면 픽셀 (가운데 0, 위가 +) */
+	Begin_Batch(XMMatrixIdentity(), XMMatrixOrthographicLH(static_cast<float>(WINCX), static_cast<float>(WINCY), 0.f, 1.f), m_pDepthOff.Get());
 	Render_Hud(tDraw);
 	tDraw.Flush();
 	m_pBatch->End();
@@ -850,96 +886,157 @@ HRESULT CPiuArena::Render(CCameraObjectBase* pRenderCam)
 	return S_OK;
 }
 
-void CPiuArena::Render_Floor(CShapeDrawer& tDraw)
+void CPiuArena::Begin_Batch(const XMMATRIX& matView, const XMMATRIX& matProj, ID3D11DepthStencilState* pDepthState)
 {
-	const float fZ = RoomView::FLOOR_Z;
+	/* 셰이더 패스가 바꿔 둔 상태를 색 도형용으로 다시 정함 */
+	m_pDeviceContext->GSSetShader(nullptr, nullptr, 0);
+	m_pDeviceContext->OMSetBlendState(m_pBlendAlpha.Get(), nullptr, 0xFFFFFFFF);
+	m_pDeviceContext->RSSetState(m_pNoCull.Get());
+	m_pDeviceContext->OMSetDepthStencilState(pDepthState, 0);
 
-	/* 장판 */
+	m_pEffect->SetWorld(XMMatrixIdentity());
+	m_pEffect->SetView(matView);
+	m_pEffect->SetProjection(matProj);
+	m_pEffect->Apply(m_pDeviceContext.Get());
+	m_pDeviceContext->IASetInputLayout(m_pInputLayout.Get());
+
+	m_pBatch->Begin();
+}
+
+HRESULT CPiuArena::Draw_Fx(const XMMATRIX& matWorld, const char* pPass, const Float4& vColor, const Float4& vShape, const Float4& vUVRect, ShaderResourceView* pTexture)
+{
+	/* 셰이더 cbuffer g_FxBuffer와 같은 순서 (float4 세 개) */
+	struct FX_BUFFER { Float4 vUVRect; Float4 vColor; Float4 vShape; };
+	const FX_BUFFER tBuffer{ vUVRect, vColor, vShape };
+
+	Float4x4 matStore{};
+	XMStoreFloat4x4(&matStore, matWorld);
+
+	if (FAILED(m_pFxShader->Set_GPU_Transform(matStore)))								return E_FAIL;
+	if (FAILED(m_pFxShader->Set_GPU_ConstantBuffer("g_FxBuffer", &tBuffer, sizeof(tBuffer))))	return E_FAIL;
+	if (nullptr != pTexture && FAILED(m_pFxShader->Set_GPU_Texture(pTexture)))			return E_FAIL;
+	if (FAILED(m_pFxShader->Apply_Pass(pPass)))											return E_FAIL;
+	if (FAILED(m_pFxBuffer->Bind_Resource()))											return E_FAIL;
+	return m_pFxBuffer->Draw();
+}
+
+HRESULT CPiuArena::Draw_FloorDisc(const Shared::VEC2& vCenter, float fRadius, const char* pPass, const Float4& vColor, const Float4& vShape)
+{
+	if (fRadius <= 0.f) return S_OK;
+
+	/* 사각형(1 × 1)을 지름만큼 키우고 세로를 k배로 눌러 바닥 타원으로 */
+	const Float2 vEngine = RoomView::To_Engine(vCenter);
+	const XMMATRIX matWorld = XMMatrixScaling(fRadius * 2.f, fRadius * 2.f * Shared::FLOOR_DEPTH_SCALE, 1.f)
+							* XMMatrixTranslation(vEngine.x, vEngine.y, RoomView::FLOOR_Z);
+	return Draw_Fx(matWorld, pPass, vColor, vShape);
+}
+
+HRESULT CPiuArena::Draw_WarnSprite(const Shared::VEC2& vCenter, float fRadius, float fAlpha)
+{
+	const SPRITE_FRAME* pFrame = m_pWarnCircle ? m_pWarnCircle->Get_Frame(m_iWarnFrame) : nullptr;
+	if (nullptr == pFrame || fRadius <= 0.f) return S_OK;
+
+	/* 툴(CSimulationTool::Draw_HazardSprite)과 같은 순서 : 프레임(그림 영역 가운데가 원점) -> 이미 눌린 그림을 폄 */
+	/* -> 판정 반지름 / 그림 반지름 -> 세로 k배 -> 중심. 원이라 방향 회전은 없음 */
+	const Float4x4	matFrame	= m_pWarnCircle->Get_FrameWorld(*pFrame, Float4x4(1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f), m_vWarnCenter);
+	const float		fScale		= fRadius / WARN_TEX_HALF;
+	const Float2	vEngine		= RoomView::To_Engine(vCenter);
+	const XMMATRIX	matWorld	= XMLoadFloat4x4(&matFrame)
+								* XMMatrixScaling(1.f, 1.f / WARN_TEX_DEPTH_SCALE, 1.f)
+								* XMMatrixScaling(fScale, fScale, 1.f)
+								* XMMatrixScaling(1.f, Shared::FLOOR_DEPTH_SCALE, 1.f)
+								* XMMatrixTranslation(vEngine.x, vEngine.y, RoomView::FLOOR_Z);
+
+	return Draw_Fx(matWorld, "Sprite", Float4(1.f, 1.f, 1.f, fAlpha), Float4(0.f, 0.f, 0.f, 1.f), pFrame->vUVRect,
+		m_pWarnCircle->Get_Texture()->GetShaderResourceView(pFrame->iSheet));
+}
+
+HRESULT CPiuArena::Render_FloorFx()
+{
+	/* 장판 : 원·고리만 셰이더로 (피우 장판은 전부 원). 사각형·부채꼴은 Render_Floor의 색 도형 */
 	for (const HAZARD_VIEW& tView : m_vecHazards)
 	{
 		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
+		const Shared::HAZARD_SHAPE eShape = tView.tGeometry.eShape;
+		if (eShape != Shared::HAZARD_SHAPE::Circle && eShape != Shared::HAZARD_SHAPE::Ring) continue;
 
-		const Shared::COMPILED_HAZARD&	tHazard		= *tView.pHazard;
-		const float						fWarnSec	= tHazard.iWarnTicks * TICK_SEC;
-		const float						fEndSec		= (tHazard.iWarnTicks + tHazard.iActiveTicks) * TICK_SEC;
+		const HAZARD_LOOK tLook = Get_HazardLook(tView);
+		if (tLook.fAlpha <= 0.f) continue;
+		const Shared::HAZARD_GEOMETRY& tGeo = tLook.tGeometry;
 
-		float fAlpha = 1.f;
-		if (tView.isCancelled)			fAlpha = 1.f - tView.fCancelAge / FADE_SEC;
-		else if (tView.fAge > fEndSec)	fAlpha = 1.f - (tView.fAge - fEndSec) / FADE_SEC;
-		if (fAlpha <= 0.f) continue;
-
-		/* 추적 중이면 판정 틱 사이에도 대상에 붙어 보이게 지금 위치로 그림 */
-		Shared::HAZARD_GEOMETRY tGeometry = tView.tGeometry;
-		const bool isTracking = tView.eTrack != Shared::HAZARD_TRACK::None && !tView.tTrackState.vLockedCenter.has_value();
-		if (isTracking)
+		/* 바탕 : 원작 warning 그림 (흰 테두리 + 어두운 안쪽). 그림이 없으면 계산한 원으로 */
+		if (m_pWarnCircle)
 		{
-			if (tView.eTrack == Shared::HAZARD_TRACK::Player)
-			{
-				if (const std::optional<PLAYER_VIEW> optTarget = Get_SlotView(tView.iTrackSlot))
-					tGeometry.vCenter = optTarget->vPos;
-			}
-			else if (m_isBossShown)
-				tGeometry.vCenter = m_vBossPos;
+			if (FAILED(Draw_WarnSprite(tGeo.vCenter, tGeo.fRadius, tLook.fAlpha)))
+				return E_FAIL;
+		}
+		else if (FAILED(Draw_FloorDisc(tGeo.vCenter, tGeo.fRadius, "Disc", Float4(0.25f, 0.f, 0.02f, 0.35f * tLook.fAlpha), Float4(0.f, 0.02f, 0.9f, 0.6f))))
+			return E_FAIL;
+
+		/* 고리는 안쪽 안전지대를 비움 */
+		const float fInner = eShape == Shared::HAZARD_SHAPE::Ring ? tGeo.fInnerRadius : 0.f;
+
+		/* 추적 장판 (D36) : 안쪽 원(TRACK_INNER_RATIO)이 다 차면 위치 고정, 바깥 원이 다 차면 충돌. 안쪽 원 테두리를 보여 줌 */
+		if (tLook.isTracked && !tLook.isActive && !tView.isCancelled)
+		{
+			const float fInnerRadius = tGeo.fRadius * TRACK_INNER_RATIO;
+			if (FAILED(Draw_FloorDisc(tGeo.vCenter, fInnerRadius, "Disc", Float4(1.f, 1.f, 1.f, 0.8f * tLook.fAlpha), Float4(0.9f, 0.03f, 0.f, 1.f))))
+				return E_FAIL;
 		}
 
-		const bool isActive = !tView.isCancelled && tView.fAge >= fWarnSec && tView.fAge < fEndSec;
-
-		Draw_HazardFill(tDraw, tGeometry, 1.f, Faded(COLOR_WARN_BASE, fAlpha));
-		Draw_HazardLine(tDraw, tGeometry, 3.f, Faded(COLOR_WARN_LINE, fAlpha));
-
-		if (isActive)
-			Draw_HazardFill(tDraw, tGeometry, 1.f, Faded(COLOR_ACTIVE, fAlpha));
-		else if (!tView.isCancelled && tView.fAge < fWarnSec)
+		/* 채움 : 중심(고리는 안쪽 원)에서 바깥으로 자라는 붉은 원. 가장자리가 밝음 (원작 경고 원) */
+		if (!tLook.isActive && !tView.isCancelled && tLook.fFillRadius > fInner)
 		{
-			/* 경고 채움. 추적하는 동안은 노란색으로 (안쪽 원이 다 차면 고정) */
-			const float fFill = fWarnSec > 0.f ? tView.fAge / fWarnSec : 1.f;
-			Draw_HazardFill(tDraw, tGeometry, fFill, isTracking ? COLOR_TRACK_FILL : COLOR_WARN_FILL);
+			const float fRatio = fInner > 0.f ? fInner / tLook.fFillRadius : 0.f;
+			if (FAILED(Draw_FloorDisc(tGeo.vCenter, tLook.fFillRadius, "Disc", Float4(0.85f, 0.02f, 0.05f, 0.75f * tLook.fAlpha), Float4(fRatio, 0.04f, 0.35f, 0.45f))))
+				return E_FAIL;
+		}
+
+		/* 터짐 : 바깥 원까지 밝게 번쩍이고 사라짐 (더하기) */
+		if (tLook.fBurst > 0.f)
+		{
+			const float fRatio = fInner > 0.f ? fInner / tGeo.fRadius : 0.f;
+			if (FAILED(Draw_FloorDisc(tGeo.vCenter, tGeo.fRadius * (1.f + 0.08f * (1.f - tLook.fBurst)), "DiscAdd", Float4(1.f, 0.35f, 0.15f, tLook.fBurst), Float4(fRatio, 0.12f, 0.6f, 0.7f))))
+				return E_FAIL;
 		}
 	}
 
-	/* 구슬이 떨어질 자리 (닿으면 주움) */
+	/* 구슬 시간 원 : 초록 테두리 안에서 초록 원이 중심부터 자라 테두리에 닿으면 사라짐 */
 	for (const PICKUP_VIEW& tView : m_vecPickups)
 	{
 		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
-		const float fLanded = (std::min)(1.f, tView.fAge / PICKUP_FLIGHT_SEC);
-		tDraw.Floor_Ellipse(tView.vPos, tView.pPickup->tData.fRadius * fLanded, fZ, COLOR_ORB_SHADOW);
+		const float fRadius		= tView.pPickup->tData.fRadius;
+		const float fLanded		= (std::min)(1.f, tView.fAge / PICKUP_FLIGHT_SEC);
+		const float fLifeSec	= tView.pPickup->iLifeTicks * TICK_SEC;
+		const float fLife		= fLifeSec > 0.f ? std::clamp(tView.fAge / fLifeSec, 0.f, 1.f) : 0.f;
+
+		if (FAILED(Draw_FloorDisc(tView.vPos, fRadius * fLanded, "Disc", Float4(0.35f, 1.f, 0.35f, 0.9f), Float4(0.88f, 0.05f, 0.5f, 1.f))))
+			return E_FAIL;
+		if (FAILED(Draw_FloorDisc(tView.vPos, fRadius * fLife, "Disc", Float4(0.3f, 0.95f, 0.3f, 0.45f), Float4(0.f, 0.08f, 0.3f, 0.6f))))
+			return E_FAIL;
 	}
 
 	/* 보스 그림자 */
-	if (m_isBossShown)
-		tDraw.Floor_Ellipse(m_vBossPos, 70.f, fZ, RGBA(0.f, 0.f, 0.f, 0.35f));
+	if (m_isBossShown && FAILED(Draw_FloorDisc(m_vBossPos, 75.f, "Disc", Float4(0.f, 0.f, 0.f, 0.5f), Float4(0.f, 0.5f, 0.f, 1.f))))
+		return E_FAIL;
 
-	/* 발밑 표시 : HP를 빼앗김(빨강), 둔화(보라) */
+	/* 발밑 표시 : HP를 빼앗김(빨간 빛), 둔화(보라 고리) */
 	for (uint8_t iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
 	{
 		const std::optional<PLAYER_VIEW> optView = Get_SlotView(iSlot);
 		if (!optView) continue;
-		if (m_arrDrainFlash[iSlot] > 0.f)
-			tDraw.Floor_Ellipse(optView->vPos, 45.f, fZ, RGBA(1.f, 0.f, 0.f, m_arrDrainFlash[iSlot]));
-		if (iSlot == Get_MySlot() && m_fDebuffLeft > 0.f)
-			tDraw.Floor_Arc(optView->vPos, 32.f, 40.f, 0.f, Shared::PI * 2.f, fZ, COLOR_DEBUFF);
+		if (m_arrDrainFlash[iSlot] > 0.f && FAILED(Draw_FloorDisc(optView->vPos, 50.f, "DiscAdd", Float4(1.f, 0.05f, 0.1f, m_arrDrainFlash[iSlot] * 2.f), Float4(0.f, 0.6f, 0.4f, 0.3f))))
+			return E_FAIL;
+		if (iSlot == Get_MySlot() && m_fDebuffLeft > 0.f && FAILED(Draw_FloorDisc(optView->vPos, 42.f, "Disc", Float4(0.65f, 0.2f, 1.f, 0.8f), Float4(0.8f, 0.08f, 0.4f, 1.f))))
+			return E_FAIL;
 	}
+
+	return S_OK;
 }
 
-void CPiuArena::Render_Objects(CShapeDrawer& tDraw)
+HRESULT CPiuArena::Render_ObjectFx()
 {
-	/* 보스 (임시 사각형. 그림이 생기면 스프라이트로) */
-	if (m_isBossShown)
-	{
-		const Float2	vFoot	= RoomView::To_Engine(m_vBossPos);
-		const float		fZ		= RoomView::Depth_Z(m_vBossPos.fY);
-		Float4 vColor = COLOR_BOSS;
-		if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Dead))		vColor = RGBA(0.3f, 0.3f, 0.3f, 1.f);
-		else if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Groggy))	vColor = RGBA(0.55f, 0.45f, 0.2f, 1.f);
-		if (m_fBossFlash > 0.f)																vColor = RGBA(1.f, 1.f, 1.f, 1.f);
-
-		tDraw.Rect(vFoot.x - 40.f, vFoot.y, vFoot.x + 40.f, vFoot.y + 150.f, fZ, vColor);
-		tDraw.Circle(Float2(vFoot.x, vFoot.y + 175.f), 32.f, fZ, vColor);
-		tDraw.Circle(Float2(vFoot.x - 11.f, vFoot.y + 180.f), 6.f, fZ - 0.01f, RGBA(1.f, 0.2f, 0.2f, 1.f));
-		tDraw.Circle(Float2(vFoot.x + 11.f, vFoot.y + 180.f), 6.f, fZ - 0.01f, RGBA(1.f, 0.2f, 0.2f, 1.f));
-	}
-
-	/* 구슬 : 몸에서 포물선으로 튀어나와 떨어질 자리 위에 떠 있음 */
+	/* 구슬 : 공중에 뜬 분홍 구슬 (원작 "생명구슬"). 빛(더하기) -> 몸통 -> 반짝임 */
 	for (const PICKUP_VIEW& tView : m_vecPickups)
 	{
 		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
@@ -959,45 +1056,173 @@ void CPiuArena::Render_Objects(CShapeDrawer& tDraw)
 		if (fLifeSec > 0.f && tView.fAge > fLifeSec - 1.f)
 			fAlpha = std::sin(m_fTime * 25.f) > 0.f ? 1.f : 0.35f;
 
-		const Float2	vEngine = RoomView::To_Engine(vFloor);
-		const float		fZ		= RoomView::Depth_Z(vFloor.fY) - 0.01f;
-		tDraw.Circle(Float2(vEngine.x, vEngine.y + fHeight), 11.f, fZ, Faded(COLOR_ORB, fAlpha));
-		tDraw.Circle(Float2(vEngine.x - 3.f, vEngine.y + fHeight + 3.f), 4.f, fZ - 0.01f, Faded(RGBA(0.85f, 1.f, 0.9f, 1.f), fAlpha));
+		const Float2	vEngine		= RoomView::To_Engine(vFloor);
+		const float		fZ			= RoomView::Depth_Z(vFloor.fY) - 0.01f;
+		const float		fPulse		= 1.f + 0.06f * std::sin(m_fTime * 6.f);
+		auto World = [&](float fRadius, float fX, float fY)
+		{
+			return XMMatrixScaling(fRadius * 2.f, fRadius * 2.f, 1.f) * XMMatrixTranslation(vEngine.x + fX, vEngine.y + fHeight + fY, fZ);
+		};
+
+		if (FAILED(Draw_Fx(World(30.f * fPulse, 0.f, 0.f), "DiscAdd",   Float4(1.f, 0.1f, 0.45f, 0.55f * fAlpha), Float4(0.f, 1.f, 0.f, 1.f))))		return E_FAIL;
+		if (FAILED(Draw_Fx(World(14.f * fPulse, 0.f, 0.f), "DiscSolid", Float4(1.f, 0.15f, 0.5f, fAlpha), Float4(0.f, 0.25f, 0.45f, 0.85f))))		return E_FAIL;
+		if (FAILED(Draw_Fx(World(5.f, -4.f, 4.f), "DiscAdd", Float4(1.f, 0.85f, 0.95f, 0.8f * fAlpha), Float4(0.f, 1.f, 0.f, 1.f))))				return E_FAIL;
 	}
 
-	/* 마름모 투사체 (P1). 출발 높이가 있는 장판만. 판정은 장판이 하고 이건 보여 주기만 */
+	/* 마름모 빛 (몸통은 Render_Objects의 색 도형) */
 	for (const HAZARD_VIEW& tView : m_vecHazards)
 	{
-		if (tView.isCancelled || tView.fSourceHeight <= 0.f || !Is_VisibleToMe(tView.iVisibleMask)) continue;
-		const Shared::COMPILED_HAZARD& tHazard = *tView.pHazard;
-		const float fTicks = tView.fAge / TICK_SEC;
-		if (fTicks > static_cast<float>(tHazard.iWarnTicks)) continue;		/* 충돌 틱에 장판에 닿고 사라짐 */
+		Shared::VEC2	vFloor{};
+		float			fHeight{ 0.f };
+		Float2			vDir{};
+		if (!Get_DiamondPose(tView, vFloor, fHeight, vDir)) continue;
 
-		/* 지금 중심 : 고정됐으면 고정 위치, 아니면 대상의 지금 위치 */
-		Shared::VEC2 vCenter = tView.tGeometry.vCenter;
-		if (!tView.tTrackState.vLockedCenter.has_value() && tView.eTrack == Shared::HAZARD_TRACK::Player)
+		const Float2 vEngine = RoomView::To_Engine(vFloor);
+		const XMMATRIX matWorld = XMMatrixScaling(70.f, 70.f, 1.f) * XMMatrixTranslation(vEngine.x, vEngine.y + fHeight, RoomView::Depth_Z(vFloor.fY) - 0.03f);
+		if (FAILED(Draw_Fx(matWorld, "DiscAdd", Float4(1.f, 0.1f, 0.4f, 0.5f), Float4(0.f, 1.f, 0.f, 1.f))))
+			return E_FAIL;
+	}
+
+	return S_OK;
+}
+
+CPiuArena::HAZARD_LOOK CPiuArena::Get_HazardLook(const HAZARD_VIEW& tView) const
+{
+	HAZARD_LOOK tLook{};
+	const Shared::COMPILED_HAZARD&	tHazard		= *tView.pHazard;
+	const float						fWarnSec	= tHazard.iWarnTicks * TICK_SEC;
+	const float						fTrackSec	= tHazard.iTrackTicks * TICK_SEC;
+	const float						fEndSec		= (tHazard.iWarnTicks + tHazard.iActiveTicks) * TICK_SEC;
+
+	/* 끝났거나 취소된 장판은 FADE_SEC 동안 흐려짐 */
+	tLook.fAlpha = 1.f;
+	if (tView.isCancelled)			tLook.fAlpha = 1.f - tView.fCancelAge / FADE_SEC;
+	else if (tView.fAge > fEndSec)	tLook.fAlpha = 1.f - (tView.fAge - fEndSec) / FADE_SEC;
+	tLook.fAlpha = std::clamp(tLook.fAlpha, 0.f, 1.f);
+
+	/* 추적 중이면 판정 틱 사이에도 대상에 붙어 보이게 지금 위치로 */
+	tLook.tGeometry = tView.tGeometry;
+	tLook.isTracked = tView.eTrack != Shared::HAZARD_TRACK::None && tHazard.iTrackTicks > 0;
+	if (tView.eTrack != Shared::HAZARD_TRACK::None && !tView.tTrackState.vLockedCenter.has_value())
+	{
+		if (tView.eTrack == Shared::HAZARD_TRACK::Player)
+		{
 			if (const std::optional<PLAYER_VIEW> optTarget = Get_SlotView(tView.iTrackSlot))
-				vCenter = optTarget->vPos;
+				tLook.tGeometry.vCenter = optTarget->vPos;
+		}
+		else if (m_isBossShown)
+			tLook.tGeometry.vCenter = m_vBossPos;
+	}
 
-		/* 틱 단위 위치 두 개 사이를 보간 (30틱이라 그대로 쓰면 끊겨 보임) */
-		const uint32_t	iTick	= static_cast<uint32_t>(fTicks);
-		const float		fFrac	= fTicks - static_cast<float>(iTick);
-		const Shared::PROJECTILE_POSE tA = Shared::Get_ProjectilePose(tHazard, tView.vSource, tView.fSourceHeight, vCenter, iTick);
-		const Shared::PROJECTILE_POSE tB = Shared::Get_ProjectilePose(tHazard, tView.vSource, tView.fSourceHeight, vCenter, iTick + 1);
-		const Shared::VEC2	vFloor	= tA.vFloorPos + (tB.vFloorPos - tA.vFloorPos) * fFrac;
-		const float			fHeight	= tA.fHeight + (tB.fHeight - tA.fHeight) * fFrac;
+	tLook.isActive = !tView.isCancelled && tView.fAge >= fWarnSec;
 
-		/* 화면에서 마름모 끝이 장판 중심(바닥)을 향하게 */
-		const Float2	vBase		= RoomView::To_Engine(vFloor);
-		const Float2	vPos		= Float2(vBase.x, vBase.y + fHeight);
-		const Float2	vTarget		= RoomView::To_Engine(vCenter);
-		Float2			vDir		= Float2(vTarget.x - vPos.x, vTarget.y - vPos.y);
-		const float		fLength		= std::sqrt(vDir.x * vDir.x + vDir.y * vDir.y);
-		vDir = fLength > 0.001f ? Float2(vDir.x / fLength, vDir.y / fLength) : Float2(0.f, -1.f);
+	/* 채움 반지름. 고리는 안쪽 원에서 시작. 추적 장판은 고정까지 안쪽 원, 고정 뒤 바깥 원까지 */
+	const float fStart	= tLook.tGeometry.eShape == Shared::HAZARD_SHAPE::Ring ? tLook.tGeometry.fInnerRadius : 0.f;
+	const float fEnd	= tLook.tGeometry.fRadius;
+	if (tLook.isTracked && fTrackSec < fWarnSec)
+	{
+		const float fMid = fEnd * TRACK_INNER_RATIO;
+		if (tView.fAge < fTrackSec)
+			tLook.fFillRadius = fMid * (tView.fAge / fTrackSec);
+		else
+			tLook.fFillRadius = fMid + (fEnd - fMid) * std::clamp((tView.fAge - fTrackSec) / (fWarnSec - fTrackSec), 0.f, 1.f);
+	}
+	else
+		tLook.fFillRadius = fStart + (fEnd - fStart) * (fWarnSec > 0.f ? std::clamp(tView.fAge / fWarnSec, 0.f, 1.f) : 1.f);
 
-		const float fZ = RoomView::Depth_Z(vFloor.fY) - 0.02f;
-		tDraw.Diamond(vPos, vDir, 30.f, 13.f, fZ, RGBA(0.75f, 0.1f, 0.25f, 1.f));
-		tDraw.Diamond(vPos, vDir, 16.f, 6.f, fZ - 0.01f, RGBA(1.f, 0.55f, 0.6f, 1.f));
+	/* 터짐 밝기 : 활성 시작 순간 1에서 BURST_SEC 동안 0으로 */
+	if (tLook.isActive)
+		tLook.fBurst = std::clamp(1.f - (tView.fAge - fWarnSec) / BURST_SEC, 0.f, 1.f) * tLook.fAlpha;
+
+	return tLook;
+}
+
+bool CPiuArena::Get_DiamondPose(const HAZARD_VIEW& tView, Shared::VEC2& vOutFloor, float& fOutHeight, Float2& vOutDir) const
+{
+	/* 출발 높이가 있는 장판만 (P1 원기옥). 판정은 장판이 하고 이건 보여 주기만 */
+	if (tView.isCancelled || tView.fSourceHeight <= 0.f || !Is_VisibleToMe(tView.iVisibleMask)) return false;
+	const Shared::COMPILED_HAZARD& tHazard = *tView.pHazard;
+	const float fTicks = tView.fAge / TICK_SEC;
+	if (fTicks > static_cast<float>(tHazard.iWarnTicks)) return false;		/* 충돌 틱에 장판에 닿고 사라짐 */
+
+	/* 지금 중심 : 고정됐으면 고정 위치, 아니면 대상의 지금 위치 */
+	Shared::VEC2 vCenter = tView.tGeometry.vCenter;
+	if (!tView.tTrackState.vLockedCenter.has_value() && tView.eTrack == Shared::HAZARD_TRACK::Player)
+		if (const std::optional<PLAYER_VIEW> optTarget = Get_SlotView(tView.iTrackSlot))
+			vCenter = optTarget->vPos;
+
+	/* 틱 단위 위치 두 개 사이를 보간 (30틱이라 그대로 쓰면 끊겨 보임) */
+	const uint32_t	iTick	= static_cast<uint32_t>(fTicks);
+	const float		fFrac	= fTicks - static_cast<float>(iTick);
+	const Shared::PROJECTILE_POSE tA = Shared::Get_ProjectilePose(tHazard, tView.vSource, tView.fSourceHeight, vCenter, iTick);
+	const Shared::PROJECTILE_POSE tB = Shared::Get_ProjectilePose(tHazard, tView.vSource, tView.fSourceHeight, vCenter, iTick + 1);
+	vOutFloor	= tA.vFloorPos + (tB.vFloorPos - tA.vFloorPos) * fFrac;
+	fOutHeight	= tA.fHeight + (tB.fHeight - tA.fHeight) * fFrac;
+
+	/* 화면에서 마름모 끝이 장판 중심(바닥)을 향하게 */
+	const Float2	vBase	= RoomView::To_Engine(vOutFloor);
+	const Float2	vTarget	= RoomView::To_Engine(vCenter);
+	const Float2	vDiff	= Float2(vTarget.x - vBase.x, vTarget.y - (vBase.y + fOutHeight));
+	const float		fLength	= std::sqrt(vDiff.x * vDiff.x + vDiff.y * vDiff.y);
+	vOutDir = fLength > 0.001f ? Float2(vDiff.x / fLength, vDiff.y / fLength) : Float2(0.f, -1.f);
+	return true;
+}
+
+void CPiuArena::Render_Floor(CShapeDrawer& tDraw)
+{
+	/* 셰이더로 그리지 않는 장판 모양 (사각형, 부채꼴). 피우 장판에는 아직 없음 */
+	for (const HAZARD_VIEW& tView : m_vecHazards)
+	{
+		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
+		const Shared::HAZARD_SHAPE eShape = tView.tGeometry.eShape;
+		if (eShape == Shared::HAZARD_SHAPE::Circle || eShape == Shared::HAZARD_SHAPE::Ring) continue;
+
+		const HAZARD_LOOK tLook = Get_HazardLook(tView);
+		if (tLook.fAlpha <= 0.f) continue;
+
+		Draw_HazardFill(tDraw, tLook.tGeometry, 1.f, Faded(COLOR_WARN_BASE, tLook.fAlpha));
+		Draw_HazardLine(tDraw, tLook.tGeometry, 3.f, Faded(COLOR_WARN_LINE, tLook.fAlpha));
+		if (tLook.isActive)
+			Draw_HazardFill(tDraw, tLook.tGeometry, 1.f, Faded(COLOR_ACTIVE, tLook.fAlpha));
+		else if (!tView.isCancelled)
+		{
+			const float fWarnSec = tView.pHazard->iWarnTicks * TICK_SEC;
+			Draw_HazardFill(tDraw, tLook.tGeometry, fWarnSec > 0.f ? tView.fAge / fWarnSec : 1.f, COLOR_WARN_FILL);
+		}
+	}
+}
+
+void CPiuArena::Render_Objects(CShapeDrawer& tDraw)
+{
+	/* 보스 (임시 사각형. 보스 그림 cursedpius.img가 생기면 스프라이트로) */
+	if (m_isBossShown)
+	{
+		const Float2	vFoot	= RoomView::To_Engine(m_vBossPos);
+		const float		fZ		= RoomView::Depth_Z(m_vBossPos.fY);
+		Float4 vColor = COLOR_BOSS;
+		if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Dead))		vColor = RGBA(0.3f, 0.3f, 0.3f, 1.f);
+		else if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Groggy))	vColor = RGBA(0.55f, 0.45f, 0.2f, 1.f);
+		if (m_fBossFlash > 0.f)																vColor = RGBA(1.f, 1.f, 1.f, 1.f);
+
+		tDraw.Rect(vFoot.x - 40.f, vFoot.y, vFoot.x + 40.f, vFoot.y + 150.f, fZ, vColor);
+		tDraw.Circle(Float2(vFoot.x, vFoot.y + 175.f), 32.f, fZ, vColor);
+		tDraw.Circle(Float2(vFoot.x - 11.f, vFoot.y + 180.f), 6.f, fZ - 0.01f, RGBA(1.f, 0.2f, 0.2f, 1.f));
+		tDraw.Circle(Float2(vFoot.x + 11.f, vFoot.y + 180.f), 6.f, fZ - 0.01f, RGBA(1.f, 0.2f, 0.2f, 1.f));
+	}
+
+	/* 마름모 투사체 몸통 (P1). 분홍 결정 + 밝은 속 */
+	for (const HAZARD_VIEW& tView : m_vecHazards)
+	{
+		Shared::VEC2	vFloor{};
+		float			fHeight{ 0.f };
+		Float2			vDir{};
+		if (!Get_DiamondPose(tView, vFloor, fHeight, vDir)) continue;
+
+		const Float2	vBase	= RoomView::To_Engine(vFloor);
+		const Float2	vPos	= Float2(vBase.x, vBase.y + fHeight);
+		const float		fZ		= RoomView::Depth_Z(vFloor.fY) - 0.02f;
+		tDraw.Diamond(vPos, vDir, 32.f, 13.f, fZ, RGBA(0.8f, 0.05f, 0.35f, 1.f));
+		tDraw.Diamond(vPos, vDir, 18.f, 6.f, fZ - 0.01f, RGBA(1.f, 0.6f, 0.8f, 1.f));
 	}
 
 	/* 머리 위 HP 막대 (나, 원격 플레이어) */
@@ -1111,6 +1336,8 @@ void CPiuArena::Free()
 
 	m_pBatch.reset();
 	m_pEffect.reset();
+	Safe_Release(m_pFxShader);
+	Safe_Release(m_pWarnCircle);
 
 	__super::Free();
 }
