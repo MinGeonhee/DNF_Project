@@ -11,6 +11,7 @@ namespace PiuVisual
 	inline constexpr const wchar_t*	EFFECT_DIR	= L"../../Resource/Monster/Piu/Effect/";
 	inline constexpr const wchar_t*	BODY_IMG	= L"cursedpius";							/* 본체 한 장 (93프레임, 피벗 548, 648) */
 	inline constexpr const wchar_t*	CLIP_PATH	= L"../../Data/Clip/Piu.clip.json";			/* 본체 클립 (툴 Animation 탭) */
+	inline constexpr const wchar_t*	ACTION_PATH	= L"../../Data/Action/Piu.action.json";		/* 칸별 시간, 배속 (툴 Animation 탭 Action). 없으면 클립의 일괄 칸 시간 */
 
 	/* 쓰는 이펙트 img. "_n" = 일반 섞기, "_d" = 더하기 섞기 (검은 바탕) */
 	inline constexpr const wchar_t*	EFFECT_IMGS[] = {

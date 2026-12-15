@@ -13,6 +13,8 @@ FD CShader;
 FD CVIBuffer_Rect;
 FD CSpriteSheet;
 FD CTexture;
+struct Clip_Data;		/* CClipFile.h  CLIP_DATA */
+struct Action_Data;		/* CActionFile.h ACTION_DATA */
 NS_END
 
 NS_BEGIN(Client)
@@ -93,11 +95,14 @@ private:
 	};
 
 	/* 보스 본체 클립 하나 (Data/Clip/Piu.clip.json) */
+	/* 칸 시간은 Action(Data/Action/Piu.action.json)의 칸별 시간이 있으면 그것, 없으면 클립의 일괄 칸 시간. 배속까지 곱해 둔 값 */
 	struct BOSS_CLIP
 	{
 		vector<uint32>	vecFrames;
-		float			fFPS{ 10.f };
+		vector<float>	vecEndSec;				/* 칸 i 가 끝나는 시각(초, 누적). 마지막 값 = 클립 길이 */
 		bool			isLoop{ false };
+
+		float			Get_Length() const	{ return vecEndSec.empty() ? 0.f : vecEndSec.back(); }
 	};
 
 	/* 그리는 층 (원작 2D 게임의 그리는 순서). 위 층부터 차례로 그리고, 물체 층 안에서만 깊이(바닥 y)로 앞뒤를 정함 */
@@ -170,6 +175,7 @@ private:
 	void				Update_BossClip(float DT);
 	bool				Is_BossSpriteReady() const	{ return nullptr != m_tBossBody.pSheet && !m_umapBossClips.empty(); }
 	uint32				Get_BossFrame() const;
+	static BOSS_CLIP	Make_BossClip(const Engine::Clip_Data& tClip, const Engine::Action_Data* pAction);	/* CClipFile.h, CActionFile.h */
 
 	void				Spawn_Effect(const wstring& wstrKind, const Shared::VEC2& vPos, float fHeight);
 	void				Update_Effects(float DT);

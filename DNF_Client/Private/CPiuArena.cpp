@@ -17,6 +17,7 @@
 #include "CTexture.h"
 #include "CTileGrid.h"
 #include "CClipFile.h"
+#include "CActionFile.h"
 #include "PiuVisual.h"
 #include <fstream>
 
@@ -413,8 +414,29 @@ void CPiuArena::Ready_PiuVisual()
 		string				strError;
 		if (CClipFile::Load(PiuVisual::CLIP_PATH, vecClips, &strError))
 		{
+			/* Action 은 없어도 됨 (툴에서 칸별 시간을 안 고쳤으면 파일이 없음) */
+			vector<ACTION_DATA>	vecActions;
+			string				strActionError;
+			if (std::filesystem::exists(PiuVisual::ACTION_PATH) && !CActionFile::Load(PiuVisual::ACTION_PATH, vecActions, &strActionError))
+				OutputDebugStringA(("CPiuArena::Ready_PiuVisual, Action 읽기 실패, 클립의 일괄 칸 시간을 씀. reason: " + strActionError + "\n").c_str());
+
 			for (const CLIP_DATA& tClip : vecClips)
-				m_umapBossClips[tClip.wstrName] = BOSS_CLIP{ tClip.vecFrames, tClip.fFPS > 0.f ? tClip.fFPS : 10.f, tClip.isLoop };
+			{
+				/* 툴 규칙 : Action 이름 앞부분 = 딸린 클립 이름 (CAnimTool Find_OwnerClip). 가장 길게 맞는 클립이 주인, 같은 클립이면 첫 Action */
+				const ACTION_DATA* pAction = nullptr;
+				for (const ACTION_DATA& tAction : vecActions)
+				{
+					if (0 != tAction.wstrName.compare(0, tClip.wstrName.size(), tClip.wstrName)) continue;
+					bool isLongerOwner = false;
+					for (const CLIP_DATA& tOther : vecClips)
+						if (tOther.wstrName.size() > tClip.wstrName.size() && 0 == tAction.wstrName.compare(0, tOther.wstrName.size(), tOther.wstrName))
+							isLongerOwner = true;
+					if (isLongerOwner) continue;
+					pAction = &tAction;
+					break;
+				}
+				m_umapBossClips[tClip.wstrName] = Make_BossClip(tClip, pAction);
+			}
 		}
 		else
 			OutputDebugStringA(("CPiuArena::Ready_PiuVisual, 보스 클립 없음 (Data/Clip/Piu.clip.json). reason: " + strError + "\n").c_str());
@@ -479,7 +501,7 @@ void CPiuArena::Update_BossClip(float DT)
 	/* 반복하지 않는 클립이 끝났으면 다음 클립. 다음이 없으면 마지막 칸에 멈춰 있음 (사라짐 클립은 순간이동까지 이 상태) */
 	const auto iter = m_umapBossClips.find(m_wstrBossClip);
 	if (iter != m_umapBossClips.end() && !iter->second.isLoop && !m_vecBossClipQueue.empty()
-		&& m_fBossClipTime * iter->second.fFPS >= static_cast<float>(iter->second.vecFrames.size()))
+		&& m_fBossClipTime >= iter->second.Get_Length())
 	{
 		m_wstrBossClip = m_vecBossClipQueue.front();
 		m_vecBossClipQueue.erase(m_vecBossClipQueue.begin());
@@ -506,9 +528,36 @@ uint32 CPiuArena::Get_BossFrame() const
 	if (iter == m_umapBossClips.end() || iter->second.vecFrames.empty()) return 0;
 
 	const BOSS_CLIP&	tClip	= iter->second;
-	const uint32		iCount	= Cast_Uint(tClip.vecFrames.size());
-	const uint32		iIndex	= static_cast<uint32>(m_fBossClipTime * tClip.fFPS);
-	return tClip.vecFrames[tClip.isLoop ? iIndex % iCount : (std::min)(iIndex, iCount - 1)];
+	const float			fLength	= tClip.Get_Length();
+	float				fTime	= m_fBossClipTime;
+	if (tClip.isLoop && fLength > 0.f)
+		fTime = std::fmod(fTime, fLength);
+
+	/* 끝나는 시각이 지금보다 뒤인 첫 칸. 다 지났으면(반복 아님) 마지막 칸 */
+	const auto		iterEnd	= std::upper_bound(tClip.vecEndSec.begin(), tClip.vecEndSec.end(), fTime);
+	const size_t	iIndex	= (std::min)(static_cast<size_t>(iterEnd - tClip.vecEndSec.begin()), tClip.vecFrames.size() - 1);
+	return tClip.vecFrames[iIndex];
+}
+
+CPiuArena::BOSS_CLIP CPiuArena::Make_BossClip(const CLIP_DATA& tClip, const ACTION_DATA* pAction)
+{
+	BOSS_CLIP tOut;
+	tOut.vecFrames	= tClip.vecFrames;
+	tOut.isLoop		= tClip.isLoop;
+
+	/* 칸별 시간은 칸 수가 맞을 때만 (툴이 칸 수 불일치를 오류로 보여 줌). 배속은 칸별 시간이 없어도 적용 */
+	const float	fClipMs		= tClip.fFPS > 0.f ? 1000.f / tClip.fFPS : 100.f;
+	const bool	hasFrameMs	= nullptr != pAction && pAction->vecFrameMs.size() == tClip.vecFrames.size();
+	const float	fSpeed		= nullptr != pAction && pAction->fSpeedRate > 0.f ? pAction->fSpeedRate : 1.f;
+
+	float fAccSec = 0.f;
+	for (size_t i = 0; i < tClip.vecFrames.size(); ++i)
+	{
+		const float fMs = hasFrameMs ? pAction->vecFrameMs[i] : fClipMs;
+		fAccSec += (std::max)(fMs, 1.f) * 0.001f / fSpeed;
+		tOut.vecEndSec.push_back(fAccSec);
+	}
+	return tOut;
 }
 
 void CPiuArena::Spawn_Effect(const wstring& wstrKind, const Shared::VEC2& vPos, float fHeight)
