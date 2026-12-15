@@ -1233,6 +1233,9 @@ namespace
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(fFont * 8.f);
 		ImGui::DragFloat2("중심 보정(px)", &tVisual.vTexOffset.fX, 0.5f, 0.f, 0.f, "%.1f");
+		ImGui::SameLine();
+		ImGui::Checkbox("가산", &tVisual.bAdditive);
+		ImGui::SetItemTooltip("배경이 검정인 add 그림은 가산 블렌드로 그려야 검정이 사라진다");
 		if (bBack)
 		{
 			ImGui::SameLine();

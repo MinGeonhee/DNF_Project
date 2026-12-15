@@ -19,6 +19,8 @@ struct HAZARD_VISUAL_UI
 	float			fTexRotDeg{ 0.f };			// 그림을 모양 축(+x)에 맞추는 회전 (도, 화면 시계 방향 +)
 	Shared::VEC2	vTexOffset{};				// 피벗 → 모양 중심 보정 px (회전 전, 그림 좌표)
 	int32			iFixedFrame{ -1 };			// 바탕만: 그릴 프레임 (-1 = 마지막)
+	bool			bAdditive{ false };			// 가산 블렌드 (배경이 불투명 검정인 원작 add 그림). IMG가 바뀔 때 이름 규칙으로 기본값
+	std::string		strLoadedImg;				// 기본값을 넣은 IMG 이름 (바뀌면 기본값을 다시 넣는다)
 };
 
 struct HAZARD_KIND_VISUAL

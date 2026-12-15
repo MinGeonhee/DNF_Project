@@ -101,6 +101,7 @@ private:
 	ComPtr<Device>			m_pDevice;
 	ComPtr<DeviceContext>	m_pContext;
 	HAZARD_DRAW_UI			m_tHazardUI;
+	ComPtr<ID3D11BlendState>	m_pAdditiveBlend;		// 가산 그림용 (ImGui 그리기 콜백에서 잠깐 바꾼다)
 	std::array<std::array<CAnimSpriteSet*, 2>, HAZARD_KIND_COUNT>	m_arrHazardSets{};
 
 public:

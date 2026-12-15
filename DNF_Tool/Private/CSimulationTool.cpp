@@ -3,6 +3,7 @@
 #include "CToolViewport.h"
 #include "BossSimPanel.h"
 #include "CAnimSpriteSet.h"
+#include "imgui_impl_dx11.h"	// 그리기 콜백의 ImGui_ImplDX11_RenderState
 
 // SharedLib 타입은 Shared::를 붙여 쓴다 (엔진에도 RAY_HIT 등 같은 이름이 있어 USING(Shared)를 하지 않는다)
 
@@ -30,6 +31,25 @@ namespace
 	};
 	static_assert(std::size(HAZARD_DEFAULT_IMGS) == HAZARD_KIND_COUNT, "장판 기본 IMG 수가 HAZARD_KIND와 다르다");
 	constexpr int32			HAZARD_OUTLINE_SEGMENTS = 64;
+
+	// [임시] 원작 add 그림 이름 규칙: 이름에 "add"가 있거나 마지막 '_' 뒤가 a로 시작 (swap_add, wave_a, box_a1, ring_an)
+	bool Is_AdditiveImgName(const std::string& strImg)
+	{
+		if (std::string::npos != strImg.find("add"))
+			return true;
+		const size_t iUnderscore = strImg.rfind('_');
+		return std::string::npos != iUnderscore && iUnderscore + 1 < strImg.size() && 'a' == strImg[iUnderscore + 1];
+	}
+
+	// ImGui 그리기 콜백: 다음 그리기부터 블렌드 상태를 바꾼다. 되돌리기는 ImDrawCallback_ResetRenderState
+	void Set_ImGuiBlendState(const ImDrawList*, const ImDrawCmd* pCmd)
+	{
+		const ImGui_ImplDX11_RenderState* pRenderState = static_cast<const ImGui_ImplDX11_RenderState*>(ImGui::GetPlatformIO().Renderer_RenderState);
+		if (nullptr == pRenderState)
+			return;
+		const float arrBlendFactor[4]{};
+		pRenderState->DeviceContext->OMSetBlendState(static_cast<ID3D11BlendState*>(pCmd->UserCallbackData), arrBlendFactor, 0xffffffff);
+	}
 
 	// 모드 이름 표 (SIMULATION_MODE 순서)
 	constexpr const char*	MODE_NAMES[] = { "레이 대 박스", "박스 스윕", "격자 스윕", "이동과 슬라이드", "Dummy 이동" };
@@ -146,6 +166,19 @@ HRESULT CSimulationTool::Initialize(const CToolContext& tContext)
 	NULLPTR_RETURN_EFAIL(m_pViewport);
 	m_pDevice = tContext.pDevice;
 	m_pContext = tContext.pContext;
+
+	// 가산 블렌드: 결과 = 원본 × 알파 + 대상 (검정은 아무것도 더하지 않는다)
+	D3D11_BLEND_DESC tBlendDesc{};
+	tBlendDesc.RenderTarget[0].BlendEnable = TRUE;
+	tBlendDesc.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+	tBlendDesc.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
+	tBlendDesc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+	tBlendDesc.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ZERO;
+	tBlendDesc.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
+	tBlendDesc.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+	tBlendDesc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+	if (FAILED(m_pDevice->CreateBlendState(&tBlendDesc, m_pAdditiveBlend.GetAddressOf())))
+		return E_FAIL;
 
 	// 장판 그림: 시트는 처음 그릴 때(Reload_HazardVisuals) 읽는다. 없어도 툴은 동작한다 (그림만 빠진다)
 	for (size_t iKind = 0; iKind < HAZARD_KIND_COUNT; ++iKind)
@@ -823,18 +856,29 @@ void CSimulationTool::Reload_HazardVisuals()
 
 			// 모든 프레임을 합친 그림 영역 (피벗 기준). 프레임 월드(1x1 사각형을 놓는 행렬)의 네 모서리로 잰다
 			float fMinX = FLT_MAX, fMinY = FLT_MAX, fMaxX = -FLT_MAX, fMaxY = -FLT_MAX;
+			int32 iLargestFrame = -1;		// 그림 영역이 가장 큰 프레임 (바탕 기본 프레임)
+			float fLargestArea = -1.f;
 			for (int32 iFrame = 0; iFrame < tVisual.iFrameCount; ++iFrame)
 			{
 				TOOL_SPRITE_DRAW tDraw{};
 				if (!pSet->Build_DrawCmd(iFrame, 0.f, 0.f, false, tDraw))
 					continue;
 				const XMMATRIX matWorld = XMLoadFloat4x4(&tDraw.matWorld);
-				for (const XMFLOAT2& vCorner : { XMFLOAT2(-0.5f, -0.5f), XMFLOAT2(0.5f, 0.5f) })
+				XMFLOAT3 arrPoints[2]{};
+				for (size_t iCorner = 0; iCorner < 2; ++iCorner)
 				{
-					XMFLOAT3 vPoint{};
-					XMStoreFloat3(&vPoint, XMVector3TransformCoord(XMVectorSet(vCorner.x, vCorner.y, 0.f, 1.f), matWorld));
+					const float fCorner = 0 == iCorner ? -0.5f : 0.5f;
+					XMFLOAT3& vPoint = arrPoints[iCorner];
+					XMStoreFloat3(&vPoint, XMVector3TransformCoord(XMVectorSet(fCorner, fCorner, 0.f, 1.f), matWorld));
 					fMinX = (std::min)(fMinX, vPoint.x);	fMaxX = (std::max)(fMaxX, vPoint.x);
 					fMinY = (std::min)(fMinY, vPoint.y);	fMaxY = (std::max)(fMaxY, vPoint.y);
+				}
+				// 같은 크기면 뒤 프레임 (원작 바탕은 끝으로 갈수록 채워진 그림이 많다)
+				const float fArea = fabsf((arrPoints[1].x - arrPoints[0].x) * (arrPoints[1].y - arrPoints[0].y));
+				if (fArea >= fLargestArea)
+				{
+					fLargestArea = fArea;
+					iLargestFrame = iFrame;
 				}
 			}
 			if (fMinX > fMaxX)
@@ -845,9 +889,13 @@ void CSimulationTool::Reload_HazardVisuals()
 			tVisual.vAreaMin = Shared::VEC2{ fMinX, fMinY };
 			tVisual.vAreaMax = Shared::VEC2{ fMaxX, fMaxY };
 
-			// 기본값은 처음 읽을 때만 (사용자가 맞춘 값을 다시 읽기로 덮지 않는다)
-			if (tVisual.vTexHalf.fX > 0.f)
+			// 기본값은 IMG가 바뀌었을 때만 (사용자가 맞춘 값을 다시 읽기로 덮지 않는다)
+			if (tVisual.strLoadedImg == tVisual.strImg)
 				continue;
+			tVisual.strLoadedImg = tVisual.strImg;
+			tVisual.bAdditive = Is_AdditiveImgName(tVisual.strImg);
+			// [임시] 바탕은 가장 큰 프레임 (마지막 프레임이 사라지는 장면인 IMG가 있다: box_n1)
+			tVisual.iFixedFrame = iLargestFrame;
 			const float fWidth = fMaxX - fMinX;
 			const float fHeight = fMaxY - fMinY;
 			// 중심 보정: 그림 영역 가운데를 모양 중심으로 (피벗이 캔버스 가운데라 그림과 어긋나는 IMG가 있다)
@@ -998,8 +1046,13 @@ void CSimulationTool::Draw_HazardSprite(ImDrawList* pDrawList, const CAnimSprite
 
 	// 격자를 ImGui로 덮어 그리므로 텍스처도 같은 층(ImDrawList)에 그린다. 회전·누름은 사각형 네 점으로 표현된다
 	const ImU32 iTint = IM_COL32(255, 255, 255, static_cast<int32>(std::clamp(fAlpha, 0.f, 1.f) * 255.f));
+	const bool bAdditive = tVisual.bAdditive && nullptr != m_pAdditiveBlend;
+	if (bAdditive)
+		pDrawList->AddCallback(Set_ImGuiBlendState, m_pAdditiveBlend.Get());
 	pDrawList->AddImageQuad(ImTextureRef(reinterpret_cast<ImTextureID>(tDraw.pSRV)),
 		arrScreen[0], arrScreen[1], arrScreen[2], arrScreen[3], arrUV[0], arrUV[1], arrUV[2], arrUV[3], iTint);
+	if (bAdditive)
+		pDrawList->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
 }
 
 void CSimulationTool::Draw_HazardOutline(ImDrawList* pDrawList, const Shared::HAZARD_GEOMETRY& tGeometry, ImU32 iColor) const
