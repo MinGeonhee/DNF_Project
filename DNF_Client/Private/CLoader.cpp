@@ -20,6 +20,7 @@
 #include "PlayerClipTable.h"
 #include "CRemotePlayer.h"
 #include "CPiuArena.h"
+#include "PiuVisual.h"
 
 USING(Client)
 USING(Engine)
@@ -266,6 +267,22 @@ HRESULT CLoader::Loading_Title()
 			continue;
 		}
 		if (FAILED(m_pGameManager->ResourceManager_Add_Resource(wstring(L"SpriteSheet_") + pHazardImg, pHazardSheet)))
+			return E_FAIL;
+	}
+
+	/* 피우 본체와 이펙트 시트 (PiuVisual). 원작 리소스라 커밋하지 않음 : 없으면 건너뛰고 CPiuArena가 색 도형으로 그림 */
+	vector<pair<wstring, wstring>> vecPiuSheets{ { PiuVisual::BODY_DIR, PiuVisual::BODY_IMG } };
+	for (const wchar_t* pEffectImg : PiuVisual::EFFECT_IMGS)
+		vecPiuSheets.emplace_back(PiuVisual::EFFECT_DIR, pEffectImg);
+	for (const auto& [wstrDir, wstrImg] : vecPiuSheets)
+	{
+		CSpriteSheet* pPiuSheet = Create_SpriteSheet(m_pDevice, m_pDeviceContext, wstrDir + wstrImg + L".sprite.json");
+		if (nullptr == pPiuSheet)
+		{
+			OutputDebugStringW((L"CLoader::Loading_Title, 피우 그림 없음 (건너뜀). img: " + wstrImg + L"\n").c_str());
+			continue;
+		}
+		if (FAILED(m_pGameManager->ResourceManager_Add_Resource(PiuVisual::Sheet_Tag(wstrImg), pPiuSheet)))
 			return E_FAIL;
 	}
 
