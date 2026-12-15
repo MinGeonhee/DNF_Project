@@ -1269,6 +1269,9 @@ namespace
 		ImGui::SameLine();
 		ImGui::Checkbox("채움", &tUI.bShowFill);
 		ImGui::SameLine();
+		ImGui::Checkbox("진행 채움", &tUI.bShowProgress);
+		ImGui::SetItemTooltip("사각형·직선: 가운데 선에서 폭이 퍼짐 / 원: 중심에서 바깥으로 / 고리: 안쪽 원에서 바깥으로 / 부채꼴: 중심에서 끝까지");
+		ImGui::SameLine();
 		ImGui::Checkbox("판정 외곽선", &tUI.bShowOutline);
 		ImGui::SameLine();
 		ImGui::Checkbox("미리보기 장판", &tUI.bShowPreview);
@@ -1285,7 +1288,7 @@ namespace
 		ImGui::Text("%s 그림 (Resource/Effect/Hazard/<이름>.sprite.json)", Get_HazardKindName(vecPresets[iPreset].eKind));
 		Draw_HazardVisualRow("바탕", tUI.arrKinds[iKind].tBack, true, fFont);
 		Draw_HazardVisualRow("채움", tUI.arrKinds[iKind].tFill, false, fFont);
-		ImGui::TextDisabled("채움 프레임 = 경과 / 경고 틱 × (프레임 수 − 1) 내림. Active면 마지막, Finished면 그리지 않는다");
+		ImGui::TextDisabled("진행도 = 경과 / 경고 틱 (Active면 1). 진행 채움은 이만큼 자라고, 채움 그림은 이 비율로 프레임을 넘긴다");
 	}
 }
 

@@ -21,14 +21,14 @@ namespace
 
 	// 장판 텍스처 폴더 (실행 위치 Default 기준. 원작 리소스라 커밋하지 않는다)
 	constexpr const wchar_t*	HAZARD_RESOURCE_DIR = L"../../Resource/Effect/Hazard/";
-	// [임시] 종류별 바탕·채움 IMG (HAZARD_KIND 순서). 사용자 지시로 warning 계열 경고 그림 하나를 채움(진행 프레임)으로 쓴다.
-	// 바탕은 비운다 (""). 고리 전용 warning 그림이 없어 고리도 원 그림을 쓴다 (안쪽 안전지대는 외곽선으로만 보인다)
+	// [임시] 종류별 바탕·채움 IMG (HAZARD_KIND 순서). 사용자 지시로 warning 계열 경고 그림을 바탕(전체 범위)으로 쓴다.
+	// 진행은 그림 대신 진행 채움(모양 다각형)으로 보여 주므로 채움 그림은 비운다 (""). 고리 전용 warning 그림이 없어 고리도 원 그림을 쓴다
 	constexpr const char*	HAZARD_DEFAULT_IMGS[][2] = {
-		{ "",	"warningfloor_circle1000" },	// Circle
-		{ "",	"warningfloor_circle1000" },	// Ring
-		{ "",	"warningfloor_rectangle500" },	// Box
-		{ "",	"warningfloor_thin_line" },		// Line
-		{ "",	"base_warning_sector" },		// Sector
+		{ "warningfloor_circle1000",	"" },	// Circle
+		{ "warningfloor_circle1000",	"" },	// Ring
+		{ "warningfloor_rectangle500",	"" },	// Box
+		{ "warningfloor_thin_line",		"" },	// Line
+		{ "base_warning_sector",		"" },	// Sector
 	};
 
 	// [임시] IMG별 기본값 (대응표 대신). 0 = 그림 영역에서 자동
@@ -114,6 +114,7 @@ namespace
 	constexpr ImU32			COLOR_HIT_TEXT		= IM_COL32(255, 220, 60, 255);
 	constexpr ImU32			COLOR_HAZARD_OUTLINE	= IM_COL32(80, 255, 255, 255);	// 판정 외곽선 (SharedLib 상수 k)
 	constexpr ImU32			COLOR_HAZARD_CENTER		= IM_COL32(80, 255, 255, 160);
+	constexpr ImU32			COLOR_HAZARD_PROGRESS	= IM_COL32(230, 30, 30, 120);	// 진행 채움 (원작처럼 붉게 차오름)
 	constexpr ImU32			COLOR_HAZARD_DUMMY_HIT	= IM_COL32(255, 70, 70, 255);	// 더미가 장판과 겹침
 	constexpr ImU32			COLOR_HAZARD_DUMMY_SAFE	= IM_COL32(80, 230, 80, 255);
 
@@ -1020,13 +1021,24 @@ void CSimulationTool::Draw_HazardShape(ImDrawList* pDrawList, const Shared::HAZA
 		Draw_HazardSprite(pDrawList, m_arrHazardSets[iKind][0], tKind.tBack, iFrame, tGeometry, fAlpha);
 	}
 
-	// 채움: Warning이면 경과 비율로 프레임, Active면 마지막
+	// 진행도: Warning이면 경과 / 경고 틱, Active면 1
+	float fProgress = 1.f;
+	if (Shared::HAZARD_PHASE::Warning == ePhase && tHazard.iWarnTicks > 0)
+		fProgress = (std::clamp)(static_cast<float>(iElapsed) / static_cast<float>(tHazard.iWarnTicks), 0.f, 1.f);
+
+	// 진행 채움: 모양 안이 진행도만큼 자란다
+	if (m_tHazardUI.bShowProgress)
+	{
+		const ImU32 iColor = (COLOR_HAZARD_PROGRESS & ~IM_COL32_A_MASK)
+			| (static_cast<ImU32>(static_cast<float>((COLOR_HAZARD_PROGRESS & IM_COL32_A_MASK) >> IM_COL32_A_SHIFT) * std::clamp(fAlpha, 0.f, 1.f)) << IM_COL32_A_SHIFT);
+		Draw_HazardProgress(pDrawList, tGeometry, fProgress, iColor);
+	}
+
+	// 채움 그림: 진행도로 프레임을 넘긴다 (Active면 마지막)
 	if (m_tHazardUI.bShowFill && tKind.tFill.iFrameCount > 0)
 	{
 		const int32 iLast = tKind.tFill.iFrameCount - 1;
-		int32 iFrame = iLast;
-		if (Shared::HAZARD_PHASE::Warning == ePhase && tHazard.iWarnTicks > 0)
-			iFrame = static_cast<int32>(static_cast<float>(iElapsed) / static_cast<float>(tHazard.iWarnTicks) * static_cast<float>(iLast));
+		const int32 iFrame = static_cast<int32>(fProgress * static_cast<float>(iLast));
 		Draw_HazardSprite(pDrawList, m_arrHazardSets[iKind][1], tKind.tFill, (std::clamp)(iFrame, 0, iLast), tGeometry, fAlpha);
 	}
 
@@ -1155,6 +1167,73 @@ void CSimulationTool::Draw_HazardOutline(ImDrawList* pDrawList, const Shared::HA
 		break;
 	}
 	pDrawList->AddCircleFilled(fnToScreen(Shared::VEC2{}), 3.f, COLOR_HAZARD_CENTER);
+}
+
+void CSimulationTool::Draw_HazardProgress(ImDrawList* pDrawList, const Shared::HAZARD_GEOMETRY& tGeometry, float fProgress, ImU32 iColor) const
+{
+	if (fProgress <= 0.f)
+		return;
+
+	// 정규화 공간 점 → 월드 (SharedLib 역변환) → 화면. 외곽선과 같은 변환이라 테두리와 정확히 맞는다
+	auto fnToScreen = [this, &tGeometry](const Shared::VEC2& vNormalized)
+	{
+		return World_To_Screen(tGeometry.vCenter + Shared::From_FloorSpace(vNormalized));
+	};
+	auto fnPolar = [](float fAngle, float fRadius) { return Shared::VEC2{ cosf(fAngle) * fRadius, sinf(fAngle) * fRadius }; };
+
+	// 조각(삼각형·사각형)을 이어 붙이므로 경계에 안티에일리어싱 줄이 생기지 않게 잠깐 끈다
+	const ImDrawListFlags eOldFlags = pDrawList->Flags;
+	pDrawList->Flags &= ~ImDrawListFlags_AntiAliasedFill;
+
+	// 띠 하나: 반지름 fInner ~ fOuter, 각도 fStart ~ fStart + fSweep (fInner = 0이면 부채 조각)
+	auto fnFillBand = [&](float fInner, float fOuter, float fStart, float fSweep, int32 iSegments)
+	{
+		for (int32 i = 0; i < iSegments; ++i)
+		{
+			const float fA0 = fStart + fSweep * static_cast<float>(i) / static_cast<float>(iSegments);
+			const float fA1 = fStart + fSweep * static_cast<float>(i + 1) / static_cast<float>(iSegments);
+			const ImVec2 vOuter0 = fnToScreen(fnPolar(fA0, fOuter));
+			const ImVec2 vOuter1 = fnToScreen(fnPolar(fA1, fOuter));
+			if (fInner <= 0.f)
+				pDrawList->AddTriangleFilled(fnToScreen(Shared::VEC2{}), vOuter0, vOuter1, iColor);
+			else
+				pDrawList->AddQuadFilled(fnToScreen(fnPolar(fA0, fInner)), vOuter0, vOuter1, fnToScreen(fnPolar(fA1, fInner)), iColor);
+		}
+	};
+
+	switch (tGeometry.eShape)
+	{
+	case Shared::HAZARD_SHAPE::Circle:
+		// 중심에서 바깥으로
+		fnFillBand(0.f, tGeometry.fRadius * fProgress, 0.f, 2.f * Shared::PI, HAZARD_OUTLINE_SEGMENTS);
+		break;
+	case Shared::HAZARD_SHAPE::Ring:
+		// 안쪽 원(안전지대 경계)에서 바깥 원으로
+		fnFillBand(tGeometry.fInnerRadius, tGeometry.fInnerRadius + (tGeometry.fRadius - tGeometry.fInnerRadius) * fProgress,
+			0.f, 2.f * Shared::PI, HAZARD_OUTLINE_SEGMENTS);
+		break;
+	case Shared::HAZARD_SHAPE::Rect:
+	{
+		// 축 방향 길이는 그대로, 가운데 선에서 폭이 양옆으로 퍼진다
+		const Shared::VEC2 vNormal{ -tGeometry.vAxis.fY, tGeometry.vAxis.fX };
+		const Shared::VEC2 vU = tGeometry.vAxis * tGeometry.vHalfSize.fX;
+		const Shared::VEC2 vV = vNormal * (tGeometry.vHalfSize.fY * fProgress);
+		pDrawList->AddQuadFilled(fnToScreen(vU + vV), fnToScreen(vU - vV), fnToScreen(vU * -1.f - vV), fnToScreen(vU * -1.f + vV), iColor);
+		break;
+	}
+	case Shared::HAZARD_SHAPE::Sector:
+	{
+		// 중심(시작)에서 호(끝)까지 반지름이 자란다
+		const float fAxisAngle = atan2f(tGeometry.vAxis.fY, tGeometry.vAxis.fX);
+		fnFillBand(0.f, tGeometry.fRadius * fProgress, fAxisAngle - tGeometry.fHalfAngleRad, 2.f * tGeometry.fHalfAngleRad,
+			HAZARD_OUTLINE_SEGMENTS / 2);
+		break;
+	}
+	default:
+		break;
+	}
+
+	pDrawList->Flags = eOldFlags;
 }
 
 void CSimulationTool::Free()

@@ -79,6 +79,8 @@ private:
 	// 텍스처 프레임 하나를 판정 모양에 맞춰 바닥처럼 눌러 그린다 (프레임 → 크기 → 축 회전 → 세로 k배 → 중심)
 	void					Draw_HazardSprite(ImDrawList* pDrawList, const CAnimSpriteSet* pSet, const HAZARD_VISUAL_UI& tVisual,
 								int32 iFrame, const Shared::HAZARD_GEOMETRY& tGeometry, float fAlpha) const;
+	// 진행 채움: 진행도 fProgress(0~1)만큼 모양 안을 반투명으로 채운다. 점 변환은 외곽선과 같다
+	void					Draw_HazardProgress(ImDrawList* pDrawList, const Shared::HAZARD_GEOMETRY& tGeometry, float fProgress, ImU32 iColor) const;
 	// 판정 외곽선: 정규화 공간에서 테두리 점을 찍어 SharedLib From_FloorSpace로 월드로 되돌린다
 	void					Draw_HazardOutline(ImDrawList* pDrawList, const Shared::HAZARD_GEOMETRY& tGeometry, ImU32 iColor) const;
 
