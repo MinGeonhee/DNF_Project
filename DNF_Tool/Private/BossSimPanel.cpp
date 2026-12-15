@@ -351,7 +351,7 @@ namespace
 	constexpr ImU32			COLOR_TL_CURSOR		= IM_COL32(230, 80, 70, 255);	// 지금 경과 틱
 
 	// 액션 종류 이름 (ACTION_DATA의 variant 순서)
-	constexpr const char*	ACTION_TYPE_NAMES[]	= { "로그", "순간이동", "추적", "지점 이동", "이동 정지" };
+	constexpr const char*	ACTION_TYPE_NAMES[]	= { "로그", "순간이동", "추적", "지점 이동", "이동 정지", "장판 생성" };
 	static_assert(std::size(ACTION_TYPE_NAMES) == std::variant_size_v<Shared::ACTION_DATA>, "액션 종류 이름 수가 ACTION_DATA와 다르다");
 
 	// 종류를 바꾸면 그 종류의 기본값으로 바꾼다 (속도 0은 변환에서 거부되므로 쓸 수 있는 값으로)
@@ -363,6 +363,8 @@ namespace
 		case 2:		return Shared::CHASE_ACTION{ 300.f, 0.f, 0 };
 		case 3:		return Shared::MOVE_TO_ACTION{ Shared::MOVE_TARGET{}, 200.f, 0 };
 		case 4:		return Shared::STOP_MOVE_ACTION{};
+		case 5:		return Shared::SPAWN_HAZARD_ACTION{ "circle", Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::Self, {} },
+						Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::NearestPlayer, {} }, Shared::VISIBLE_ALL };
 		default:	return Shared::LOG_ACTION{ "새 액션" };
 		}
 	}
@@ -408,9 +410,10 @@ namespace
 	}
 
 	// 액션 종류별 인자. 나머지를 전부 받는 람다를 두지 않는다 (종류가 늘면 컴파일 오류로 알 수 있게)
-	bool Edit_ActionArgs(Shared::ACTION_DATA& tData, float fFont)
+	// vecPresets: 장판 생성 액션의 프리셋 콤보 (편집본의 ID)
+	bool Edit_ActionArgs(Shared::ACTION_DATA& tData, float fFont, const std::vector<Shared::HAZARD_PRESET>& vecPresets)
 	{
-		return std::visit([fFont](auto& tAction) -> bool
+		return std::visit([fFont, &vecPresets](auto& tAction) -> bool
 		{
 			using T = std::decay_t<decltype(tAction)>;
 			if constexpr (std::is_same_v<T, Shared::LOG_ACTION>)
@@ -439,6 +442,37 @@ namespace
 			{
 				ImGui::TextDisabled("(인자 없음)");
 				return false;
+			}
+			else if constexpr (std::is_same_v<T, Shared::SPAWN_HAZARD_ACTION>)
+			{
+				bool bChanged = false;
+				ImGui::SetNextItemWidth(fFont * 6.f);
+				if (ImGui::BeginCombo("##Preset", tAction.strPresetId.c_str()))
+				{
+					for (const Shared::HAZARD_PRESET& tPreset : vecPresets)
+					{
+						if (ImGui::Selectable(tPreset.strId.c_str(), tPreset.strId == tAction.strPresetId))
+						{
+							tAction.strPresetId = tPreset.strId;
+							bChanged = true;
+						}
+					}
+					ImGui::EndCombo();
+				}
+				// 위치·목표가 같은 위젯이라 ID를 나눈다
+				ImGui::SameLine();
+				ImGui::TextUnformatted("위치");
+				ImGui::SameLine();
+				ImGui::PushID("Pos");
+				bChanged |= Edit_MoveTarget(tAction.tPos, fFont);
+				ImGui::PopID();
+				ImGui::SameLine();
+				ImGui::TextUnformatted("목표");
+				ImGui::SameLine();
+				ImGui::PushID("Target");
+				bChanged |= Edit_MoveTarget(tAction.tTarget, fFont);
+				ImGui::PopID();
+				return bChanged;
 			}
 			else
 				static_assert(sizeof(T) == 0, "처리하지 않은 액션 종류");
@@ -518,7 +552,7 @@ namespace
 				}
 
 				ImGui::TableNextColumn();
-				bChanged |= Edit_ActionArgs(tAction.data, fFont);
+				bChanged |= Edit_ActionArgs(tAction.data, fFont, rState.Get_HazardPresets());
 
 				ImGui::TableNextColumn();
 				if (ImGui::SmallButton("삭제"))
@@ -949,6 +983,256 @@ namespace
 	}
 }
 
+namespace
+{
+	// ---- tool-hazard 2단계: 장판 ----
+
+	bool Drag_Ms(const char* pLabel, uint32& iMs, float fWidth)
+	{
+		int32 iValue = static_cast<int32>(iMs);
+		ImGui::SetNextItemWidth(fWidth);
+		if (!ImGui::DragInt(pLabel, &iValue, 1.f, 0, 600000))
+			return false;
+		iMs = static_cast<uint32>((std::max)(iValue, 0));
+		return true;
+	}
+
+	// 프리셋 한 줄의 크기 칸 (종류에 맞는 것만). 바뀌면 true. 값 검사는 표(CHazardTable::Create)가 한다
+	bool Edit_HazardSize(Shared::HAZARD_PRESET& tPreset, float fFont)
+	{
+		auto fnDrag = [fFont](const char* pLabel, float& fValue)
+		{
+			ImGui::SetNextItemWidth(fFont * 3.5f);
+			return ImGui::DragFloat(pLabel, &fValue, 1.f, 0.f, 0.f, "%.0f");
+		};
+
+		bool bChanged = false;
+		switch (tPreset.eKind)
+		{
+		case Shared::HAZARD_KIND::Circle:
+			bChanged |= fnDrag("반지름", tPreset.fRadius);
+			break;
+		case Shared::HAZARD_KIND::Ring:
+			bChanged |= fnDrag("안", tPreset.fInnerRadius);
+			ImGui::SameLine();
+			bChanged |= fnDrag("바깥", tPreset.fRadius);
+			break;
+		case Shared::HAZARD_KIND::Box:
+			bChanged |= fnDrag("반길이", tPreset.vHalfSize.fX);
+			ImGui::SameLine();
+			bChanged |= fnDrag("반폭", tPreset.vHalfSize.fY);
+			break;
+		case Shared::HAZARD_KIND::Line:
+			bChanged |= fnDrag("반폭", tPreset.fHalfWidth);
+			break;
+		case Shared::HAZARD_KIND::Sector:
+			bChanged |= fnDrag("반지름", tPreset.fRadius);
+			ImGui::SameLine();
+			bChanged |= fnDrag("반각", tPreset.fHalfAngleDeg);
+			break;
+		default:
+			break;
+		}
+		return bChanged;
+	}
+
+	void Draw_HazardPresetSection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("프리셋 (장판 표)");
+		const float fFont = ImGui::GetFontSize();
+
+		std::vector<Shared::HAZARD_PRESET> vecCopy = rState.Get_HazardPresets();
+		bool bChanged = false;
+		const ImGuiTableFlags eFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
+		if (ImGui::BeginTable("##HazardPresets", 6, eFlags))
+		{
+			ImGui::TableSetupColumn("보기");
+			ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed, fFont * 6.f);
+			ImGui::TableSetupColumn("종류");
+			ImGui::TableSetupColumn("크기 (정규화 공간)");
+			ImGui::TableSetupColumn("경고ms", ImGuiTableColumnFlags_WidthFixed, fFont * 4.f);
+			ImGui::TableSetupColumn("활성ms", ImGuiTableColumnFlags_WidthFixed, fFont * 4.f);
+			ImGui::TableHeadersRow();
+
+			for (size_t i = 0; i < vecCopy.size(); ++i)
+			{
+				Shared::HAZARD_PRESET& tPreset = vecCopy[i];
+				ImGui::PushID(static_cast<int32>(i));
+				ImGui::TableNextRow();
+
+				ImGui::TableNextColumn();
+				if (ImGui::RadioButton("##Pick", rState.Get_HazardPresetIndex() == i))
+					rState.Select_HazardPreset(i);
+
+				ImGui::TableNextColumn();
+				bChanged |= Input_String("##ID", tPreset.strId, -FLT_MIN);
+
+				ImGui::TableNextColumn();
+				ImGui::TextUnformatted(Get_HazardKindName(tPreset.eKind));	// 종류마다 하나씩이라 종류는 고정
+
+				ImGui::TableNextColumn();
+				bChanged |= Edit_HazardSize(tPreset, fFont);
+
+				ImGui::TableNextColumn();
+				bChanged |= Drag_Ms("##Warn", tPreset.iWarnMs, -FLT_MIN);
+				ImGui::TableNextColumn();
+				bChanged |= Drag_Ms("##Active", tPreset.iActiveMs, -FLT_MIN);
+
+				ImGui::PopID();
+			}
+			ImGui::EndTable();
+		}
+		if (bChanged)
+			rState.Modify_HazardPresets([&vecCopy](std::vector<Shared::HAZARD_PRESET>& vecPresets) { vecPresets = std::move(vecCopy); });
+
+		if (ImGui::Button("표 다시 만들기"))
+			rState.Rebuild_HazardTable();
+		ImGui::SameLine();
+		if (ImGui::Button("기본값"))
+			rState.Restore_DefaultHazardPresets();
+		ImGui::SameLine();
+		ImGui::TextDisabled("(방도 다시 만든다: 참가·보스가 사라진다)");
+
+		if (rState.Is_HazardPresetsDirty())
+			ImGui::TextColored(ImColor(COLOR_WARN_TEXT), "편집 내용이 표에 반영되지 않음 (표 다시 만들기)");
+		if (!rState.Get_HazardTableError().empty())
+			ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "표 생성 실패: %s", rState.Get_HazardTableError().c_str());
+		else if (nullptr != rState.Get_HazardTable())
+			ImGui::Text("표: 프리셋 %zu개, 틱 길이 %ums (방과 같은 값)", rState.Get_HazardPresets().size(), rState.Get_HazardTableTickMs());
+	}
+
+	void Draw_HazardPlaceSection(CBossSimState& rState, HAZARD_DRAW_UI& tUI)
+	{
+		ImGui::SeparatorText("배치");
+		ImGui::Checkbox("장면 클릭으로 배치", &tUI.bPlaceByClick);
+		ImGui::SameLine();
+		ImGui::TextDisabled("(왼쪽 = 위치, Shift+왼쪽 = 목표. 켜 있는 동안 장면의 다른 클릭 조작은 쉰다)");
+
+		const float fFont = ImGui::GetFontSize();
+		Shared::VEC2 vPos = rState.Get_HazardPos();
+		ImGui::SetNextItemWidth(fFont * 10.f);
+		if (ImGui::DragFloat2("위치", &vPos.fX, 1.f, 0.f, 0.f, "%.1f"))
+			rState.Set_HazardPos(vPos);
+		Shared::VEC2 vTarget = rState.Get_HazardTarget();
+		ImGui::SetNextItemWidth(fFont * 10.f);
+		if (ImGui::DragFloat2("목표 (직선 끝점·부채꼴 방향)", &vTarget.fX, 1.f, 0.f, 0.f, "%.1f"))
+			rState.Set_HazardTarget(vTarget);
+
+		const std::optional<Shared::HAZARD_GEOMETRY>& optGeometry = rState.Get_HazardGeometry();
+		if (!optGeometry.has_value())
+		{
+			ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "모양 없음: %s", rState.Get_HazardGeometryError().c_str());
+			return;
+		}
+		const Shared::HAZARD_GEOMETRY& tGeometry = *optGeometry;
+		ImGui::Text("중심 (%.1f, %.1f)  축 (%.3f, %.3f)  반지름 %.1f / 안 %.1f  반크기 (%.1f, %.1f)  반각 %.1f도",
+			tGeometry.vCenter.fX, tGeometry.vCenter.fY, tGeometry.vAxis.fX, tGeometry.vAxis.fY,
+			tGeometry.fRadius, tGeometry.fInnerRadius, tGeometry.vHalfSize.fX, tGeometry.vHalfSize.fY,
+			tGeometry.fHalfAngleRad * 180.f / Shared::PI);
+	}
+
+	void Draw_HazardProgressSection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("진행");
+		const Shared::COMPILED_HAZARD* pHazard = rState.Find_SelectedHazard();
+
+		if (ImGui::Button("처음으로"))
+			rState.Restart_HazardPreview();
+		ImGui::SameLine();
+		if (ImGui::Button("한 틱"))
+			rState.Step_HazardPreview();
+		ImGui::SameLine();
+		if (ImGui::Button(rState.Is_HazardPlaying() ? "정지" : "재생"))
+		{
+			// 끝난 뒤 재생을 누르면 처음부터
+			if (!rState.Is_HazardPlaying() && pHazard
+				&& Shared::HAZARD_PHASE::Finished == Shared::Get_HazardPhase(*pHazard, rState.Get_HazardElapsed()))
+				rState.Restart_HazardPreview();
+			rState.Set_HazardPlaying(!rState.Is_HazardPlaying());
+		}
+
+		if (nullptr == pHazard)
+		{
+			ImGui::TextDisabled("표에 없는 프리셋 (표 다시 만들기)");
+			return;
+		}
+		const uint32 iElapsed = rState.Get_HazardElapsed();
+		ImGui::Text("경과 %u틱  단계 %s  (경고 %u틱 + 활성 %u틱, 재타격 %u틱)", iElapsed,
+			Get_HazardPhaseName(Shared::Get_HazardPhase(*pHazard, iElapsed)),
+			pHazard->iWarnTicks, pHazard->iActiveTicks, pHazard->iRehitTicks);
+	}
+
+	void Draw_HazardVisualRow(const char* pLabel, HAZARD_VISUAL_UI& tVisual, bool bBack, float fFont)
+	{
+		ImGui::PushID(pLabel);
+		ImGui::TextUnformatted(pLabel);
+		ImGui::SameLine(fFont * 3.f);
+		Input_String("##Img", tVisual.strImg, fFont * 10.f);
+		ImGui::SameLine();
+		if (ImGui::Button("다시 읽기"))
+			tVisual.bReload = true;
+		ImGui::SameLine();
+		if (!tVisual.strError.empty())
+			ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "%s", tVisual.strError.c_str());
+		else
+			ImGui::Text("프레임 %d, 그림 영역 %.0f x %.0f", tVisual.iFrameCount,
+				tVisual.vAreaMax.fX - tVisual.vAreaMin.fX, tVisual.vAreaMax.fY - tVisual.vAreaMin.fY);
+
+		ImGui::Indent(fFont * 3.f);
+		ImGui::SetNextItemWidth(fFont * 8.f);
+		ImGui::DragFloat2("텍스처 반크기(px)", &tVisual.vTexHalf.fX, 0.5f, 0.f, 0.f, "%.1f");
+		ImGui::SetItemTooltip("원·고리·부채꼴: x = 반지름만 쓴다.\n사각형·직선: (축 방향 반길이, 반폭). 그림 회전을 적용한 뒤의 크기");
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(fFont * 4.f);
+		ImGui::DragFloat("회전(도)", &tVisual.fTexRotDeg, 1.f, -360.f, 360.f, "%.0f");
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(fFont * 8.f);
+		ImGui::DragFloat2("중심 보정(px)", &tVisual.vTexOffset.fX, 0.5f, 0.f, 0.f, "%.1f");
+		if (bBack)
+		{
+			ImGui::SameLine();
+			ImGui::SetNextItemWidth(fFont * 4.f);
+			ImGui::DragInt("프레임 (-1 = 마지막)", &tVisual.iFixedFrame, 0.2f, -1, (std::max)(tVisual.iFrameCount - 1, -1));
+		}
+		ImGui::Unindent(fFont * 3.f);
+		ImGui::PopID();
+	}
+
+	void Draw_HazardDrawSection(const CBossSimState& rState, HAZARD_DRAW_UI& tUI)
+	{
+		ImGui::SeparatorText("그리기 [임시]");
+		const float fFont = ImGui::GetFontSize();
+
+		ImGui::SetNextItemWidth(fFont * 10.f);
+		ImGui::SliderFloat("그리기 k (세로 누름)", &tUI.fDrawDepthScale, 0.1f, 1.f, "%.3f");
+		ImGui::SameLine();
+		if (ImGui::Button("상수로"))
+			tUI.fDrawDepthScale = Shared::FLOOR_DEPTH_SCALE;
+		if (fabsf(tUI.fDrawDepthScale - Shared::FLOOR_DEPTH_SCALE) > 0.0005f)
+			ImGui::TextColored(ImColor(COLOR_WARN_TEXT), "그리기 k ≠ 판정 k (%.3f): 그림과 외곽선이 일부러 어긋난다", Shared::FLOOR_DEPTH_SCALE);
+
+		ImGui::Checkbox("바탕", &tUI.bShowBack);
+		ImGui::SameLine();
+		ImGui::Checkbox("채움", &tUI.bShowFill);
+		ImGui::SameLine();
+		ImGui::Checkbox("판정 외곽선", &tUI.bShowOutline);
+
+		// 고른 프리셋 종류의 그림만 보여 준다
+		const size_t iPreset = rState.Get_HazardPresetIndex();
+		const std::vector<Shared::HAZARD_PRESET>& vecPresets = rState.Get_HazardPresets();
+		if (iPreset >= vecPresets.size())
+			return;
+		const size_t iKind = static_cast<size_t>(vecPresets[iPreset].eKind);
+		if (iKind >= tUI.arrKinds.size())
+			return;
+
+		ImGui::Text("%s 그림 (Resource/Effect/Hazard/<이름>.sprite.json)", Get_HazardKindName(vecPresets[iPreset].eKind));
+		Draw_HazardVisualRow("바탕", tUI.arrKinds[iKind].tBack, true, fFont);
+		Draw_HazardVisualRow("채움", tUI.arrKinds[iKind].tFill, false, fFont);
+		ImGui::TextDisabled("채움 프레임 = 경과 / 경고 틱 × (프레임 수 − 1) 내림. Active면 마지막, Finished면 그리지 않는다");
+	}
+}
+
 void Tool::Draw_BossSimWindow(const char* pWindowName, CBossSimState& rState)
 {
 	if (ImGui::Begin(pWindowName))
@@ -980,6 +1264,18 @@ void Tool::Draw_RoomEventWindow(const char* pWindowName, CBossSimState& rState)
 		Draw_RoomControlSection(rState);
 		Draw_RoomBossSection(rState);
 		Draw_RoomLogSection(rState);
+	}
+	ImGui::End();
+}
+
+void Tool::Draw_HazardWindow(const char* pWindowName, CBossSimState& rState, HAZARD_DRAW_UI& tUI)
+{
+	if (ImGui::Begin(pWindowName))
+	{
+		Draw_HazardPresetSection(rState);
+		Draw_HazardPlaceSection(rState, tUI);
+		Draw_HazardProgressSection(rState);
+		Draw_HazardDrawSection(rState, tUI);
 	}
 	ImGui::End();
 }

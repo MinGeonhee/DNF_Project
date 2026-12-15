@@ -1,13 +1,14 @@
 ﻿#pragma once
 
-#include "CPatternSelector.h"
-#include "CTimelineRunner.h"
-// [임시] RoomTypes.h(CRoom.h가 포함)가 std::numeric_limits<float>::max()를 괄호 없이 쓴다.
-// 툴 pch는 NOMINMAX 없이 Windows.h를 포함해 max 매크로와 충돌하므로 이 include만 감싼다
+// [임시] RoomTypes.h(PatternData.h·CRoom.h가 포함)가 std::numeric_limits<float>::max()를 괄호 없이 쓴다.
+// 툴 pch는 NOMINMAX 없이 Windows.h를 포함해 max 매크로와 충돌하므로 SharedLib include를 모두 감싼다
 // (SharedLib가 (std::numeric_limits<float>::max)()로 바뀌면 지운다. 작업 문서 SharedLib 요청)
 #pragma push_macro("max")
 #undef max
+#include "CPatternSelector.h"
+#include "CTimelineRunner.h"
 #include "CRoom.h"
+#include "CHazardTable.h"
 #pragma pop_macro("max")
 #include <array>
 #include <deque>
@@ -70,7 +71,11 @@ const char*	Get_BossStateName(Shared::BOSS_STATE eState);
 const char*	Get_CombatStateName(Shared::COMBAT_STATE eState);
 // 이동 목표 앵커 이름 (액션 문자열·시간표 편집 콤보 공용)
 const char*	Get_MoveAnchorName(Shared::MOVE_ANCHOR eAnchor);
-constexpr size_t	MOVE_ANCHOR_COUNT = 6;	// MOVE_ANCHOR 종류 수 (World ~ MapRandomSide)
+constexpr size_t	MOVE_ANCHOR_COUNT = 7;	// MOVE_ANCHOR 종류 수 (World ~ Self)
+// 장판 배치 방식 이름 (장판 창 표시 공용)
+const char*	Get_HazardKindName(Shared::HAZARD_KIND eKind);
+constexpr size_t	HAZARD_KIND_COUNT = 5;	// HAZARD_KIND 종류 수 (Circle ~ Sector)
+const char*	Get_HazardPhaseName(Shared::HAZARD_PHASE ePhase);
 // 시간표 액션 표시 문자열 (꺼낸 액션 기록·변환 결과 표 공용. 종류가 늘면 컴파일 오류가 나게 visit으로 만든다)
 std::string	Describe_TimelineAction(const Shared::ACTION_DATA& tData);
 
@@ -81,6 +86,7 @@ std::string	Describe_TimelineAction(const Shared::ACTION_DATA& tData);
 // 3단계: 방 이벤트 로그 (CRoom 생성 → 슬롯 참가/퇴장·틱 진행 → Drain_Events 기록)
 // 4단계: 보스 연결 (1·2단계 데이터로 BOSS_DATA → CBoss::Create → 방에 소환, 방 Step이 보스를 진행)
 // 5단계: 보스 이동 (이동 값·이동 액션 편집, 단일 패턴 검사 모드, 위치 궤적 기록. 그리기는 CSimulationTool)
+// tool-hazard: 장판 표(테스트 프리셋) 하나를 들고 방·보스에 같은 포인터로 빌려 준다. 미리보기는 모양·경과만 든다
 // 4단계에서 두 데이터를 묶어 보스에 넘기므로 한 상태 타입에 둔다
 class CBossSimState final
 {
@@ -88,6 +94,38 @@ public:
 	// 테스트 조건 등록, 기본 항목, 선택기 생성, 방 생성.
 	// pGrid는 방이 쓰는 격자 (소유하지 않는다. CSimulationState의 테스트 격자를 빌려 쓴다 → 이 상태보다 오래 살아야 한다)
 	void		Initialize(const Shared::CTileGrid* pGrid);
+
+	// ---- tool-hazard 2단계: 장판 표·미리보기 (모양·시간 단계 계산은 SharedLib. 툴은 배치와 경과만 든다) ----
+	const std::vector<Shared::HAZARD_PRESET>&	Get_HazardPresets() const	{ return m_vecHazardPresets; }
+	void		Modify_HazardPresets(const std::function<void(std::vector<Shared::HAZARD_PRESET>&)>& fnModify);
+	void		Restore_DefaultHazardPresets();		// 표는 다시 만들지 않는다 (dirty)
+	bool		Is_HazardPresetsDirty() const	{ return m_bHazardPresetsDirty; }
+	// 편집본으로 표를 다시 만든다. 방·보스가 표를 빌려 쓰므로 방도 다시 만든다 (참가·보스는 사라진다)
+	bool		Rebuild_HazardTable();
+	const Shared::CHazardTable*	Get_HazardTable() const	{ return m_optHazardTable ? &*m_optHazardTable : nullptr; }
+	const std::string&	Get_HazardTableError() const	{ return m_strHazardTableError; }
+
+	size_t		Get_HazardPresetIndex() const	{ return m_iHazardPreset; }
+	void		Select_HazardPreset(size_t iIndex);
+	// 고른 프리셋의 변환 결과. 표에 없으면(표를 다시 만들기 전에 ID를 바꿈) nullptr
+	const Shared::COMPILED_HAZARD*	Find_SelectedHazard() const;
+
+	Shared::VEC2	Get_HazardPos() const		{ return m_vHazardPos; }
+	Shared::VEC2	Get_HazardTarget() const	{ return m_vHazardTarget; }
+	void		Set_HazardPos(Shared::VEC2 vPos);			// 모양을 다시 만든다 (경과는 그대로)
+	void		Set_HazardTarget(Shared::VEC2 vTarget);	// Line 끝점, Sector 바라볼 곳
+	const std::optional<Shared::HAZARD_GEOMETRY>&	Get_HazardGeometry() const	{ return m_optHazardGeometry; }
+	const std::string&	Get_HazardGeometryError() const	{ return m_strHazardGeometryError; }
+
+	// 진행: 경과 틱만 센다. 단계(Warning/Active/Finished)는 Get_HazardPhase로 그때그때 구한다
+	void		Restart_HazardPreview()			{ m_iHazardElapsed = 0; m_fHazardAcc = 0.f; }
+	void		Step_HazardPreview()			{ ++m_iHazardElapsed; }
+	void		Set_HazardPlaying(bool bPlaying)	{ m_bHazardPlaying = bPlaying; m_fHazardAcc = 0.f; }
+	bool		Is_HazardPlaying() const		{ return m_bHazardPlaying; }
+	// 재생 중이면 표의 틱 길이마다 한 틱. Finished가 되면 스스로 멈춘다
+	void		Update_HazardPreview(float fTimeDelta);
+	uint32		Get_HazardElapsed() const		{ return m_iHazardElapsed; }
+	uint32		Get_HazardTableTickMs() const	{ return m_iHazardTableTickMs; }
 
 	// ---- 항목 편집 ----
 	// 편집본은 "다시 만들기" 전까지 선택기에 반영되지 않는다
@@ -236,6 +274,9 @@ private:
 	void		Apply_PlayerInput(uint8 iSlot);
 	void		Clear_BossTracking();
 	void		Push_BossTrail(Shared::VEC2 vPos, bool bTeleported);
+	// 편집본으로 표만 만든다 (방은 건드리지 않는다. 부르는 쪽이 방을 먼저 없앤다)
+	void		Build_HazardTableOnly();
+	void		Rebuild_HazardGeometry();
 	uint32		Elapsed_Since(uint32 iStartTick) const;
 
 private:
@@ -264,6 +305,21 @@ private:
 	bool									m_bTimelinePlaying{ false };
 	float									m_fTimelineAcc{ 0.f };		// 재생 시간 누적 (초)
 	std::vector<BOSS_TIMELINE_LOG>			m_vecTimelineLog;
+
+	// tool-hazard: 장판 표. 방·보스가 표 안의 프리셋을 포인터로 들고 있으므로 m_pRoom보다 먼저 선언한다 (더 오래 산다)
+	std::vector<Shared::HAZARD_PRESET>		m_vecHazardPresets;
+	bool									m_bHazardPresetsDirty{ false };
+	std::optional<Shared::CHazardTable>		m_optHazardTable;
+	std::string								m_strHazardTableError;
+	uint32									m_iHazardTableTickMs{ 33 };	// 표를 만든 틱 길이 (방 틱 길이와 같아야 한다)
+	size_t									m_iHazardPreset{ 0 };
+	Shared::VEC2							m_vHazardPos{ 300.f, 150.f };
+	Shared::VEC2							m_vHazardTarget{ 450.f, 200.f };
+	std::optional<Shared::HAZARD_GEOMETRY>	m_optHazardGeometry;
+	std::string								m_strHazardGeometryError;
+	uint32									m_iHazardElapsed{ 0 };
+	bool									m_bHazardPlaying{ false };
+	float									m_fHazardAcc{ 0.f };
 
 	// 3단계: 방
 	const Shared::CTileGrid*				m_pGrid{ nullptr };			// 빌린 것

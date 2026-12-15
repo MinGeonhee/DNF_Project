@@ -13,8 +13,8 @@
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 1 | 뜯기: Packer 탭으로 장판 IMG를 sprite.json + PNG로 내보내고 Animation 탭에서 확인. Ver5 첫 실전 검증 | 완료 (2026-12-15). 21개 전부 성공, 코드 변경 없음. 아래 "1단계 결과" |
-| 2 | 미리보기: Simulation 탭 "장판" 창. 프리셋을 골라 텍스처를 바닥처럼 눌러 그리기 (회전, 세로 k배), 진행도에 따라 프레임 넘김 | 대기 (C1·C2 머지 후) |
-| 3 | 판정 겹쳐 보기: 판정 외곽선, 더미 판정 색, 텍스처 크기 대응표 기록 | 대기 |
+| 2 | 미리보기: Simulation 탭 "장판" 창. 프리셋을 골라 텍스처를 바닥처럼 눌러 그리기 (회전, 세로 k배), 진행도에 따라 프레임 넘김 | 완료 (2026-12-15, Debug·Release 빌드). 판정 외곽선도 같이 넣음. 화면 확인은 사용자 (확인 목록 2·4·5·8) |
+| 3 | 판정 겹쳐 보기: 판정 외곽선, 더미 판정 색, 텍스처 크기 대응표 기록 | 외곽선 완료(2단계). 더미 색은 4단계와 같이, 대응표는 마지막 |
 | 4 | 방 연결: 장판 표를 방·보스에 넘기고, 시간표에 장판 생성 액션, 방 이벤트 `HAZARD_SPAWNED`/`HAZARD_CANCELLED`로 그리기·판정 | 대기 (SharedLib C1~C4 머지 후) |
 
 단계마다 멈추고 보고한다 (CLAUDE.md 5절).
@@ -24,7 +24,8 @@
 - **작성 권한**: 코드는 DNF_Tool뿐. SharedLib는 리뷰만 한다 (`SHARED.md` 1절). SharedLib에 필요한 것은 아래 "SharedLib 요청"으로 남긴다.
 - **계산은 SharedLib만 한다.** 판정(`Is_OverlapHazard`, `Is_HitByHazard`), 시간 단계(`Get_HazardPhase`), 모양 만들기(`Make_LineRect`, `Make_Sector`, 3단계 이후 `Build_HazardGeometry`)는 부르기만 한다. 툴은 그리기 변환(행렬)과 표시만 한다.
 - **원작 리소스는 커밋하지 않는다.** 출력 폴더는 `Resource/Effect/Hazard/`. 지금 `.gitignore`는 `Resource/Character/`, `Resource/Avatar/`만 무시한다. `Resource/Effect/` 무시 줄 추가는 **사용자 승인 후** 한다 (승인 전에는 출력만 하고 `git add`하지 않는다).
-- **스프라이트 렌더러**: `CToolSpriteRenderer`는 Animation·Character 탭이 각자 소유한다. Simulation 탭도 같은 방식으로 하나 소유한다 (셸로 옮기는 정리는 이번에 하지 않는다).
+- **스프라이트 렌더러**: `CToolSpriteRenderer`는 Animation·Character 탭이 각자 소유한다. ~~Simulation 탭도 같은 방식으로 하나 소유한다~~
+  - **변경 (2026-12-15, 2단계)**: Simulation 장면은 격자·질의를 ImGui `ImDrawList`로 불투명하게 덮어 그린다. 렌더러(백버퍼)로 그리면 장판이 격자 밑에 깔려 안 보인다. 그래서 장판 텍스처는 같은 층에 `ImDrawList::AddImageQuad`(사각형 네 점 + UV)로 그린다. 변환 행렬은 아래 2단계 그대로이고, 네 모서리만 화면 좌표로 바꿔 넘긴다. 시트 읽기는 `CAnimSpriteSet`을 재사용한다 (새 파일·vcxproj 변경 없음).
 - 이번에 빼는 것: 이펙트 합성 방식(dodge 등 `_d` 레이어의 더하기 합성) 재현, 클라이언트 그리기 코드, 장판 프리셋 JSON 파일.
 
 ## 확인된 사실 (2026-12-14, Claude가 NPK 헤더를 직접 읽음)
@@ -105,6 +106,13 @@
   5. `vCenter`로 옮긴다.
   - 행렬 = 1 × 2 × 3 × 4 × 5 (DirectX 행 벡터 순서). 회전 뒤에 누르므로 기울어진 직선·부채꼴은 화면에서 평행사변형처럼 보인다. 이것이 원작 모양이다.
 - **진행도**: 재생/정지/한 틱(33ms). 경과 틱 → `Get_HazardPhase`. Warning이면 채움 프레임 = `경과 / iWarnTicks × (프레임 수 − 1)` 내림, Active면 마지막 프레임, Finished면 그리지 않는다. 바탕은 Warning·Active 동안 항상.
+- **구현 메모 (2026-12-15)**
+  - 상태: `CBossSimState`(표·미리보기, 방·보스가 같은 표 포인터를 빌림), 창: `BossSimPanel.cpp` `Draw_HazardWindow`, 그리기: `CSimulationTool::Draw_Hazard*`.
+  - 테스트 프리셋 ID = `circle`·`ring`·`box`·`line`·`sector` (종류마다 하나, 종류는 고정).
+  - 표를 다시 만들면 **방도 다시 만든다** (방·보스가 표 안의 프리셋을 포인터로 든다). 방 틱 길이를 바꾸면 표도 그 틱으로 다시 만든다.
+  - 장면 클릭 배치는 창의 "장면 클릭으로 배치"를 켤 때만 (켜 있으면 질의 입력·Dummy 클릭은 쉰다). 위치·목표는 창 입력칸으로도 바꾼다.
+  - 그림 기본값 (처음 읽을 때 한 번): 모든 프레임을 합친 그림 영역의 가운데를 모양 중심으로(중심 보정), 텍스처 반크기 = 영역 반크기. 사각형·직선은 세로가 길면 90도 눕힌다. 반원은 왼쪽 곧은 변을 중심으로, 가로 폭을 반지름으로. 3단계 대응표에서 사용자가 맞춘다.
+  - [임시] Line 모양은 `Build_HazardGeometry` 대신 `Make_LineRect`를 직접 부른다 (아래 SharedLib 요청 2).
 - k 슬라이더는 **그리기에만** 쓴다. 판정은 SharedLib 상수(`FLOOR_DEPTH_SCALE`)를 쓰므로 슬라이더를 바꾸면 그림과 판정이 일부러 어긋난다. 이 어긋남으로 k를 맞춰 본다 (원작 스크린샷과 비교해 값을 정하면 사용자가 상수를 고친다). 창에 "그리기 k ≠ 판정 k"를 표시한다.
 
 ## 3단계: 판정 겹쳐 보기
@@ -152,6 +160,9 @@
 ## SharedLib 요청 (사용자가 작성)
 
 1. (완료 2026-12-15) `FloorSpace.h`에 역변환: `inline VEC2 From_FloorSpace(VEC2 vFloorDiff) { return { vFloorDiff.fX, vFloorDiff.fY * FLOOR_DEPTH_SCALE }; }` — 툴이 판정 외곽선을 월드로 되돌릴 때 같은 k를 쓰게 한다.
+
+2. (Claude 리뷰 2026-12-15, 미해결) `HazardData.cpp` `Build_HazardGeometry`의 Line: `Make_LineRect(vPos, vTarget, tPreset.fHalfAngleDeg)` → `tPreset.fHalfWidth`여야 한다. 지금은 방에서 만든 직선 장판의 반폭이 반각 값(기본 0)이 되어 폭이 0이다. 4단계 HZ_LINE 확인에 걸린다.
+3. (Claude 리뷰, 미해결) `RoomTypes.h` 44줄 `std::numeric_limits<float>::max()` → `(std::numeric_limits<float>::max)()`. 툴은 `CBossSimState.h`에서 push_macro로 감싸 쓰고 있다.
 
 ## 사용자 확인 목록
 

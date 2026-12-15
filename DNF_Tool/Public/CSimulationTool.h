@@ -3,9 +3,11 @@
 #include "CToolBase.h"
 #include "CSimulationState.h"
 #include "CBossSimState.h"
+#include "BossSimPanel.h"	// HAZARD_DRAW_UI
 
 NS_BEGIN(Tool)
 FD CToolViewport;
+FD CAnimSpriteSet;
 
 // 월드(바닥 평면, 월드 픽셀) ↔ 게임 픽셀(백버퍼) 변환. 변환은 이 타입에만 둔다.
 // 게임 픽셀 ↔ ImGui 화면 좌표는 CToolViewport가 맡는다 (Game_To_Screen / Get_MouseInGame).
@@ -67,6 +69,19 @@ private:
 	// 방 이벤트 창의 보스·참가 플레이어 (모드와 상관없이 위에 겹쳐 그린다). 보스 검사 상태를 읽기만 한다
 	void					Draw_BossRoom(ImDrawList* pDrawList) const;
 
+	// ---- tool-hazard: 장판 그리기 (계산은 SharedLib, 여기는 그리기 변환만) ----
+	// 창에서 다시 읽기를 누른 그림의 sprite.json을 읽는다. 처음 읽을 때 텍스처 크기·중심 기본값을 넣는다
+	void					Reload_HazardVisuals();
+	// 장판 창의 미리보기 하나: 바탕·채움 텍스처 + 판정 외곽선
+	void					Draw_HazardPreview(ImDrawList* pDrawList) const;
+	void					Draw_HazardShape(ImDrawList* pDrawList, const Shared::HAZARD_GEOMETRY& tGeometry,
+								const Shared::COMPILED_HAZARD& tHazard, uint32 iElapsed, float fAlpha) const;
+	// 텍스처 프레임 하나를 판정 모양에 맞춰 바닥처럼 눌러 그린다 (프레임 → 크기 → 축 회전 → 세로 k배 → 중심)
+	void					Draw_HazardSprite(ImDrawList* pDrawList, const CAnimSpriteSet* pSet, const HAZARD_VISUAL_UI& tVisual,
+								int32 iFrame, const Shared::HAZARD_GEOMETRY& tGeometry, float fAlpha) const;
+	// 판정 외곽선: 정규화 공간에서 테두리 점을 찍어 SharedLib From_FloorSpace로 월드로 되돌린다
+	void					Draw_HazardOutline(ImDrawList* pDrawList, const Shared::HAZARD_GEOMETRY& tGeometry, ImU32 iColor) const;
+
 	void					Draw_PanelWindow(const SIMULATION_MOUSE& tMouse);
 	void					Draw_QueryPanel();
 	void					Draw_ResultPanel() const;
@@ -82,8 +97,15 @@ private:
 	SIMULATION_VIEW			m_tView;
 	int32					m_iDragButton{ -1 };			// Scene에서 누르기 시작한 마우스 버튼 (없으면 -1)
 
+	// tool-hazard: 장판 그림. [종류][0 = 바탕, 1 = 채움]. 설정은 m_tHazardUI, 시트는 여기 (소유)
+	ComPtr<Device>			m_pDevice;
+	ComPtr<DeviceContext>	m_pContext;
+	HAZARD_DRAW_UI			m_tHazardUI;
+	std::array<std::array<CAnimSpriteSet*, 2>, HAZARD_KIND_COUNT>	m_arrHazardSets{};
+
 public:
 	static CSimulationTool*	Create() { return new CSimulationTool(); }
+	virtual void			Free() override;
 };
 
 NS_END

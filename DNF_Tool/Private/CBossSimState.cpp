@@ -119,6 +119,45 @@ namespace
 		return szText;
 	}
 
+	// tool-hazard 2단계 테스트 프리셋: 종류마다 하나 (경고 1000ms, 활성 0 = 한 틱 폭발). ID는 그리기 쪽 비주얼 이름으로도 쓴다
+	std::vector<Shared::HAZARD_PRESET> Make_DefaultHazardPresets()
+	{
+		auto fnMake = [](const char* pID, Shared::HAZARD_KIND eKind)
+		{
+			Shared::HAZARD_PRESET tPreset{};
+			tPreset.strId = pID;
+			tPreset.eKind = eKind;
+			tPreset.iWarnMs = 1000;
+			tPreset.iActiveMs = 0;
+			tPreset.strVisualId = pID;
+			return tPreset;
+		};
+
+		std::vector<Shared::HAZARD_PRESET> vecPresets;
+		Shared::HAZARD_PRESET tCircle = fnMake("circle", Shared::HAZARD_KIND::Circle);
+		tCircle.fRadius = 100.f;
+		vecPresets.push_back(tCircle);
+
+		Shared::HAZARD_PRESET tRing = fnMake("ring", Shared::HAZARD_KIND::Ring);
+		tRing.fRadius = 100.f;
+		tRing.fInnerRadius = 40.f;
+		vecPresets.push_back(tRing);
+
+		Shared::HAZARD_PRESET tBox = fnMake("box", Shared::HAZARD_KIND::Box);
+		tBox.vHalfSize = Shared::VEC2{ 100.f, 50.f };
+		vecPresets.push_back(tBox);
+
+		Shared::HAZARD_PRESET tLine = fnMake("line", Shared::HAZARD_KIND::Line);
+		tLine.fHalfWidth = 20.f;
+		vecPresets.push_back(tLine);
+
+		Shared::HAZARD_PRESET tSector = fnMake("sector", Shared::HAZARD_KIND::Sector);
+		tSector.fRadius = 100.f;
+		tSector.fHalfAngleDeg = 90.f;
+		vecPresets.push_back(tSector);
+		return vecPresets;
+	}
+
 	// std::visit용: 람다 여러 개를 오버로드 하나로 묶는다
 	template<typename... Ts>
 	struct OVERLOADED : Ts... { using Ts::operator()...; };
@@ -142,6 +181,9 @@ std::string Tool::Describe_TimelineAction(const Shared::ACTION_DATA& tData)
 			return "MoveTo " + Describe_Target(tMoveTo.tTarget) + szText;
 		},
 		[](const Shared::STOP_MOVE_ACTION&) -> std::string { return "StopMove"; },
+		[](const Shared::SPAWN_HAZARD_ACTION& tSpawn) -> std::string {
+			return "SpawnHazard " + tSpawn.strPresetId + " " + Describe_Target(tSpawn.tPos) + " → " + Describe_Target(tSpawn.tTarget);
+		},
 	}, tData);
 }
 
@@ -160,6 +202,10 @@ namespace
 				return std::string("BossState ") + Get_BossStateName(tEvent.ePrev) + " → " + Get_BossStateName(tEvent.eNext);
 			},
 			[](const Shared::BOSS_TELEPORTED_EVENT& tEvent) -> std::string { return "BossTeleported " + Format_Vec2(tEvent.vPos); },
+			[](const Shared::HAZARD_SPAWNED_EVENT& tEvent) -> std::string {
+				return "HazardSpawned #" + std::to_string(tEvent.iId) + " " + tEvent.strPresetId + " " + Format_Vec2(tEvent.tGeometry.vCenter);
+			},
+			[](const Shared::HAZARD_CANCELLED_EVENT& tEvent) -> std::string { return "HazardCancelled #" + std::to_string(tEvent.iId); },
 		}, tData);
 	}
 }
@@ -177,7 +223,9 @@ void CBossSimState::Initialize(const Shared::CTileGrid* pGrid)
 	Restore_DefaultTimeline();
 	Compile_Timeline();
 
-	Create_Room();
+	// 표를 만들고 방을 만든다 (방이 표를 빌려 쓴다)
+	Restore_DefaultHazardPresets();
+	Rebuild_HazardTable();
 }
 
 void CBossSimState::Modify_EditEntries(const std::function<void(std::vector<Shared::PATTERN_ENTRY>&)>& fnModify)
@@ -412,10 +460,16 @@ bool CBossSimState::Create_Room()
 	Clear_BossTracking();
 	m_deqBossTrail.clear();
 
+	// 장판 표는 틱 길이로 ms를 틱으로 바꿔 둔다. 방 틱 길이가 바뀌었으면 표도 다시 만든다 (방을 먼저 없앤다)
+	m_pRoom.reset();
+	if (m_iHazardTableTickMs != m_iRoomTickMs)
+		Build_HazardTableOnly();
+
 	Shared::ROOM_DESC tDesc{};
 	tDesc.iTickMs = m_iRoomTickMs;
 	tDesc.iSeed = m_iRoomSeed;
 	tDesc.pGrid = m_pGrid;
+	tDesc.pHazards = Get_HazardTable();		// 없으면 방이 장판 요청을 거부한다
 
 	m_strRoomError.clear();
 	m_pRoom = Shared::CRoom::Create(tDesc, &m_strRoomError);
@@ -539,7 +593,32 @@ const char* Tool::Get_MoveAnchorName(Shared::MOVE_ANCHOR eAnchor)
 	case Shared::MOVE_ANCHOR::MapLeft:			return "MapLeft";
 	case Shared::MOVE_ANCHOR::MapRight:			return "MapRight";
 	case Shared::MOVE_ANCHOR::MapRandomSide:	return "MapRandomSide";
+	case Shared::MOVE_ANCHOR::Self:				return "Self";
 	default:									return "?";
+	}
+}
+
+const char* Tool::Get_HazardKindName(Shared::HAZARD_KIND eKind)
+{
+	switch (eKind)
+	{
+	case Shared::HAZARD_KIND::Circle:	return "원";
+	case Shared::HAZARD_KIND::Ring:		return "고리";
+	case Shared::HAZARD_KIND::Box:		return "사각형";
+	case Shared::HAZARD_KIND::Line:		return "직선";
+	case Shared::HAZARD_KIND::Sector:	return "부채꼴";
+	default:							return "?";
+	}
+}
+
+const char* Tool::Get_HazardPhaseName(Shared::HAZARD_PHASE ePhase)
+{
+	switch (ePhase)
+	{
+	case Shared::HAZARD_PHASE::Warning:		return "Warning";
+	case Shared::HAZARD_PHASE::Active:		return "Active";
+	case Shared::HAZARD_PHASE::Finished:	return "Finished";
+	default:								return "?";
 	}
 }
 
@@ -614,7 +693,7 @@ bool CBossSimState::Spawn_Boss()
 	if (!Build_BossData(tData))
 		return false;
 
-	std::unique_ptr<Shared::CBoss> pBoss = Shared::CBoss::Create(tData, m_tRegistry, m_pRoom->Get_TickMs(), m_tBossDesc.vSpawnPos, &m_strBossError);
+	std::unique_ptr<Shared::CBoss> pBoss = Shared::CBoss::Create(tData, m_tRegistry, Get_HazardTable(), m_pRoom->Get_TickMs(), m_tBossDesc.vSpawnPos, &m_strBossError);
 	if (!pBoss)
 		return false;
 
@@ -697,4 +776,147 @@ uint32 CBossSimState::Elapsed_Since(uint32 iStartTick) const
 	if (0 == iRoomTick || iRoomTick - 1 < iStartTick)
 		return 0;
 	return iRoomTick - 1 - iStartTick;
+}
+
+// ---- tool-hazard 2단계: 장판 표·미리보기 ----
+
+void CBossSimState::Modify_HazardPresets(const std::function<void(std::vector<Shared::HAZARD_PRESET>&)>& fnModify)
+{
+	fnModify(m_vecHazardPresets);
+	m_bHazardPresetsDirty = true;
+}
+
+void CBossSimState::Restore_DefaultHazardPresets()
+{
+	m_vecHazardPresets = Make_DefaultHazardPresets();
+	m_bHazardPresetsDirty = true;
+}
+
+bool CBossSimState::Rebuild_HazardTable()
+{
+	// 방(과 보스)이 표 안의 프리셋을 포인터로 들고 있다 → 표를 바꾸기 전에 방부터 없애고, 표를 만든 뒤 방을 다시 만든다
+	m_pRoom.reset();
+	Build_HazardTableOnly();
+	Create_Room();
+	return m_optHazardTable.has_value();
+}
+
+void CBossSimState::Build_HazardTableOnly()
+{
+	m_optHazardTable.reset();
+	m_strHazardTableError.clear();
+	m_optHazardTable = Shared::CHazardTable::Create(m_vecHazardPresets, m_iRoomTickMs, &m_strHazardTableError);
+	m_iHazardTableTickMs = m_iRoomTickMs;
+	if (m_optHazardTable.has_value())
+		m_bHazardPresetsDirty = false;
+
+	Rebuild_HazardGeometry();
+	Restart_HazardPreview();
+}
+
+void CBossSimState::Select_HazardPreset(size_t iIndex)
+{
+	m_iHazardPreset = iIndex;
+	Rebuild_HazardGeometry();
+	Restart_HazardPreview();
+}
+
+const Shared::COMPILED_HAZARD* CBossSimState::Find_SelectedHazard() const
+{
+	if (!m_optHazardTable.has_value() || m_iHazardPreset >= m_vecHazardPresets.size())
+		return nullptr;
+	return m_optHazardTable->Find(m_vecHazardPresets[m_iHazardPreset].strId);
+}
+
+void CBossSimState::Set_HazardPos(Shared::VEC2 vPos)
+{
+	m_vHazardPos = vPos;
+	Rebuild_HazardGeometry();
+}
+
+void CBossSimState::Set_HazardTarget(Shared::VEC2 vTarget)
+{
+	m_vHazardTarget = vTarget;
+	Rebuild_HazardGeometry();
+}
+
+void CBossSimState::Rebuild_HazardGeometry()
+{
+	m_optHazardGeometry.reset();
+	m_strHazardGeometryError.clear();
+
+	// 크기는 표가 검사한 값(변환 결과의 원본)을 쓴다. 편집본은 0 같은 잘못된 값일 수 있다
+	const Shared::COMPILED_HAZARD* pHazard = Find_SelectedHazard();
+	if (nullptr == pHazard)
+	{
+		m_strHazardGeometryError = "표에 없는 프리셋이다 (표 다시 만들기)";
+		return;
+	}
+
+	// [임시] SharedLib Build_HazardGeometry의 Line이 fHalfWidth 대신 fHalfAngleDeg를 넘긴다 (작업 문서 SharedLib 요청).
+	// 고쳐지면 아래를 Shared::Build_HazardGeometry 한 줄로 바꾼다. 모양 계산은 SharedLib 함수(Make_LineRect, Make_Sector)만 부른다
+	const Shared::HAZARD_PRESET& tPreset = pHazard->tData;
+	Shared::HAZARD_GEOMETRY tGeometry{};
+	tGeometry.vCenter = m_vHazardPos;
+	switch (tPreset.eKind)
+	{
+	case Shared::HAZARD_KIND::Circle:
+		tGeometry.eShape = Shared::HAZARD_SHAPE::Circle;
+		tGeometry.fRadius = tPreset.fRadius;
+		break;
+	case Shared::HAZARD_KIND::Ring:
+		tGeometry.eShape = Shared::HAZARD_SHAPE::Ring;
+		tGeometry.fRadius = tPreset.fRadius;
+		tGeometry.fInnerRadius = tPreset.fInnerRadius;
+		break;
+	case Shared::HAZARD_KIND::Box:
+		tGeometry.eShape = Shared::HAZARD_SHAPE::Rect;
+		tGeometry.vHalfSize = tPreset.vHalfSize;
+		break;
+	case Shared::HAZARD_KIND::Line:
+	{
+		// Make_LineRect는 길이 0을 assert로 막는다. 같은 점이면 부르지 않는다 (SharedLib Build_HazardGeometry와 같은 검사)
+		const Shared::VEC2 vDiff = Shared::To_FloorSpace(m_vHazardTarget - m_vHazardPos);
+		if (vDiff.Dot(vDiff) == 0.f)
+		{
+			m_strHazardGeometryError = "직선의 시작점과 끝점이 같다";
+			return;
+		}
+		tGeometry = Shared::Make_LineRect(m_vHazardPos, m_vHazardTarget, tPreset.fHalfWidth);
+		break;
+	}
+	case Shared::HAZARD_KIND::Sector:
+		tGeometry = Shared::Make_Sector(m_vHazardPos, m_vHazardTarget, tPreset.fRadius, tPreset.fHalfAngleDeg);
+		break;
+	default:
+		m_strHazardGeometryError = "알 수 없는 종류";
+		return;
+	}
+	m_optHazardGeometry = tGeometry;
+}
+
+void CBossSimState::Update_HazardPreview(float fTimeDelta)
+{
+	if (!m_bHazardPlaying || 0 == m_iHazardTableTickMs)
+		return;
+
+	const Shared::COMPILED_HAZARD* pHazard = Find_SelectedHazard();
+	if (nullptr == pHazard)
+	{
+		m_bHazardPlaying = false;
+		return;
+	}
+
+	const float fTickSec = static_cast<float>(m_iHazardTableTickMs) / 1000.f;
+	m_fHazardAcc += fTimeDelta;
+	while (m_fHazardAcc >= fTickSec)
+	{
+		m_fHazardAcc -= fTickSec;
+		Step_HazardPreview();
+		if (Shared::HAZARD_PHASE::Finished == Shared::Get_HazardPhase(*pHazard, m_iHazardElapsed))
+		{
+			m_bHazardPlaying = false;
+			break;
+		}
+	}
 }
