@@ -31,7 +31,7 @@ HRESULT CPlayerState_Run::Update(CStateMachine* pMyStateMachine, float DT)
 	CCharacter* pCharacter = Get_Character(pMyStateMachine);
 	NULLPTR_RETURN_EFAIL(pCharacter);
 
-	pCharacter->Move(Float2(vInput.x * RUN_SPEED, vInput.y * DEPTH_SPEED));
+	pCharacter->Move(Float2(vInput.x * RUN_SPEED * s_fSpeedRatio, vInput.y * DEPTH_SPEED * s_fSpeedRatio));
 
 	return S_OK;
 }

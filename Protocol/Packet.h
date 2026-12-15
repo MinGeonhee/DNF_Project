@@ -57,9 +57,7 @@ namespace Proto
 		constexpr const char* POS_Y			= "pos.y";			/* float 바닥 y (깊이) */
 		constexpr const char* POS_Z			= "pos.z";			/* float 높이 (점프) */
 		constexpr const char* FLIP			= "flip";			/* bool 왼쪽을 봄 */
-		constexpr const char* ANIM_STATE	= "anim.state";		/* uint32 CHARACTER_STATE */
-		constexpr const char* ANIM_CLIP		= "anim.clip";		/* uint32 그 상태의 클립 번호 */
-		constexpr const char* ANIM_SEQ		= "anim.seq";		/* uint32 클립 시작마다 +1 (같은 클립 재시작 구분) */
+		constexpr const char* ANIM			= "anim";			/* uint32 지금 재생 중인 클립 (Pack_Anim). 세 값을 한 변수로 묶어 따로 도착하지 않게 함 */
 		constexpr const char* PICKUP_CLAIM	= "pickup.claim";	/* uint32 줍기 신청 ID, 0 = 없음 (D37) */
 		constexpr const char* INPUT_TICK	= "input.tick";		/* uint32 클라가 추정한 방 틱 (신청 틱) */
 		constexpr const char* BOSS_DMG		= "boss.dmg";		/* uint32 보스에게 준 대미지 누적 */
@@ -74,6 +72,12 @@ namespace Proto
 
 		/* 슬롯 배정 : "#0/slot.<클라키>" = uint32 슬롯 (0, 1). 관전 = 0xFF */
 		inline std::string Slot_Of(uint64_t iClientKey) { return "slot." + std::to_string(iClientKey); }
+
+		/* ANIM 값 = 상태(CHARACTER_STATE) 8비트 | 그 상태의 클립 번호 8비트 | 재생 순번 16비트 */
+		/* 순번은 클립을 시작할 때마다 +1 : 같은 클립을 처음부터 다시 틀어도 값이 바뀌어 받는 쪽이 알 수 있음 */
+		inline uint32_t Pack_Anim(uint32_t iState, uint32_t iClip, uint32_t iSeq) { return (iState & 0xFFu) << 24 | (iClip & 0xFFu) << 16 | (iSeq & 0xFFFFu); }
+		inline uint32_t Anim_State(uint32_t iAnim)	{ return iAnim >> 24; }
+		inline uint32_t Anim_Clip(uint32_t iAnim)	{ return (iAnim >> 16) & 0xFFu; }
 	}
 
 	/* 남의 변수 이름 : "#주인키/변수이름" */

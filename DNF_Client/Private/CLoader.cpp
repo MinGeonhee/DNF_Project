@@ -17,6 +17,9 @@
 #include "CPlayerState_Run.h"
 #include "CPlayerState_Jump.h"
 #include "CPlayerState_Attack.h"
+#include "PlayerClipTable.h"
+#include "CRemotePlayer.h"
+#include "CPiuArena.h"
 
 USING(Client)
 USING(Engine)
@@ -198,17 +201,13 @@ HRESULT CLoader::Loading_Title()
 	++m_iCurWorkCount;
 
 	/* 플레이어 상태 머신. State 클래스는 모든 직업이 같이 쓰고, 직업마다 다른 것은 여기서 넘기는 (Clip, Action) 짝 */
-	/* TODO : 짝을 character.json 에서 읽어 오기. Action 이름이 비어 있으면 Clip 원래 속도로 재생 */
+	/* 짝은 PlayerClipTable 한곳에 있음 : 원격 플레이어(CRemotePlayer)도 같은 표로 클립을 찾음 */
 	CCharacterState::MAKE_DESC tIdleDesc{}, tWalkDesc{}, tRunDesc{}, tJumpDesc{}, tAttackDesc{};
-	tIdleDesc.vecClipPlay	= { { L"ik_Idle", L"ik_Idle_Action" }, { L"ik_Idle_2", L"ik_Idle_2_Action" } };	/* 0번 = 기본 대기. 뒤에 더 넣으면 가끔 섞여 나옴 */
-	tWalkDesc.vecClipPlay	= { { L"ik_Walk", L"" } };
-	tRunDesc.vecClipPlay	= { { L"ik_Run",  L"" } };
-	/* 순서 고정 : 준비, 상승, 하강, 착지 */
-	tJumpDesc.vecClipPlay	= { { L"ik_jump_st", L"" }, { L"ik_jump", L"ik_jump_Action" }, { L"ik_jump_ed", L"" }, { L"ik_jump_rand", L"" } };
-	/* 평타 : 넣은 순서가 곧 타수 (1타, 2타 ...) */
-	tAttackDesc.vecClipPlay	= {
-		{ L"ik_breaker_baseattack_a", L"ik_breaker_baseattack_a_Action" }, { L"ik_breaker_baseattack_b", L"ik_breaker_baseattack_b_Action" },
-		{ L"ik_breaker_baseattack_c", L"ik_breaker_baseattack_c_Action" }, { L"ik_breaker_baseattack_d", L"ik_breaker_baseattack_d_Action" } };
+	tIdleDesc.vecClipPlay	= Get_PlayerClipPlays(CHARACTER_STATE::Idle);
+	tWalkDesc.vecClipPlay	= Get_PlayerClipPlays(CHARACTER_STATE::Walk);
+	tRunDesc.vecClipPlay	= Get_PlayerClipPlays(CHARACTER_STATE::Run);
+	tJumpDesc.vecClipPlay	= Get_PlayerClipPlays(CHARACTER_STATE::Jump);
+	tAttackDesc.vecClipPlay	= Get_PlayerClipPlays(CHARACTER_STATE::Attack);
 
 	CStateMachine::PROTO_DESC tStateMachineDesc{};
 	tStateMachineDesc.vecStateData = {
@@ -280,6 +279,18 @@ HRESULT CLoader::Loading_Title()
 	if (FAILED(m_pGameManager->PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE::GAMEOBJECT, L"Proto_GameObject_Character_Imperialknight", pProtoCharacter)))
 		return E_FAIL;
 	++m_iCurWorkCount;
+
+	/* 다른 클라의 제국기사. 같은 아바타를 입고, 상태 머신 대신 동기화 변수대로 그려짐 (E2) */
+	CRemotePlayer* pProtoRemote = CRemotePlayer::Create(m_pDevice, m_pDeviceContext, &tImperialknight);
+	NULLPTR_RETURN_EFAIL(pProtoRemote);
+	if (FAILED(m_pGameManager->PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE::GAMEOBJECT, CRemotePlayer::PROTO_TAG, pProtoRemote)))
+		return E_FAIL;
+
+	/* 피우 보스방 (서버 방 이벤트를 받아 보스, 장판, 구슬을 그리고 내 캐릭터를 판정) (E2) */
+	CPiuArena* pProtoArena = CPiuArena::Create(m_pDevice, m_pDeviceContext);
+	NULLPTR_RETURN_EFAIL(pProtoArena);
+	if (FAILED(m_pGameManager->PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE::GAMEOBJECT, CPiuArena::PROTO_TAG, pProtoArena)))
+		return E_FAIL;
 
 #pragma endregion
 

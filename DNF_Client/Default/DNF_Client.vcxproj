@@ -92,6 +92,10 @@
     <ClInclude Include="..\Public\CTestWorld.h" />
     <ClInclude Include="..\Public\ClientEnum.h" />
     <ClInclude Include="..\Public\pch.h" />
+    <ClInclude Include="..\Public\PlayerClipTable.h" />
+    <ClInclude Include="..\Public\RoomView.h" />
+    <ClInclude Include="..\Public\CRemotePlayer.h" />
+    <ClInclude Include="..\Public\CPiuArena.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\Private\CLoader.cpp" />
@@ -109,6 +113,9 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="DNF_Client.cpp" />
+    <ClCompile Include="..\Private\PlayerClipTable.cpp" />
+    <ClCompile Include="..\Private\CRemotePlayer.cpp" />
+    <ClCompile Include="..\Private\CPiuArena.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\ServerLib\Default\ServerLib.vcxproj">

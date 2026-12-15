@@ -16,6 +16,7 @@ public:
 	virtual HRESULT	Enter(CStateMachine* pMyStateMachine)				override;
 	virtual HRESULT	Exit(CStateMachine* pMyStateMachine)				override { return S_OK; }
 	virtual HRESULT	Update(CStateMachine* pMyStateMachine, float DT)	override;
+	virtual CHARACTER_STATE	Get_Kind() const override { return CHARACTER_STATE::Attack; }
 private:
 	uint32			m_iStep{};				/* 지금 몇 번째 타인지 (= 클립 순번) */
 	bool			m_isNextInput{ false };	/* 이번 타 동안 X가 눌렸는지 */

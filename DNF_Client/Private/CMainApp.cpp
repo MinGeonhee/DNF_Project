@@ -55,6 +55,9 @@ HRESULT CMainApp::Initialize()
 	tCameraDesc.CameraObjectBase_fFar					= 100.f;
 	tCameraDesc.eCameraType								= CAMERA_TYPE::FREE;	/* 따라갈 대상은 씬이 OnEnter에서 Set_CameraType(THIRDPERSON, 대상)으로 잡아 줌 */
 	tCameraDesc.eMoveType								= MOVE_TYPE::NORMAL;
+	/* 카메라를 대상보다 z 20 앞(작은 쪽)에 둠. 직교 카메라는 near 0 : 대상보다 앞에 있는 물체(z가 작은 것)도 잘리지 않게 */
+	/* 캐릭터는 깊이에 따라 z 10 ~ 17, 바닥 장판은 50 (Client::RoomView). 배경을 넣으면 z 60 이상으로 */
+	tCameraDesc.tOffsetFromTarget						= Float3(0.f, 0.f, -20.f);
 	if (FAILED(m_pGameManager->CameraManager_MakeDefaultCamera(&tCameraDesc)))
 		return E_FAIL;
 

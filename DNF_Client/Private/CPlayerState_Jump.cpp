@@ -62,7 +62,7 @@ HRESULT CPlayerState_Jump::Update(CStateMachine* pMyStateMachine, float DT)
 	/* 공중(상승, 하강)에서만 방향키로 움직임. 키를 떼면 그 자리에서 떨어짐 (공중은 속도가 유지되므로 0을 넣어 멈춤) */
 	/* ponytail: 달리다 뛰어도 걷는 속도로 움직인다. 직전 State를 알 방법이 생기면 달리기 속도를 이어받게 할 것 */
 	const Float2 vInput = Get_MoveInput();
-	pCharacter->Move(Float2(vInput.x * WALK_SPEED, vInput.y * DEPTH_SPEED));
+	pCharacter->Move(Float2(vInput.x * WALK_SPEED * s_fSpeedRatio, vInput.y * DEPTH_SPEED * s_fSpeedRatio));
 
 	return S_OK;
 }

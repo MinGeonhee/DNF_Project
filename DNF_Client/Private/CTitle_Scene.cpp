@@ -4,6 +4,7 @@
 #include "CGameManager.h"
 #include "CCharacter.h"
 #include "CDefaultCameraObject.h"
+#include "CPiuArena.h"
 
 USING(Client)
 USING(Engine)
@@ -37,6 +38,14 @@ HRESULT CTitle_Scene::Initialize(const CreateScene_Desc& tCreateSceneDesc)
 		L"Proto_GameObject_Character_Imperialknight", L"Layer_Player", &tPlayerDesc, Cast_Uint(SCENEID::TITLE)));
 	NULLPTR_RETURN_EFAIL(pPlayer);
 	m_pPlayer = pPlayer;
+
+	/* 피우 보스방 (E2) : 서버 방을 받아 보스, 장판, 구슬, 원격 플레이어를 보여 주고 내 캐릭터를 판정 */
+	CPiuArena::CLONE_DESC tArenaDesc{};
+	tArenaDesc.GameObect_Desc_strGameObjectName	= L"PiuArena";
+	tArenaDesc.pLocalPlayer						= pPlayer;
+	tArenaDesc.iSceneID							= Cast_Uint(SCENEID::TITLE);
+	if (nullptr == m_pGameManager->GameObjectManager_Add_GameObject_ByGlobalProto(CPiuArena::PROTO_TAG, L"Layer_Arena", &tArenaDesc, Cast_Uint(SCENEID::TITLE)))
+		return E_FAIL;
 
 	return S_OK;
 }

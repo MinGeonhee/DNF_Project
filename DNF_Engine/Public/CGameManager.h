@@ -419,6 +419,8 @@ public:
     bool                    Net_Is_Connected();
     uint64_t                Net_Get_MyKey();
     const vector<uint64_t>& Net_Get_Peers();     /* keys of the other connected clients */
+    /* packets other than Var_Set / Leave (ex. Proto::PKT::Room_Events). Called in Pre_Update_Engine with the body. Empty function = remove */
+    void                    Net_Set_PacketHandler(uint16_t usType, std::function<void(const uint8_t* pBody, size_t iBodyLen)> Handler);
 
     /* my value. isSync = true : sent to the server whenever it changes */
     template <typename T>

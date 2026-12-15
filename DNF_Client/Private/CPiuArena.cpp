@@ -1,0 +1,1112 @@
+﻿#include "pch.h"
+#include "CPiuArena.h"
+#include "CGameManager.h"
+#include "CTransform.h"
+#include "CMovement.h"
+#include "CCharacter.h"
+#include "CCameraObjectBase.h"
+#include "CRemotePlayer.h"
+#include "CPlayerState.h"
+#include "Packet.h"
+#include "RoomView.h"
+#include "RoomEventCodec.h"
+#include "PiuData.h"
+
+USING(Client)
+USING(Engine)
+
+namespace
+{
+	constexpr float		TICK_SEC			= Shared::PIU_TICK_MS / 1000.f;
+	constexpr float		FADE_SEC			= 0.25f;		/* 끝난 장판, 취소된 장판이 사라지는 시간 */
+	constexpr float		PICKUP_FLIGHT_SEC	= 0.5f;			/* 구슬이 몸에서 튀어나와 바닥에 닿기까지 */
+	constexpr float		PICKUP_FROM_HEIGHT	= 60.f;			/* 구슬이 튀어나오는 높이 (몸통) */
+	constexpr float		PICKUP_ARC_HEIGHT	= 120.f;		/* 포물선 꼭대기 (더해지는 높이) */
+	constexpr float		PICKUP_KEEP_SEC		= 2.f;			/* 수명이 지나도 서버 확정(TAKEN/EXPIRED)을 기다리는 시간 */
+	constexpr float		REVIVE_SEC			= 2.f;
+	constexpr float		SEND_INTERVAL		= 1.f / 30.f;	/* 내 위치를 보내는 간격 (방 틱과 같게) */
+	constexpr float		BOSS_FOLLOW_RATE	= 12.f;
+	constexpr float		BOSS_SNAP_DISTANCE	= 400.f;
+	constexpr float		HEAD_HEIGHT			= 140.f;		/* 머리 위 HP 막대 높이 */
+	constexpr float		ROOM_EDGE			= 10.f;			/* 방 가장자리에서 이만큼 안쪽까지만 움직임 */
+	constexpr float		NO_VALUE			= -1.e9f;
+
+	/* 평타가 보스에게 닿는 범위 (방 좌표 픽셀). 바라보는 쪽 앞 HIT_FRONT, 뒤 HIT_BACK, 깊이 차이 HIT_DEPTH */
+	constexpr float		HIT_FRONT			= 150.f;
+	constexpr float		HIT_BACK			= 30.f;
+	constexpr float		HIT_DEPTH			= 30.f;
+	constexpr float		HIT_MAX_HEIGHT		= 80.f;
+
+	Float4 RGBA(float r, float g, float b, float a)	{ return Float4(r, g, b, a); }
+	Float4 Faded(Float4 vColor, float fAlpha)		{ vColor.w *= fAlpha; return vColor; }
+
+	const Float4 COLOR_WARN_BASE	= RGBA(1.f, 0.15f, 0.1f, 0.18f);
+	const Float4 COLOR_WARN_FILL	= RGBA(1.f, 0.25f, 0.1f, 0.35f);
+	const Float4 COLOR_WARN_LINE	= RGBA(1.f, 0.35f, 0.25f, 0.85f);
+	const Float4 COLOR_TRACK_FILL	= RGBA(1.f, 0.85f, 0.2f, 0.4f);
+	const Float4 COLOR_ACTIVE		= RGBA(1.f, 0.65f, 0.25f, 0.75f);
+	const Float4 COLOR_ORB			= RGBA(0.25f, 1.f, 0.45f, 0.95f);
+	const Float4 COLOR_ORB_SHADOW	= RGBA(0.1f, 0.8f, 0.3f, 0.3f);
+	const Float4 COLOR_BOSS			= RGBA(0.35f, 0.1f, 0.45f, 1.f);
+	const Float4 COLOR_DEBUFF		= RGBA(0.6f, 0.2f, 0.9f, 0.45f);
+
+	Float2 Offset(const Float2& a, const Float2& b)	{ return Float2(a.x + b.x, a.y + b.y); }
+}
+
+NS_BEGIN(Client)
+
+/* 색 삼각형을 모아 두었다가 한 번에 그림. 바닥 모양은 방 좌표 + 정규화 크기로 받아 RoomView로 화면에 눌러 그림 */
+class CShapeDrawer
+{
+public:
+	explicit CShapeDrawer(PrimitiveBatch<VertexPositionColor>* pBatch) : m_pBatch(pBatch) {}
+
+	void Tri(const Float2& a, const Float2& b, const Float2& c, float fZ, const Float4& vColor)
+	{
+		m_vecVertices.emplace_back(XMFLOAT3(a.x, a.y, fZ), vColor);
+		m_vecVertices.emplace_back(XMFLOAT3(b.x, b.y, fZ), vColor);
+		m_vecVertices.emplace_back(XMFLOAT3(c.x, c.y, fZ), vColor);
+		if (m_vecVertices.size() >= FLUSH_COUNT) Flush();
+	}
+	void Quad(const Float2& a, const Float2& b, const Float2& c, const Float2& d, float fZ, const Float4& vColor)
+	{
+		Tri(a, b, c, fZ, vColor);
+		Tri(a, c, d, fZ, vColor);
+	}
+	/* 화면에 똑바로 선 사각형 (왼쪽, 아래, 오른쪽, 위) */
+	void Rect(float fLeft, float fBottom, float fRight, float fTop, float fZ, const Float4& vColor)
+	{
+		Quad(Float2(fLeft, fBottom), Float2(fRight, fBottom), Float2(fRight, fTop), Float2(fLeft, fTop), fZ, vColor);
+	}
+	/* 화면에 동그란 원 (공중에 뜬 구슬 등) */
+	void Circle(const Float2& vCenter, float fRadius, float fZ, const Float4& vColor)
+	{
+		constexpr int SEGMENTS = 20;
+		for (int i = 0; i < SEGMENTS; ++i)
+		{
+			const float a0 = Shared::PI * 2.f * i / SEGMENTS;
+			const float a1 = Shared::PI * 2.f * (i + 1) / SEGMENTS;
+			Tri(vCenter, Offset(vCenter, Float2(std::cos(a0) * fRadius, std::sin(a0) * fRadius)),
+				Offset(vCenter, Float2(std::cos(a1) * fRadius, std::sin(a1) * fRadius)), fZ, vColor);
+		}
+	}
+	/* 마름모. vDir(화면 단위 벡터) 쪽이 뾰족한 끝 */
+	void Diamond(const Float2& vCenter, const Float2& vDir, float fLength, float fWidth, float fZ, const Float4& vColor)
+	{
+		const Float2 vSide(-vDir.y, vDir.x);
+		const Float2 vTip	= Offset(vCenter, Float2(vDir.x * fLength, vDir.y * fLength));
+		const Float2 vTail	= Offset(vCenter, Float2(-vDir.x * fLength * 0.6f, -vDir.y * fLength * 0.6f));
+		const Float2 vLeft	= Offset(vCenter, Float2(vSide.x * fWidth, vSide.y * fWidth));
+		const Float2 vRight	= Offset(vCenter, Float2(-vSide.x * fWidth, -vSide.y * fWidth));
+		Quad(vTip, vLeft, vTail, vRight, fZ, vColor);
+	}
+
+	/* 바닥의 고리 조각 : 중심은 방 좌표, 반지름은 정규화 공간. 각도도 정규화 공간 (0 = 오른쪽, + = 화면 아래쪽으로 돎) */
+	/* 안쪽 반지름 0 = 꽉 찬 원(부채꼴) */
+	void Floor_Arc(const Shared::VEC2& vCenter, float fInner, float fOuter, float fFromRad, float fToRad, float fZ, const Float4& vColor)
+	{
+		if (fOuter <= fInner) return;
+		const Float2	vC			= RoomView::To_Engine(vCenter);
+		const int		iSegments	= (std::max)(4, static_cast<int>(48.f * (fToRad - fFromRad) / (Shared::PI * 2.f)));
+		for (int i = 0; i < iSegments; ++i)
+		{
+			const float a0 = fFromRad + (fToRad - fFromRad) * i / iSegments;
+			const float a1 = fFromRad + (fToRad - fFromRad) * (i + 1) / iSegments;
+			const Float2 vOut0 = Offset(vC, RoomView::Floor_To_Engine(Shared::VEC2{ std::cos(a0) * fOuter, std::sin(a0) * fOuter }));
+			const Float2 vOut1 = Offset(vC, RoomView::Floor_To_Engine(Shared::VEC2{ std::cos(a1) * fOuter, std::sin(a1) * fOuter }));
+			if (fInner <= 0.f)
+			{
+				Tri(vC, vOut0, vOut1, fZ, vColor);
+				continue;
+			}
+			const Float2 vIn0 = Offset(vC, RoomView::Floor_To_Engine(Shared::VEC2{ std::cos(a0) * fInner, std::sin(a0) * fInner }));
+			const Float2 vIn1 = Offset(vC, RoomView::Floor_To_Engine(Shared::VEC2{ std::cos(a1) * fInner, std::sin(a1) * fInner }));
+			Quad(vIn0, vOut0, vOut1, vIn1, fZ, vColor);
+		}
+	}
+	void Floor_Ellipse(const Shared::VEC2& vCenter, float fRadius, float fZ, const Float4& vColor)
+	{
+		Floor_Arc(vCenter, 0.f, fRadius, 0.f, Shared::PI * 2.f, fZ, vColor);
+	}
+	/* 바닥의 회전 사각형 : vAxis 방향으로 중심에서 fFrom ~ fTo 구간, 수직으로 ±fHalfWidth (모두 정규화 공간) */
+	void Floor_Rect(const Shared::VEC2& vCenter, const Shared::VEC2& vAxis, float fFrom, float fTo, float fHalfWidth, float fZ, const Float4& vColor)
+	{
+		const Float2		vC = RoomView::To_Engine(vCenter);
+		const Shared::VEC2	vSide{ -vAxis.fY, vAxis.fX };
+		auto Point = [&](float u, float v) { return Offset(vC, RoomView::Floor_To_Engine(vAxis * u + vSide * v)); };
+		Quad(Point(fFrom, -fHalfWidth), Point(fTo, -fHalfWidth), Point(fTo, fHalfWidth), Point(fFrom, fHalfWidth), fZ, vColor);
+	}
+
+	void Flush()
+	{
+		if (m_vecVertices.empty()) return;
+		m_pBatch->Draw(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, m_vecVertices.data(), m_vecVertices.size());
+		m_vecVertices.clear();
+	}
+private:
+	static constexpr size_t					FLUSH_COUNT = 3000;		/* 3의 배수. PrimitiveBatch 기본 최대 정점(4096)보다 작게 */
+	PrimitiveBatch<VertexPositionColor>*	m_pBatch{ nullptr };
+	vector<VertexPositionColor>				m_vecVertices;
+};
+
+NS_END
+
+namespace
+{
+	/* 장판 모양을 fProgress(0~1)만큼 채워 그림. 원·고리·부채꼴은 안에서 밖으로, 사각형은 축 방향으로 쓸어 나감 */
+	void Draw_HazardFill(CShapeDrawer& tDraw, const Shared::HAZARD_GEOMETRY& tGeo, float fProgress, const Float4& vColor)
+	{
+		if (fProgress <= 0.f) return;
+		const float fZ = RoomView::FLOOR_Z;
+		switch (tGeo.eShape)
+		{
+		case Shared::HAZARD_SHAPE::Circle:
+			tDraw.Floor_Ellipse(tGeo.vCenter, tGeo.fRadius * fProgress, fZ, vColor);
+			break;
+		case Shared::HAZARD_SHAPE::Ring:
+			tDraw.Floor_Arc(tGeo.vCenter, tGeo.fInnerRadius, tGeo.fInnerRadius + (tGeo.fRadius - tGeo.fInnerRadius) * fProgress, 0.f, Shared::PI * 2.f, fZ, vColor);
+			break;
+		case Shared::HAZARD_SHAPE::Rect:
+			tDraw.Floor_Rect(tGeo.vCenter, tGeo.vAxis, -tGeo.vHalfSize.fX, -tGeo.vHalfSize.fX + tGeo.vHalfSize.fX * 2.f * fProgress, tGeo.vHalfSize.fY, fZ, vColor);
+			break;
+		case Shared::HAZARD_SHAPE::Sector:
+		{
+			const float fMid = std::atan2(tGeo.vAxis.fY, tGeo.vAxis.fX);
+			tDraw.Floor_Arc(tGeo.vCenter, 0.f, tGeo.fRadius * fProgress, fMid - tGeo.fHalfAngleRad, fMid + tGeo.fHalfAngleRad, fZ, vColor);
+			break;
+		}
+		}
+	}
+
+	/* 장판 테두리 (정규화 공간 두께 fWidth) */
+	void Draw_HazardLine(CShapeDrawer& tDraw, const Shared::HAZARD_GEOMETRY& tGeo, float fWidth, const Float4& vColor)
+	{
+		const float fZ = RoomView::FLOOR_Z;
+		switch (tGeo.eShape)
+		{
+		case Shared::HAZARD_SHAPE::Circle:
+			tDraw.Floor_Arc(tGeo.vCenter, tGeo.fRadius - fWidth, tGeo.fRadius, 0.f, Shared::PI * 2.f, fZ, vColor);
+			break;
+		case Shared::HAZARD_SHAPE::Ring:
+			tDraw.Floor_Arc(tGeo.vCenter, tGeo.fRadius - fWidth, tGeo.fRadius, 0.f, Shared::PI * 2.f, fZ, vColor);
+			tDraw.Floor_Arc(tGeo.vCenter, tGeo.fInnerRadius, tGeo.fInnerRadius + fWidth, 0.f, Shared::PI * 2.f, fZ, vColor);
+			break;
+		case Shared::HAZARD_SHAPE::Rect:
+		{
+			const float fX = tGeo.vHalfSize.fX, fY = tGeo.vHalfSize.fY;
+			const Shared::VEC2 vSide{ -tGeo.vAxis.fY, tGeo.vAxis.fX };
+			tDraw.Floor_Rect(tGeo.vCenter, tGeo.vAxis, -fX, fX, fWidth * 0.5f, fZ, vColor);		/* 가운데 선은 쓰지 않음 : 위아래 변만 */
+			tDraw.Floor_Rect(tGeo.vCenter + vSide * (fY - fWidth * 0.5f), tGeo.vAxis, -fX, fX, fWidth * 0.5f, fZ, vColor);
+			tDraw.Floor_Rect(tGeo.vCenter - vSide * (fY - fWidth * 0.5f), tGeo.vAxis, -fX, fX, fWidth * 0.5f, fZ, vColor);
+			break;
+		}
+		case Shared::HAZARD_SHAPE::Sector:
+		{
+			const float fMid = std::atan2(tGeo.vAxis.fY, tGeo.vAxis.fX);
+			tDraw.Floor_Arc(tGeo.vCenter, tGeo.fRadius - fWidth, tGeo.fRadius, fMid - tGeo.fHalfAngleRad, fMid + tGeo.fHalfAngleRad, fZ, vColor);
+			break;
+		}
+		}
+	}
+}
+
+CPiuArena::CPiuArena(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+	: CGameObject(pDevice, pContext)
+{
+}
+
+CPiuArena::CPiuArena(const CPiuArena& Proto)
+	: CGameObject(Proto)
+{
+}
+
+HRESULT CPiuArena::Clone_Initialize(void* pArg)
+{
+	if (FAILED(Super::Clone_Initialize(pArg)))
+		return E_FAIL;
+
+	CLONE_DESC* pDesc = static_cast<CLONE_DESC*>(pArg);
+	m_pLocalPlayer	= pDesc->pLocalPlayer;
+	m_iSceneID		= pDesc->iSceneID;
+	NULLPTR_RETURN_EFAIL(m_pLocalPlayer);
+
+	/* 방 전체에 걸쳐 그려지므로 화면 밖 판정(컬링)은 끔 */
+	Set_IsRenderCulling(false);
+
+	/* 서버와 같은 함수로 같은 표를 만듦 (PiuData) : 받은 이벤트의 프리셋 ID로 시간, 대미지를 찾음 */
+	std::string strError;
+	m_optHazardTable = Shared::CHazardTable::Create(Shared::Make_PiuHazardPresets(), Shared::PIU_TICK_MS, &strError);
+	if (!m_optHazardTable)
+	{
+		OutputDebugStringA(("CPiuArena::Clone_Initialize Failed, hazard table. reason: " + strError + "\n").c_str());
+		MSG_BOX("CPiuArena::Clone_Initialize Failed, hazard table");
+		return E_FAIL;
+	}
+	m_optPickupTable = Shared::CPickupTable::Create(Shared::Make_PiuPickupPresets(), Shared::PIU_TICK_MS, &strError);
+	if (!m_optPickupTable)
+	{
+		OutputDebugStringA(("CPiuArena::Clone_Initialize Failed, pickup table. reason: " + strError + "\n").c_str());
+		MSG_BOX("CPiuArena::Clone_Initialize Failed, pickup table");
+		return E_FAIL;
+	}
+
+	/* 내 동기화 변수. 바뀔 때만 서버로 감 */
+	m_varPosX		= m_pGameManager->Net_Register<float>(Proto::VarName::POS_X, 0.f);
+	m_varPosY		= m_pGameManager->Net_Register<float>(Proto::VarName::POS_Y, 0.f);
+	m_varPosZ		= m_pGameManager->Net_Register<float>(Proto::VarName::POS_Z, 0.f);
+	m_varFlip		= m_pGameManager->Net_Register<bool>(Proto::VarName::FLIP, false);
+	m_varHp			= m_pGameManager->Net_Register<float>(Proto::VarName::HP, PLAYER_MAX_HP);
+	m_varPickupClaim= m_pGameManager->Net_Register<uint32_t>(Proto::VarName::PICKUP_CLAIM, 0u);
+	m_varInputTick	= m_pGameManager->Net_Register<uint32_t>(Proto::VarName::INPUT_TICK, 0u);
+	m_varBossDamage	= m_pGameManager->Net_Register<uint32_t>(Proto::VarName::BOSS_DMG, 0u);
+
+	/* 방 이벤트 패킷. 엔진 Pre_Update에서 불림 : 여기서는 풀어서 쌓기만 하고 Update에서 처리 */
+	m_pGameManager->Net_Set_PacketHandler(static_cast<uint16_t>(Proto::PKT::Room_Events), [this](const uint8_t* pBody, size_t iBodyLen)
+	{
+		if (!Shared::Decode_RoomEvents(pBody, iBodyLen, m_vecPendingEvents))
+			OutputDebugStringA("CPiuArena::Room_Events Failed, decode. (앞부분만 처리)\n");
+	});
+	m_isHandlerSet = true;
+
+	if (FAILED(Ready_Render()))
+	{
+		MSG_BOX("CPiuArena::Clone_Initialize Failed, Ready_Render");
+		return E_FAIL;
+	}
+
+	return S_OK;
+}
+
+HRESULT CPiuArena::Ready_Render()
+{
+	m_pEffect = std::make_unique<BasicEffect>(m_pDevice.Get());
+	m_pEffect->SetVertexColorEnabled(true);
+
+	const void*	pShaderCode{ nullptr };
+	size_t		iShaderCodeLength{ 0 };
+	m_pEffect->GetVertexShaderBytecode(&pShaderCode, &iShaderCodeLength);
+	if (FAILED(m_pDevice->CreateInputLayout(VertexPositionColor::InputElements, VertexPositionColor::InputElementCount,
+		pShaderCode, iShaderCodeLength, m_pInputLayout.GetAddressOf())))
+		return E_FAIL;
+
+	m_pBatch = std::make_unique<PrimitiveBatch<VertexPositionColor>>(m_pDeviceContext.Get());
+
+	D3D11_BLEND_DESC tBlendDesc{};
+	tBlendDesc.RenderTarget[0].BlendEnable				= TRUE;
+	tBlendDesc.RenderTarget[0].SrcBlend					= D3D11_BLEND_SRC_ALPHA;
+	tBlendDesc.RenderTarget[0].DestBlend				= D3D11_BLEND_INV_SRC_ALPHA;
+	tBlendDesc.RenderTarget[0].BlendOp					= D3D11_BLEND_OP_ADD;
+	tBlendDesc.RenderTarget[0].SrcBlendAlpha			= D3D11_BLEND_ONE;
+	tBlendDesc.RenderTarget[0].DestBlendAlpha			= D3D11_BLEND_INV_SRC_ALPHA;
+	tBlendDesc.RenderTarget[0].BlendOpAlpha				= D3D11_BLEND_OP_ADD;
+	tBlendDesc.RenderTarget[0].RenderTargetWriteMask	= D3D11_COLOR_WRITE_ENABLE_ALL;
+	if (FAILED(m_pDevice->CreateBlendState(&tBlendDesc, m_pBlendAlpha.GetAddressOf())))
+		return E_FAIL;
+
+	D3D11_DEPTH_STENCIL_DESC tDepthDesc{};
+	tDepthDesc.DepthEnable		= TRUE;
+	tDepthDesc.DepthWriteMask	= D3D11_DEPTH_WRITE_MASK_ZERO;
+	tDepthDesc.DepthFunc		= D3D11_COMPARISON_LESS_EQUAL;
+	if (FAILED(m_pDevice->CreateDepthStencilState(&tDepthDesc, m_pDepthTestOnly.GetAddressOf())))
+		return E_FAIL;
+
+	tDepthDesc.DepthWriteMask	= D3D11_DEPTH_WRITE_MASK_ALL;
+	if (FAILED(m_pDevice->CreateDepthStencilState(&tDepthDesc, m_pDepthWrite.GetAddressOf())))
+		return E_FAIL;
+
+	tDepthDesc.DepthEnable		= FALSE;
+	tDepthDesc.DepthWriteMask	= D3D11_DEPTH_WRITE_MASK_ZERO;
+	if (FAILED(m_pDevice->CreateDepthStencilState(&tDepthDesc, m_pDepthOff.GetAddressOf())))
+		return E_FAIL;
+
+	D3D11_RASTERIZER_DESC tRasterDesc{};
+	tRasterDesc.FillMode		= D3D11_FILL_SOLID;
+	tRasterDesc.CullMode		= D3D11_CULL_NONE;
+	tRasterDesc.DepthClipEnable	= TRUE;
+	if (FAILED(m_pDevice->CreateRasterizerState(&tRasterDesc, m_pNoCull.GetAddressOf())))
+		return E_FAIL;
+
+	return S_OK;
+}
+
+#pragma region Update
+
+void CPiuArena::Update(float DT)
+{
+	m_fTime += DT;
+
+	Update_RoomTick();
+	Update_LocalPlayer();
+	Update_Remotes();
+	Process_Events();
+	Update_Boss(DT);
+	Update_Hazards(DT);
+	Update_Pickups(DT);
+	Update_Debuff(DT);
+	Update_BossHit();
+	Update_Hp(DT);
+	Publish_LocalVars(DT);
+
+	Super::Update(DT);
+}
+
+void CPiuArena::Update_RoomTick()
+{
+	const uint32_t iTick = m_pGameManager->Net_Get<uint32_t>(Proto::SERVER_OWNER_KEY, Proto::VarName::ROOM_TICK, 0u);
+	if (iTick == m_iSeenRoomTick) return;
+
+	/* 틱이 크게 줄었으면 서버 방이 처음부터 다시 시작한 것 (서버 창 R 키) */
+	if (iTick + 30 < m_iSeenRoomTick)
+		Reset_Room();
+
+	m_iSeenRoomTick		= iTick;
+	m_fSeenRoomTickTime	= m_fTime;
+}
+
+void CPiuArena::Update_LocalPlayer()
+{
+	/* 슬롯을 처음 받으면(또는 방이 다시 시작하면) 그 슬롯의 시작 위치로 */
+	const uint8_t iSlot = Get_MySlot();
+	if (iSlot != Shared::INVALID_SLOT && iSlot != m_iPlacedSlot)
+	{
+		Place_LocalPlayer(Shared::Get_PiuPlayerStartPos(iSlot));
+		m_iPlacedSlot = iSlot;
+	}
+
+	/* 방 밖으로 못 나가게 막고, 깊이에 맞는 z를 줌 */
+	/* ponytail: 막힌 칸(CTileGrid)은 보지 않고 방 테두리만 막음. 피우 방은 전부 이동 가능이라 지금은 같음 */
+	CTransform*		pTransform	= m_pLocalPlayer->Get_Component<CTransform>();
+	const Float4	vPos		= pTransform->Get_State_ToStore(STATE::POSITION);
+	Shared::VEC2	vRoom		= RoomView::To_Room(vPos.x, vPos.y);
+	vRoom.fX = std::clamp(vRoom.fX, ROOM_EDGE, RoomView::ROOM_WIDTH - ROOM_EDGE);
+	vRoom.fY = std::clamp(vRoom.fY, ROOM_EDGE, RoomView::ROOM_HEIGHT - ROOM_EDGE);
+	Place_LocalPlayer(vRoom);
+}
+
+void CPiuArena::Update_Remotes()
+{
+	const vector<uint64_t>& vecPeers = m_pGameManager->Net_Get_Peers();
+
+	/* 나간 접속자 */
+	for (auto iter = m_umapRemotes.begin(); iter != m_umapRemotes.end(); )
+	{
+		if (std::find(vecPeers.begin(), vecPeers.end(), iter->first) == vecPeers.end())
+		{
+			iter->second->Set_Dead();
+			iter = m_umapRemotes.erase(iter);
+		}
+		else
+			++iter;
+	}
+
+	/* 새 접속자 : 위치를 한 번 받은 뒤에 만듦 (받기 전엔 그릴 자리가 없음) */
+	for (uint64_t iKey : vecPeers)
+	{
+		if (m_umapRemotes.contains(iKey)) continue;
+		if (m_pGameManager->Net_Get<float>(iKey, Proto::VarName::POS_X, NO_VALUE) == NO_VALUE) continue;
+
+		CRemotePlayer::CLONE_DESC tDesc{};
+		tDesc.GameObect_Desc_strGameObjectName	= L"RemotePlayer_" + std::to_wstring(iKey);
+		tDesc.eCharacterType					= CHARACTER_TYPE::Player;
+		tDesc.iOwnerKey							= iKey;
+
+		CGameObject* pObject = m_pGameManager->GameObjectManager_Add_GameObject_ByGlobalProto(CRemotePlayer::PROTO_TAG, L"Layer_RemotePlayer", &tDesc, m_iSceneID);
+		if (nullptr == pObject)
+		{
+			OutputDebugStringA(("CPiuArena::Update_Remotes Failed, clone. key: " + std::to_string(iKey) + "\n").c_str());
+			continue;
+		}
+		m_umapRemotes.emplace(iKey, static_cast<CRemotePlayer*>(pObject));
+	}
+}
+
+void CPiuArena::Process_Events()
+{
+	if (m_vecPendingEvents.empty()) return;
+
+	vector<Shared::ROOM_EVENT> vecEvents;
+	vecEvents.swap(m_vecPendingEvents);
+	for (const Shared::ROOM_EVENT& tEvent : vecEvents)
+		On_Event(tEvent);
+}
+
+void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
+{
+	const uint8_t iMySlot = Get_MySlot();
+
+	if (const auto* pSpawn = std::get_if<Shared::HAZARD_SPAWNED_EVENT>(&tEvent.data))
+	{
+		const Shared::COMPILED_HAZARD* pHazard = m_optHazardTable->Find(pSpawn->strPresetId);
+		if (nullptr == pHazard)
+		{
+			OutputDebugStringA(("CPiuArena::On_Event Failed, unknown hazard. id: " + pSpawn->strPresetId + "\n").c_str());
+			return;
+		}
+		HAZARD_VIEW tView{};
+		tView.iId			= pSpawn->iId;
+		tView.pHazard		= pHazard;
+		tView.tGeometry		= pSpawn->tGeometry;
+		tView.eTrack		= pSpawn->eTrack;
+		tView.iTrackSlot	= pSpawn->iTrackSlot;
+		tView.vSource		= pSpawn->vSourcePos;
+		tView.fSourceHeight	= pSpawn->fSourceHeight;
+		tView.iVisibleMask	= pSpawn->iVisibleMask;
+		m_vecHazards.push_back(tView);
+	}
+	else if (const auto* pCancel = std::get_if<Shared::HAZARD_CANCELLED_EVENT>(&tEvent.data))
+	{
+		for (HAZARD_VIEW& tView : m_vecHazards)
+			if (tView.iId == pCancel->iId)
+				tView.isCancelled = true;
+	}
+	else if (const auto* pPickup = std::get_if<Shared::PICKUP_SPAWNED_EVENT>(&tEvent.data))
+	{
+		const Shared::COMPILED_PICKUP* pCompiled = m_optPickupTable->Find(pPickup->strPresetId);
+		if (nullptr == pCompiled)
+		{
+			OutputDebugStringA(("CPiuArena::On_Event Failed, unknown pickup. id: " + pPickup->strPresetId + "\n").c_str());
+			return;
+		}
+		PICKUP_VIEW tView{};
+		tView.iId			= pPickup->iId;
+		tView.pPickup		= pCompiled;
+		tView.vPos			= pPickup->vPos;
+		tView.iVisibleMask	= pPickup->iVisibleMask;
+		/* 출발점 = 내 화면에서 그 플레이어가 지금 서 있는 곳 (D38) */
+		const std::optional<PLAYER_VIEW> optSource = Get_SlotView(pPickup->iSourceSlot);
+		tView.vFrom			= optSource ? optSource->vPos : pPickup->vPos;
+		m_vecPickups.push_back(tView);
+	}
+	else if (const auto* pTaken = std::get_if<Shared::PICKUP_TAKEN_EVENT>(&tEvent.data))
+	{
+		/* 주운 사람이 나면 효과를 내 HP에 반영 (D38) */
+		for (const PICKUP_VIEW& tView : m_vecPickups)
+		{
+			if (tView.iId != pTaken->iId || pTaken->iSlot != iMySlot) continue;
+			if (tView.pPickup->tData.eEffect == Shared::PICKUP_EFFECT::HealPercent && m_fReviveLeft <= 0.f)
+				m_varHp = (std::min)(PLAYER_MAX_HP, m_varHp.Get() + PLAYER_MAX_HP * tView.pPickup->tData.fEffectValue / 100.f);
+			/* ponytail: Barrier는 데이터만 있음. 효과는 잡기 패턴이 생길 때 */
+		}
+		std::erase_if(m_vecPickups, [&](const PICKUP_VIEW& tView) { return tView.iId == pTaken->iId; });
+	}
+	else if (const auto* pExpired = std::get_if<Shared::PICKUP_EXPIRED_EVENT>(&tEvent.data))
+	{
+		std::erase_if(m_vecPickups, [&](const PICKUP_VIEW& tView) { return tView.iId == pExpired->iId; });
+	}
+	else if (const auto* pDrained = std::get_if<Shared::PLAYER_DRAINED_EVENT>(&tEvent.data))
+	{
+		if (pDrained->iSlot < m_arrDrainFlash.size())
+			m_arrDrainFlash[pDrained->iSlot] = 0.5f;
+		/* 흡수로는 죽지 않게 1은 남김 */
+		if (pDrained->iSlot == iMySlot && m_fReviveLeft <= 0.f)
+			m_varHp = (std::max)(1.f, m_varHp.Get() - PLAYER_MAX_HP * pDrained->fHpPercent / 100.f);
+	}
+	else if (const auto* pGauge = std::get_if<Shared::GIMMICK_GAUGE_EVENT>(&tEvent.data))
+	{
+		m_iGauge	= pGauge->iValue;
+		m_iGaugeMax	= pGauge->iMax;
+	}
+	else if (const auto* pDebuff = std::get_if<Shared::PLAYER_DEBUFF_EVENT>(&tEvent.data))
+	{
+		if (iMySlot == Shared::INVALID_SLOT || 0 == (pDebuff->iSlotMask & (1u << iMySlot))) return;
+		m_fDebuffLeft	= pDebuff->iDurationMs / 1000.f;
+		m_iMashTotal	= pDebuff->iMashCount;
+		m_iMashLeft		= pDebuff->iMashCount;
+		CPlayerState::Set_SpeedRatio(pDebuff->fSlowRatio);
+	}
+	else if (const auto* pTeleport = std::get_if<Shared::BOSS_TELEPORTED_EVENT>(&tEvent.data))
+	{
+		/* 순간이동은 보간하지 않고 바로 옮김 */
+		m_vBossPos		= pTeleport->vPos;
+		m_isBossShown	= true;
+	}
+	/* 나머지(입장·퇴장, 패턴 시작·끝, 보스 상태 바뀜)는 지금 화면에 쓰지 않음 */
+}
+
+void CPiuArena::Update_Boss(float DT)
+{
+	m_iBossState = m_pGameManager->Net_Get<uint32_t>(Proto::SERVER_OWNER_KEY, Proto::VarName::BOSS_STATE, 0xFFu);
+	if (m_iBossState == 0xFFu)
+	{
+		m_isBossShown = false;
+		return;
+	}
+
+	const Shared::VEC2 vTarget{
+		m_pGameManager->Net_Get<float>(Proto::SERVER_OWNER_KEY, Proto::VarName::BOSS_X, 0.f),
+		m_pGameManager->Net_Get<float>(Proto::SERVER_OWNER_KEY, Proto::VarName::BOSS_Y, 0.f) };
+	const Shared::VEC2 vDiff = vTarget - m_vBossPos;
+	if (!m_isBossShown || vDiff.Dot(vDiff) > BOSS_SNAP_DISTANCE * BOSS_SNAP_DISTANCE)
+		m_vBossPos = vTarget;
+	else
+		m_vBossPos += vDiff * (1.f - std::exp(-BOSS_FOLLOW_RATE * DT));
+	m_isBossShown = true;
+
+	const float fHp = m_pGameManager->Net_Get<float>(Proto::SERVER_OWNER_KEY, Proto::VarName::BOSS_HP, 1.f);
+	if (fHp < m_fBossHp)	m_fBossFlash	= 0.1f;		/* 맞은 순간 번쩍 */
+	if (fHp > m_fBossHp)	m_fBossHpTrail	= fHp;		/* 방이 다시 시작함 */
+	m_fBossHp		= fHp;
+	m_fBossHpTrail	= (std::max)(m_fBossHp, m_fBossHpTrail - DT * 0.3f);
+	m_fBossFlash	= (std::max)(0.f, m_fBossFlash - DT);
+}
+
+void CPiuArena::Update_Hazards(float DT)
+{
+	const std::optional<PLAYER_VIEW>	optMe	= Get_LocalView();
+	const uint8_t						iMySlot	= Get_MySlot();
+
+	for (HAZARD_VIEW& tView : m_vecHazards)
+	{
+		tView.fAge += DT;
+		if (tView.isCancelled)
+		{
+			tView.fCancelAge += DT;
+			continue;
+		}
+
+		/* 이번 프레임 사이에 지나간 틱을 하나씩 (프레임이 33ms보다 길어도 판정 틱을 놓치지 않게) */
+		const int32_t iNowTick = static_cast<int32_t>(tView.fAge / TICK_SEC);
+		for (int32_t i = tView.iLastTick + 1; i <= iNowTick; ++i)
+		{
+			const uint32_t iTick = static_cast<uint32_t>(i);
+
+			/* 추적 (D36) : 대상의 내 화면 위치를 따라가다 iTrackTicks에 고정 */
+			if (tView.eTrack != Shared::HAZARD_TRACK::None)
+			{
+				Shared::VEC2 vTarget = tView.tGeometry.vCenter;
+				if (tView.eTrack == Shared::HAZARD_TRACK::Player)
+				{
+					if (const std::optional<PLAYER_VIEW> optTarget = Get_SlotView(tView.iTrackSlot))
+						vTarget = optTarget->vPos;
+				}
+				else if (m_isBossShown)
+					vTarget = m_vBossPos;
+				tView.tGeometry.vCenter = Shared::Update_TrackedCenter(*tView.pHazard, tView.tTrackState, iTick, vTarget);
+			}
+
+			/* 판정은 내 캐릭터만 (D14). 나에게 안 보이는 장판은 나를 때리지 않음 */
+			if (optMe && iMySlot != Shared::INVALID_SLOT && Is_VisibleToMe(tView.iVisibleMask))
+			{
+				const Shared::HAZARD_TARGET tTarget{ optMe->vPos, PLAYER_RADIUS, optMe->fHeight };
+				if (Shared::Is_HitByHazard(*tView.pHazard, tView.tGeometry, iTick, tTarget))
+					Apply_Damage(tView.pHazard->tData.fDamage);
+			}
+		}
+		tView.iLastTick = (std::max)(tView.iLastTick, iNowTick);
+	}
+
+	std::erase_if(m_vecHazards, [](const HAZARD_VIEW& tView)
+	{
+		if (tView.isCancelled)
+			return tView.fCancelAge > FADE_SEC;
+		const float fEndSec = (tView.pHazard->iWarnTicks + tView.pHazard->iActiveTicks) * TICK_SEC;
+		return tView.fAge > fEndSec + FADE_SEC;
+	});
+}
+
+void CPiuArena::Update_Pickups(float DT)
+{
+	const std::optional<PLAYER_VIEW>	optMe	= Get_LocalView();
+	const uint8_t						iMySlot	= Get_MySlot();
+
+	for (PICKUP_VIEW& tView : m_vecPickups)
+	{
+		tView.fAge += DT;
+
+		if (tView.isClaimed || !optMe || iMySlot == Shared::INVALID_SLOT || !Is_VisibleToMe(tView.iVisibleMask)) continue;
+		if (tView.fAge < PICKUP_FLIGHT_SEC) continue;		/* 날아가는 동안은 못 주움 */
+		if (m_fReviveLeft > 0.f) continue;
+
+		/* 감지는 내 위치로, 확정은 서버 (D37) : 신청 ID와 그때의 방 틱을 변수로 보냄 */
+		if (Shared::Is_TouchingPickup(*tView.pPickup, tView.vPos, optMe->vPos, PLAYER_RADIUS))
+		{
+			tView.isClaimed		= true;
+			m_varInputTick		= Get_EstimatedRoomTick();
+			m_varPickupClaim	= tView.iId;
+		}
+	}
+
+	/* 서버 확정(TAKEN, EXPIRED)이 끝내 오지 않은 물체 정리 */
+	std::erase_if(m_vecPickups, [](const PICKUP_VIEW& tView)
+	{
+		const float fLifeSec = tView.pPickup->iLifeTicks * TICK_SEC;
+		return fLifeSec > 0.f && tView.fAge > fLifeSec + PICKUP_KEEP_SEC;
+	});
+}
+
+void CPiuArena::Update_Debuff(float DT)
+{
+	for (float& fFlash : m_arrDrainFlash)
+		fFlash = (std::max)(0.f, fFlash - DT);
+
+	if (m_fDebuffLeft <= 0.f) return;
+
+	/* 좌우 연타로 풀기 */
+	if (m_iMashLeft > 0 && (m_pGameManager->InputManager_GetButtonDown(KEY_TYPE::LEFT) || m_pGameManager->InputManager_GetButtonDown(KEY_TYPE::RIGHT)))
+		--m_iMashLeft;
+
+	m_fDebuffLeft -= DT;
+	if (m_fDebuffLeft <= 0.f || (m_iMashTotal > 0 && m_iMashLeft == 0))
+	{
+		m_fDebuffLeft = 0.f;
+		CPlayerState::Set_SpeedRatio(1.f);
+	}
+}
+
+void CPiuArena::Update_BossHit()
+{
+	/* 내 anim 값이 바뀌었고 평타 상태면 = 한 타가 막 시작됨 (CPlayerState::Play_Clip이 씀) */
+	const uint32_t iAnim = m_pGameManager->Net_Get<uint32_t>(Proto::VarName::ANIM, UINT32_MAX);
+	if (iAnim == m_iLastMyAnim) return;
+	m_iLastMyAnim = iAnim;
+
+	if (iAnim == UINT32_MAX || Proto::VarName::Anim_State(iAnim) != Cast_Uint(CHARACTER_STATE::Attack)) return;
+	if (!m_isBossShown || m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Dead)) return;
+	if (Get_MySlot() == Shared::INVALID_SLOT) return;
+
+	const std::optional<PLAYER_VIEW> optMe = Get_LocalView();
+	if (!optMe || optMe->fHeight > HIT_MAX_HEIGHT) return;
+
+	/* 바라보는 쪽 앞에 있는지 (원본 그림은 오른쪽을 봄. 왼쪽을 보면 RIGHT 축이 -X) */
+	const bool	isLeft	= m_pLocalPlayer->Get_Component<CTransform>()->Get_State_ToStore(STATE::RIGHT).x < 0.f;
+	const float	fFront	= (m_vBossPos.fX - optMe->vPos.fX) * (isLeft ? -1.f : 1.f);
+	if (fFront < -HIT_BACK || fFront > HIT_FRONT) return;
+	if (std::abs(m_vBossPos.fY - optMe->vPos.fY) > HIT_DEPTH) return;
+
+	/* 누적값이라 같은 값이 여러 번 가도 서버는 늘어난 만큼만 반영 (E0) */
+	m_varBossDamage += BOSS_HIT_DAMAGE;
+}
+
+void CPiuArena::Update_Hp(float DT)
+{
+	m_fHitFlash = (std::max)(0.f, m_fHitFlash - DT);
+
+	if (m_fReviveLeft <= 0.f) return;
+	m_fReviveLeft -= DT;
+	if (m_fReviveLeft <= 0.f)
+		m_varHp = PLAYER_MAX_HP;
+}
+
+void CPiuArena::Publish_LocalVars(float DT)
+{
+	m_fSendAcc += DT;
+	if (m_fSendAcc < SEND_INTERVAL) return;
+	m_fSendAcc = 0.f;
+
+	const std::optional<PLAYER_VIEW> optMe = Get_LocalView();
+	if (!optMe) return;
+
+	/* 0.5 단위로 : 서 있을 때 작은 떨림으로 계속 보내지 않게 */
+	m_varPosX	= std::round(optMe->vPos.fX * 2.f) * 0.5f;
+	m_varPosY	= std::round(optMe->vPos.fY * 2.f) * 0.5f;
+	m_varPosZ	= std::round(optMe->fHeight);
+	m_varFlip	= m_pLocalPlayer->Get_Component<CTransform>()->Get_State_ToStore(STATE::RIGHT).x < 0.f;
+}
+
+void CPiuArena::Reset_Room()
+{
+	m_vecHazards.clear();
+	m_vecPickups.clear();
+	m_iGauge		= 0;
+	m_fDebuffLeft	= 0.f;
+	m_fReviveLeft	= 0.f;
+	m_isBossShown	= false;
+	m_fBossHp		= 1.f;
+	m_fBossHpTrail	= 1.f;
+	m_iPlacedSlot	= Shared::INVALID_SLOT;		/* 다음 Update_LocalPlayer가 시작 위치로 옮김 */
+	m_varHp			= PLAYER_MAX_HP;
+	CPlayerState::Set_SpeedRatio(1.f);
+}
+
+void CPiuArena::Apply_Damage(float fDamage)
+{
+	if (m_fReviveLeft > 0.f) return;
+
+	m_varHp		= (std::max)(0.f, m_varHp.Get() - fDamage);
+	m_fHitFlash	= 0.15f;
+	if (m_varHp.Get() <= 0.f)
+		m_fReviveLeft = REVIVE_SEC;
+}
+
+void CPiuArena::Place_LocalPlayer(const Shared::VEC2& vPos)
+{
+	const Float2 vEngine = RoomView::To_Engine(vPos);
+	m_pLocalPlayer->Get_Component<CTransform>()->Set_State(STATE::POSITION, XMVectorSet(vEngine.x, vEngine.y, RoomView::Depth_Z(vPos.fY), 1.f));
+}
+
+#pragma endregion
+
+#pragma region Query
+
+uint8_t CPiuArena::Get_MySlot() const
+{
+	const uint64_t iMyKey = m_pGameManager->Net_Get_MyKey();
+	if (iMyKey == 0) return Shared::INVALID_SLOT;
+
+	const uint32_t iSlot = m_pGameManager->Net_Get<uint32_t>(Proto::SERVER_OWNER_KEY, Proto::VarName::Slot_Of(iMyKey), 0xFFu);
+	return iSlot < Shared::MAX_PLAYERS ? static_cast<uint8_t>(iSlot) : Shared::INVALID_SLOT;
+}
+
+std::optional<CPiuArena::PLAYER_VIEW> CPiuArena::Get_LocalView() const
+{
+	if (nullptr == m_pLocalPlayer) return std::nullopt;
+
+	const Float4 vPos = m_pLocalPlayer->Get_Component<CTransform>()->Get_State_ToStore(STATE::POSITION);
+	return PLAYER_VIEW{ RoomView::To_Room(vPos.x, vPos.y), m_pLocalPlayer->Get_Movement()->Get_Height() };
+}
+
+std::optional<CPiuArena::PLAYER_VIEW> CPiuArena::Get_SlotView(uint8_t iSlot) const
+{
+	if (iSlot >= Shared::MAX_PLAYERS) return std::nullopt;
+	if (iSlot == Get_MySlot()) return Get_LocalView();
+
+	for (const auto& [iKey, pRemote] : m_umapRemotes)
+	{
+		if (!pRemote->Is_Placed()) continue;
+		const uint32_t iRemoteSlot = m_pGameManager->Net_Get<uint32_t>(Proto::SERVER_OWNER_KEY, Proto::VarName::Slot_Of(iKey), 0xFFu);
+		if (iRemoteSlot == iSlot)
+			return PLAYER_VIEW{ pRemote->Get_ShownFloorPos(), pRemote->Get_ShownHeight() };
+	}
+	return std::nullopt;
+}
+
+bool CPiuArena::Is_VisibleToMe(uint8_t iMask) const
+{
+	/* 슬롯이 없으면(관전, 접속 전) 전부 보여 줌 */
+	const uint8_t iMySlot = Get_MySlot();
+	return iMySlot == Shared::INVALID_SLOT || 0 != (iMask & (1u << iMySlot));
+}
+
+uint32_t CPiuArena::Get_EstimatedRoomTick() const
+{
+	/* 마지막으로 받은 방 틱 + 그 뒤 지난 시간. 전송 지연만큼 서버보다 늦음 = 내 화면 기준 시각 (D37) */
+	return m_iSeenRoomTick + static_cast<uint32_t>((m_fTime - m_fSeenRoomTickTime) / TICK_SEC);
+}
+
+#pragma endregion
+
+#pragma region Render
+
+HRESULT CPiuArena::Add_RenderGroup()
+{
+	return m_pGameManager->RenderManager_Add_RenderGroup(RENDER_GROUP::NONLIGHT, this);
+}
+
+HRESULT CPiuArena::Render(CCameraObjectBase* pRenderCam)
+{
+	NULLPTR_RETURN_EFAIL(pRenderCam);
+
+	const Float4x4* pView = m_pGameManager->PipeLine_Get_PipeLineMatrixPtr(pRenderCam->GetName(), D3DTS::VIEW, false);
+	const Float4x4* pProj = m_pGameManager->PipeLine_Get_PipeLineMatrixPtr(pRenderCam->GetName(), D3DTS::PROJ, false);
+	if (nullptr == pView || nullptr == pProj) return S_OK;
+
+	m_pDeviceContext->GSSetShader(nullptr, nullptr, 0);
+	m_pDeviceContext->OMSetBlendState(m_pBlendAlpha.Get(), nullptr, 0xFFFFFFFF);
+	m_pDeviceContext->RSSetState(m_pNoCull.Get());
+
+	CShapeDrawer tDraw(m_pBatch.get());
+
+	/* 월드 (카메라 행렬) */
+	m_pEffect->SetWorld(XMMatrixIdentity());
+	m_pEffect->SetView(XMLoadFloat4x4(pView));
+	m_pEffect->SetProjection(XMLoadFloat4x4(pProj));
+	m_pEffect->Apply(m_pDeviceContext.Get());
+	m_pDeviceContext->IASetInputLayout(m_pInputLayout.Get());
+
+	/* 바닥 : 캐릭터에 가려지되 바닥끼리는 서로 가리지 않음 (깊이 쓰기 끔) */
+	m_pDeviceContext->OMSetDepthStencilState(m_pDepthTestOnly.Get(), 0);
+	m_pBatch->Begin();
+	Render_Floor(tDraw);
+	tDraw.Flush();
+	m_pBatch->End();
+
+	/* 서 있는 것 : 깊이로 캐릭터와 앞뒤를 가림 */
+	m_pDeviceContext->OMSetDepthStencilState(m_pDepthWrite.Get(), 0);
+	m_pBatch->Begin();
+	Render_Objects(tDraw);
+	tDraw.Flush();
+	m_pBatch->End();
+
+	/* 화면 UI : 화면 픽셀 (가운데 0, 위가 +) */
+	m_pEffect->SetView(XMMatrixIdentity());
+	m_pEffect->SetProjection(XMMatrixOrthographicLH(static_cast<float>(WINCX), static_cast<float>(WINCY), 0.f, 1.f));
+	m_pEffect->Apply(m_pDeviceContext.Get());
+	m_pDeviceContext->IASetInputLayout(m_pInputLayout.Get());
+	m_pDeviceContext->OMSetDepthStencilState(m_pDepthOff.Get(), 0);
+	m_pBatch->Begin();
+	Render_Hud(tDraw);
+	tDraw.Flush();
+	m_pBatch->End();
+
+	/* 다음에 그리는 것이 자기 상태를 다시 정하지 않을 때를 대비해 기본값으로 */
+	m_pDeviceContext->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
+	m_pDeviceContext->OMSetDepthStencilState(nullptr, 0);
+	m_pDeviceContext->RSSetState(nullptr);
+
+	return S_OK;
+}
+
+void CPiuArena::Render_Floor(CShapeDrawer& tDraw)
+{
+	const float fZ = RoomView::FLOOR_Z;
+
+	/* 장판 */
+	for (const HAZARD_VIEW& tView : m_vecHazards)
+	{
+		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
+
+		const Shared::COMPILED_HAZARD&	tHazard		= *tView.pHazard;
+		const float						fWarnSec	= tHazard.iWarnTicks * TICK_SEC;
+		const float						fEndSec		= (tHazard.iWarnTicks + tHazard.iActiveTicks) * TICK_SEC;
+
+		float fAlpha = 1.f;
+		if (tView.isCancelled)			fAlpha = 1.f - tView.fCancelAge / FADE_SEC;
+		else if (tView.fAge > fEndSec)	fAlpha = 1.f - (tView.fAge - fEndSec) / FADE_SEC;
+		if (fAlpha <= 0.f) continue;
+
+		/* 추적 중이면 판정 틱 사이에도 대상에 붙어 보이게 지금 위치로 그림 */
+		Shared::HAZARD_GEOMETRY tGeometry = tView.tGeometry;
+		const bool isTracking = tView.eTrack != Shared::HAZARD_TRACK::None && !tView.tTrackState.vLockedCenter.has_value();
+		if (isTracking)
+		{
+			if (tView.eTrack == Shared::HAZARD_TRACK::Player)
+			{
+				if (const std::optional<PLAYER_VIEW> optTarget = Get_SlotView(tView.iTrackSlot))
+					tGeometry.vCenter = optTarget->vPos;
+			}
+			else if (m_isBossShown)
+				tGeometry.vCenter = m_vBossPos;
+		}
+
+		const bool isActive = !tView.isCancelled && tView.fAge >= fWarnSec && tView.fAge < fEndSec;
+
+		Draw_HazardFill(tDraw, tGeometry, 1.f, Faded(COLOR_WARN_BASE, fAlpha));
+		Draw_HazardLine(tDraw, tGeometry, 3.f, Faded(COLOR_WARN_LINE, fAlpha));
+
+		if (isActive)
+			Draw_HazardFill(tDraw, tGeometry, 1.f, Faded(COLOR_ACTIVE, fAlpha));
+		else if (!tView.isCancelled && tView.fAge < fWarnSec)
+		{
+			/* 경고 채움. 추적하는 동안은 노란색으로 (안쪽 원이 다 차면 고정) */
+			const float fFill = fWarnSec > 0.f ? tView.fAge / fWarnSec : 1.f;
+			Draw_HazardFill(tDraw, tGeometry, fFill, isTracking ? COLOR_TRACK_FILL : COLOR_WARN_FILL);
+		}
+	}
+
+	/* 구슬이 떨어질 자리 (닿으면 주움) */
+	for (const PICKUP_VIEW& tView : m_vecPickups)
+	{
+		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
+		const float fLanded = (std::min)(1.f, tView.fAge / PICKUP_FLIGHT_SEC);
+		tDraw.Floor_Ellipse(tView.vPos, tView.pPickup->tData.fRadius * fLanded, fZ, COLOR_ORB_SHADOW);
+	}
+
+	/* 보스 그림자 */
+	if (m_isBossShown)
+		tDraw.Floor_Ellipse(m_vBossPos, 70.f, fZ, RGBA(0.f, 0.f, 0.f, 0.35f));
+
+	/* 발밑 표시 : HP를 빼앗김(빨강), 둔화(보라) */
+	for (uint8_t iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+	{
+		const std::optional<PLAYER_VIEW> optView = Get_SlotView(iSlot);
+		if (!optView) continue;
+		if (m_arrDrainFlash[iSlot] > 0.f)
+			tDraw.Floor_Ellipse(optView->vPos, 45.f, fZ, RGBA(1.f, 0.f, 0.f, m_arrDrainFlash[iSlot]));
+		if (iSlot == Get_MySlot() && m_fDebuffLeft > 0.f)
+			tDraw.Floor_Arc(optView->vPos, 32.f, 40.f, 0.f, Shared::PI * 2.f, fZ, COLOR_DEBUFF);
+	}
+}
+
+void CPiuArena::Render_Objects(CShapeDrawer& tDraw)
+{
+	/* 보스 (임시 사각형. 그림이 생기면 스프라이트로) */
+	if (m_isBossShown)
+	{
+		const Float2	vFoot	= RoomView::To_Engine(m_vBossPos);
+		const float		fZ		= RoomView::Depth_Z(m_vBossPos.fY);
+		Float4 vColor = COLOR_BOSS;
+		if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Dead))		vColor = RGBA(0.3f, 0.3f, 0.3f, 1.f);
+		else if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Groggy))	vColor = RGBA(0.55f, 0.45f, 0.2f, 1.f);
+		if (m_fBossFlash > 0.f)																vColor = RGBA(1.f, 1.f, 1.f, 1.f);
+
+		tDraw.Rect(vFoot.x - 40.f, vFoot.y, vFoot.x + 40.f, vFoot.y + 150.f, fZ, vColor);
+		tDraw.Circle(Float2(vFoot.x, vFoot.y + 175.f), 32.f, fZ, vColor);
+		tDraw.Circle(Float2(vFoot.x - 11.f, vFoot.y + 180.f), 6.f, fZ - 0.01f, RGBA(1.f, 0.2f, 0.2f, 1.f));
+		tDraw.Circle(Float2(vFoot.x + 11.f, vFoot.y + 180.f), 6.f, fZ - 0.01f, RGBA(1.f, 0.2f, 0.2f, 1.f));
+	}
+
+	/* 구슬 : 몸에서 포물선으로 튀어나와 떨어질 자리 위에 떠 있음 */
+	for (const PICKUP_VIEW& tView : m_vecPickups)
+	{
+		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
+
+		Shared::VEC2	vFloor	= tView.vPos;
+		float			fHeight	= tView.pPickup->tData.fFloatHeight + std::sin(m_fTime * 4.f) * 4.f;
+		if (tView.fAge < PICKUP_FLIGHT_SEC)
+		{
+			const float fT = tView.fAge / PICKUP_FLIGHT_SEC;
+			vFloor	= tView.vFrom + (tView.vPos - tView.vFrom) * fT;
+			fHeight	= PICKUP_FROM_HEIGHT + (tView.pPickup->tData.fFloatHeight - PICKUP_FROM_HEIGHT) * fT + PICKUP_ARC_HEIGHT * 4.f * fT * (1.f - fT);
+		}
+
+		/* 수명 마지막 1초는 깜빡임 */
+		float fAlpha = 1.f;
+		const float fLifeSec = tView.pPickup->iLifeTicks * TICK_SEC;
+		if (fLifeSec > 0.f && tView.fAge > fLifeSec - 1.f)
+			fAlpha = std::sin(m_fTime * 25.f) > 0.f ? 1.f : 0.35f;
+
+		const Float2	vEngine = RoomView::To_Engine(vFloor);
+		const float		fZ		= RoomView::Depth_Z(vFloor.fY) - 0.01f;
+		tDraw.Circle(Float2(vEngine.x, vEngine.y + fHeight), 11.f, fZ, Faded(COLOR_ORB, fAlpha));
+		tDraw.Circle(Float2(vEngine.x - 3.f, vEngine.y + fHeight + 3.f), 4.f, fZ - 0.01f, Faded(RGBA(0.85f, 1.f, 0.9f, 1.f), fAlpha));
+	}
+
+	/* 마름모 투사체 (P1). 출발 높이가 있는 장판만. 판정은 장판이 하고 이건 보여 주기만 */
+	for (const HAZARD_VIEW& tView : m_vecHazards)
+	{
+		if (tView.isCancelled || tView.fSourceHeight <= 0.f || !Is_VisibleToMe(tView.iVisibleMask)) continue;
+		const Shared::COMPILED_HAZARD& tHazard = *tView.pHazard;
+		const float fTicks = tView.fAge / TICK_SEC;
+		if (fTicks > static_cast<float>(tHazard.iWarnTicks)) continue;		/* 충돌 틱에 장판에 닿고 사라짐 */
+
+		/* 지금 중심 : 고정됐으면 고정 위치, 아니면 대상의 지금 위치 */
+		Shared::VEC2 vCenter = tView.tGeometry.vCenter;
+		if (!tView.tTrackState.vLockedCenter.has_value() && tView.eTrack == Shared::HAZARD_TRACK::Player)
+			if (const std::optional<PLAYER_VIEW> optTarget = Get_SlotView(tView.iTrackSlot))
+				vCenter = optTarget->vPos;
+
+		/* 틱 단위 위치 두 개 사이를 보간 (30틱이라 그대로 쓰면 끊겨 보임) */
+		const uint32_t	iTick	= static_cast<uint32_t>(fTicks);
+		const float		fFrac	= fTicks - static_cast<float>(iTick);
+		const Shared::PROJECTILE_POSE tA = Shared::Get_ProjectilePose(tHazard, tView.vSource, tView.fSourceHeight, vCenter, iTick);
+		const Shared::PROJECTILE_POSE tB = Shared::Get_ProjectilePose(tHazard, tView.vSource, tView.fSourceHeight, vCenter, iTick + 1);
+		const Shared::VEC2	vFloor	= tA.vFloorPos + (tB.vFloorPos - tA.vFloorPos) * fFrac;
+		const float			fHeight	= tA.fHeight + (tB.fHeight - tA.fHeight) * fFrac;
+
+		/* 화면에서 마름모 끝이 장판 중심(바닥)을 향하게 */
+		const Float2	vBase		= RoomView::To_Engine(vFloor);
+		const Float2	vPos		= Float2(vBase.x, vBase.y + fHeight);
+		const Float2	vTarget		= RoomView::To_Engine(vCenter);
+		Float2			vDir		= Float2(vTarget.x - vPos.x, vTarget.y - vPos.y);
+		const float		fLength		= std::sqrt(vDir.x * vDir.x + vDir.y * vDir.y);
+		vDir = fLength > 0.001f ? Float2(vDir.x / fLength, vDir.y / fLength) : Float2(0.f, -1.f);
+
+		const float fZ = RoomView::Depth_Z(vFloor.fY) - 0.02f;
+		tDraw.Diamond(vPos, vDir, 30.f, 13.f, fZ, RGBA(0.75f, 0.1f, 0.25f, 1.f));
+		tDraw.Diamond(vPos, vDir, 16.f, 6.f, fZ - 0.01f, RGBA(1.f, 0.55f, 0.6f, 1.f));
+	}
+
+	/* 머리 위 HP 막대 (나, 원격 플레이어) */
+	auto Draw_HeadBar = [&](const PLAYER_VIEW& tView, float fRatio)
+	{
+		const Float2 vFoot = RoomView::To_Engine(tView.vPos);
+		const float fY = vFoot.y + tView.fHeight + HEAD_HEIGHT;
+		tDraw.Rect(vFoot.x - 31.f, fY - 1.f, vFoot.x + 31.f, fY + 7.f, 1.f, RGBA(0.f, 0.f, 0.f, 0.7f));
+		tDraw.Rect(vFoot.x - 30.f, fY, vFoot.x - 30.f + 60.f * std::clamp(fRatio, 0.f, 1.f), fY + 6.f, 0.9f, RGBA(0.2f, 0.9f, 0.3f, 1.f));
+	};
+	if (const std::optional<PLAYER_VIEW> optMe = Get_LocalView())
+		Draw_HeadBar(*optMe, m_varHp.Get() / PLAYER_MAX_HP);
+	for (const auto& [iKey, pRemote] : m_umapRemotes)
+	{
+		if (!pRemote->Is_Placed()) continue;
+		const float fHp = m_pGameManager->Net_Get<float>(iKey, Proto::VarName::HP, PLAYER_MAX_HP);
+		Draw_HeadBar(PLAYER_VIEW{ pRemote->Get_ShownFloorPos(), pRemote->Get_ShownHeight() }, fHp / PLAYER_MAX_HP);
+	}
+}
+
+void CPiuArena::Render_Hud(CShapeDrawer& tDraw)
+{
+	const float fHalfW = WINCX * 0.5f;
+	const float fHalfH = WINCY * 0.5f;
+
+	/* 보스 HP (위 가운데) + 기믹 게이지 칸 */
+	if (m_isBossShown)
+	{
+		const float fTop = fHalfH - 24.f;
+		tDraw.Rect(-302.f, fTop - 18.f, 302.f, fTop + 2.f, 0.f, RGBA(0.f, 0.f, 0.f, 0.7f));
+		tDraw.Rect(-300.f, fTop - 16.f, -300.f + 600.f * m_fBossHpTrail, fTop, 0.f, RGBA(1.f, 0.85f, 0.3f, 1.f));
+		tDraw.Rect(-300.f, fTop - 16.f, -300.f + 600.f * m_fBossHp, fTop, 0.f, m_fBossFlash > 0.f ? RGBA(1.f, 1.f, 1.f, 1.f) : RGBA(0.85f, 0.1f, 0.15f, 1.f));
+
+		if (m_iGaugeMax > 0)
+		{
+			constexpr float CELL = 40.f, GAP = 6.f;
+			const float fWidth	= CELL * m_iGaugeMax + GAP * (m_iGaugeMax - 1);
+			const float fY		= fTop - 40.f;
+			for (uint32_t i = 0; i < m_iGaugeMax; ++i)
+			{
+				const float fX = -fWidth * 0.5f + (CELL + GAP) * i;
+				tDraw.Rect(fX, fY, fX + CELL, fY + 12.f, 0.f, RGBA(0.f, 0.f, 0.f, 0.7f));
+				if (i < m_iGauge)
+					tDraw.Rect(fX + 2.f, fY + 2.f, fX + CELL - 2.f, fY + 10.f, 0.f, RGBA(0.7f, 0.25f, 1.f, 1.f));
+			}
+		}
+	}
+
+	/* 내 HP (왼쪽 아래). 맞으면 빨갛게, 쓰러져 있으면 회색 */
+	{
+		const float fLeft = -fHalfW + 30.f, fBottom = -fHalfH + 30.f;
+		Float4 vColor = RGBA(0.2f, 0.9f, 0.3f, 1.f);
+		if (m_fReviveLeft > 0.f)		vColor = RGBA(0.4f, 0.4f, 0.4f, 1.f);
+		else if (m_fHitFlash > 0.f)		vColor = RGBA(1.f, 0.2f, 0.2f, 1.f);
+		tDraw.Rect(fLeft - 2.f, fBottom - 2.f, fLeft + 302.f, fBottom + 18.f, 0.f, RGBA(0.f, 0.f, 0.f, 0.7f));
+		tDraw.Rect(fLeft, fBottom, fLeft + 300.f * (m_varHp.Get() / PLAYER_MAX_HP), fBottom + 16.f, 0.f, vColor);
+	}
+
+	/* 둔화 : 연타 진행(굵은 막대)과 남은 시간(얇은 막대). 아래 가운데 */
+	if (m_fDebuffLeft > 0.f)
+	{
+		const float fBottom = -fHalfH + 90.f;
+		const float fMash = m_iMashTotal > 0 ? static_cast<float>(m_iMashTotal - m_iMashLeft) / m_iMashTotal : 0.f;
+		tDraw.Rect(-152.f, fBottom - 2.f, 152.f, fBottom + 22.f, 0.f, RGBA(0.f, 0.f, 0.f, 0.7f));
+		tDraw.Rect(-150.f, fBottom + 6.f, -150.f + 300.f * fMash, fBottom + 20.f, 0.f, RGBA(0.7f, 0.25f, 1.f, 1.f));
+		tDraw.Rect(-150.f, fBottom, -150.f + 300.f * (std::min)(1.f, m_fDebuffLeft / 5.f), fBottom + 4.f, 0.f, RGBA(1.f, 1.f, 1.f, 0.8f));
+	}
+}
+
+#pragma endregion
+
+CPiuArena* CPiuArena::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
+{
+	CPiuArena* pInstance = new CPiuArena(pDevice, pContext);
+
+	if (FAILED(pInstance->Proto_Initialize(nullptr)))
+	{
+		MSG_BOX("CPiuArena::Create Failed, Proto_Initialize");
+		Safe_Release(pInstance);
+		return nullptr;
+	}
+
+	return pInstance;
+}
+
+CGameObject* CPiuArena::Clone(void* pArg)
+{
+	CPiuArena* pInstance = new CPiuArena(*this);
+
+	if (FAILED(pInstance->Clone_Initialize(pArg)))
+	{
+		MSG_BOX("CPiuArena::Clone Failed, Clone_Initialize");
+		Safe_Release(pInstance);
+		return nullptr;
+	}
+
+	return pInstance;
+}
+
+void CPiuArena::Free()
+{
+	if (m_isHandlerSet)
+	{
+		m_pGameManager->Net_Set_PacketHandler(static_cast<uint16_t>(Proto::PKT::Room_Events), nullptr);
+		m_isHandlerSet = false;
+		CPlayerState::Set_SpeedRatio(1.f);
+	}
+
+	/* 원격 플레이어는 GameObjectManager 소유 : 씬이 정리하므로 여기서는 잊기만 함 */
+	m_umapRemotes.clear();
+
+	m_pBatch.reset();
+	m_pEffect.reset();
+
+	__super::Free();
+}
