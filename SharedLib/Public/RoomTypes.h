@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cassert>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <array>
 #include <variant>
@@ -27,6 +28,10 @@ struct PLAYER_INPUT
 	uint32_t iPickupClaimId{ 0 };
 	// 이 입력을 만든 시각 (방 틱 단위). 호스트가 프레임 패킷 틱(D23)을 방 틱으로 바꿔 넣는다. 툴은 Get_Tick()
 	uint32_t iInputTick{ 0 };
+
+	// 보스에게 준 대미지 누적 (E0). 공격한 클라가 판정해서 자기 변수로 올린다 (D14와 같은 원칙)
+	//  - 누적값이라 같은 값이 여러 번 와도 방은 늘어난 만큼만 반영한다. 접속할 때 0부터
+	uint32_t iBossDamageTotal{ 0 };
 };
 
 // 방 → 보스 알림 (D38): 보스(기믹)가 만든 물체에 일어난 일. iTag는 요청에 넣은 값 그대로
@@ -66,7 +71,7 @@ inline std::optional<NEAREST_PLAYER> Find_NearestPlayer(const BOSS_STEP_INPUT& i
 {
 	assert(input.pJoined && input.pPlayers);
 	std::optional<NEAREST_PLAYER> result;
-	float fNearest = std::numeric_limits<float>::max();
+	float fNearest = (std::numeric_limits<float>::max)();	// 괄호: Windows.h min/max 매크로 방지 (서버가 먼저 include)
 	for (uint8_t i = 0; i < MAX_PLAYERS; ++i)
 	{
 		if (input.pJoined->at(i) == false)

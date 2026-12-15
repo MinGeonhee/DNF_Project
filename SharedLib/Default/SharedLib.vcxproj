@@ -160,6 +160,8 @@
     <ClInclude Include="..\public\CStateMachine.h" />
     <ClInclude Include="..\Public\PatternData.h" />
     <ClInclude Include="..\Public\PickupData.h" />
+    <ClInclude Include="..\Public\PiuData.h" />
+    <ClInclude Include="..\Public\RoomEventCodec.h" />
     <ClInclude Include="..\Public\RoomEvent.h" />
     <ClInclude Include="..\Public\MapData.h" />
     <ClInclude Include="..\Public\RoomTypes.h" />
@@ -185,6 +187,8 @@
     <ClCompile Include="..\private\HazardShape.cpp" />
     <ClCompile Include="..\Private\PatternData.cpp" />
     <ClCompile Include="..\Private\PickupData.cpp" />
+    <ClCompile Include="..\Private\PiuData.cpp" />
+    <ClCompile Include="..\Private\RoomEventCodec.cpp" />
     <ClCompile Include="..\Private\MapData.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>

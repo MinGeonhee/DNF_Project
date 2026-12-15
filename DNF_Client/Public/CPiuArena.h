@@ -1,0 +1,214 @@
+﻿#pragma once
+#include "CGameObject.h"
+#include <optional>
+#include "CHazardTable.h"
+#include "PickupData.h"
+#include "RoomEvent.h"
+#include "NetVar.h"
+
+NS_BEGIN(Engine)
+FD CCharacter;
+FD CShader;
+FD CVIBuffer_Rect;
+FD CSpriteSheet;
+NS_END
+
+NS_BEGIN(Client)
+
+FD CRemotePlayer;
+FD CShapeDrawer;		/* 색 도형을 모아 그리는 작은 도우미 (CPiuArena.cpp) */
+
+/* 피우 보스방의 클라 쪽 (E2). 서버 방(CRoom)이 보낸 것을 받아 화면에 보여 주고, 내 캐릭터에 대한 판정을 함 */
+/*  - 받는 것 : 방 이벤트 패킷(Room_Events), 서버 변수 "#0/..." (방 틱, 보스 위치·상태·HP, 슬롯) */
+/*  - 보내는 것 : 내 변수 (위치, 높이, 좌우, HP, 줍기 신청, 신청 틱, 보스 대미지 누적). anim은 CPlayerState가 씀 */
+/*  - 판정 (D37) : 장판 맞음, 구슬 닿음, 평타로 보스 때림은 내 클라가 정함. 구슬 줍기 확정은 서버 */
+/*  - 원격 플레이어(CRemotePlayer)를 접속자 목록대로 만들고 지움 */
+/* 그리기 : 장판 바탕은 원작 warning 그림, 채움·터짐·구슬은 셰이더(Shader_RoomFx)로 계산한 원, 보스는 임시 색 도형 */
+/*  (보스 그림 cursedpius.img가 아직 없음. 생기면 Render_Objects만 바꿈) */
+class CPiuArena final : public CGameObject
+{
+	using Super = CGameObject;
+public:
+	static constexpr const wchar_t*	PROTO_TAG		= L"Proto_GameObject_PiuArena";
+	static constexpr float			PLAYER_MAX_HP	= 1000.f;
+	static constexpr float			PLAYER_RADIUS	= 20.f;		/* 판정 반지름 (정규화 바닥 공간) */
+	static constexpr uint32_t		BOSS_HIT_DAMAGE	= 500;		/* 평타 한 타가 보스에게 주는 대미지 */
+
+	typedef struct Clone_Desc : public GAMEOBJECT_DESC
+	{
+		CCharacter*		pLocalPlayer{ nullptr };	/* 내가 조작하는 캐릭터. 소유는 GameObjectManager (같은 씬이라 AddRef 안 함) */
+		uint32			iSceneID{ 0 };				/* 원격 플레이어를 넣을 씬 */
+	}CLONE_DESC;
+private:
+	/* 받은 장판 하나. 시간은 받은 순간부터 셈 (D25) */
+	struct HAZARD_VIEW
+	{
+		uint32_t						iId{ 0 };
+		const Shared::COMPILED_HAZARD*	pHazard{ nullptr };
+		Shared::HAZARD_GEOMETRY			tGeometry{};
+		Shared::HAZARD_TRACK			eTrack{ Shared::HAZARD_TRACK::None };
+		uint8_t							iTrackSlot{ Shared::INVALID_SLOT };
+		Shared::HAZARD_TRACK_STATE		tTrackState{};
+		Shared::VEC2					vSource{};
+		float							fSourceHeight{ 0.f };
+		uint8_t							iVisibleMask{ 0 };
+		float							fAge{ 0.f };			/* 받은 뒤 지난 시간 (초) */
+		int32_t							iLastTick{ -1 };		/* 판정까지 끝낸 마지막 틱 */
+		bool							isCancelled{ false };
+		float							fCancelAge{ 0.f };
+	};
+
+	/* 받은 줍기 물체 하나 */
+	struct PICKUP_VIEW
+	{
+		uint32_t						iId{ 0 };
+		const Shared::COMPILED_PICKUP*	pPickup{ nullptr };
+		Shared::VEC2					vPos{};					/* 떨어질 자리 */
+		Shared::VEC2					vFrom{};				/* 튀어나온 자리 (받은 순간 내 화면의 그 플레이어 위치) */
+		uint8_t							iVisibleMask{ 0 };
+		float							fAge{ 0.f };
+		bool							isClaimed{ false };		/* 내가 신청함 (서버 확정 전) */
+	};
+
+	/* 장판 하나를 이번 프레임에 어떻게 그릴지 (Get_HazardLook) */
+	struct HAZARD_LOOK
+	{
+		Shared::HAZARD_GEOMETRY		tGeometry{};			/* 그릴 모양 (추적 중이면 대상의 지금 위치) */
+		float						fAlpha{ 1.f };			/* 끝·취소 뒤 흐려짐 */
+		float						fFillRadius{ 0.f };		/* 채움 원 반지름 (정규화 공간) */
+		float						fBurst{ 0.f };			/* 터짐 밝기 1 -> 0 */
+		bool						isTracked{ false };		/* 추적 장판 (안쪽 원 표시) */
+		bool						isActive{ false };		/* 경고가 끝남 (터짐 이후) */
+	};
+
+	/* 한 플레이어가 내 화면에서 서 있는 곳 */
+	struct PLAYER_VIEW
+	{
+		Shared::VEC2	vPos{};
+		float			fHeight{ 0.f };
+	};
+private:
+	explicit CPiuArena(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
+	explicit CPiuArena(const CPiuArena& Proto);
+	virtual ~CPiuArena() = default;
+private:
+	virtual HRESULT		Clone_Initialize(void* pArg) override;
+	HRESULT				Ready_Render();
+	void				Ready_WarnFrame();
+public:
+	virtual void		Update(float DT)							override;
+	virtual HRESULT		Add_RenderGroup()							override;
+	virtual HRESULT		Render(FD CCameraObjectBase* pRenderCam)	override;
+	virtual void		Add_ColliderGroup()							override {}
+private:
+	/* Update 순서대로 */
+	void				Update_RoomTick();
+	void				Update_LocalPlayer();
+	void				Update_Remotes();
+	void				Process_Events();
+	void				Update_Boss(float DT);
+	void				Update_Hazards(float DT);
+	void				Update_Pickups(float DT);
+	void				Update_Debuff(float DT);
+	void				Update_BossHit();
+	void				Update_Hp(float DT);
+	void				Publish_LocalVars(float DT);
+
+	void				On_Event(const Shared::ROOM_EVENT& tEvent);
+	void				Reset_Room();									/* 서버 방이 처음부터 다시 시작함 (R 키) */
+	void				Apply_Damage(float fDamage);
+	void				Place_LocalPlayer(const Shared::VEC2& vPos);
+private:
+	uint8_t						Get_MySlot() const;
+	std::optional<PLAYER_VIEW>	Get_LocalView() const;
+	std::optional<PLAYER_VIEW>	Get_SlotView(uint8_t iSlot) const;
+	bool						Is_VisibleToMe(uint8_t iMask) const;
+	uint32_t					Get_EstimatedRoomTick() const;
+private:
+	HRESULT				Render_FloorFx();					/* 셰이더 : 장판 바탕 그림, 채움, 터짐, 구슬 시간 원, 그림자 */
+	HRESULT				Render_ObjectFx();					/* 셰이더 : 구슬, 마름모 빛 */
+	void				Render_Floor(CShapeDrawer& tDraw);	/* 색 도형 : 셰이더로 안 그리는 장판 모양 (사각형, 부채꼴) */
+	void				Render_Objects(CShapeDrawer& tDraw);	/* 색 도형 : 보스(임시), 마름모 몸통, 머리 위 HP */
+	void				Render_Hud(CShapeDrawer& tDraw);
+
+	void				Begin_Batch(const XMMATRIX& matView, const XMMATRIX& matProj, ID3D11DepthStencilState* pDepthState);
+	/* Shader_RoomFx 한 번 그리기. pPass = Sprite, Disc, DiscAdd, DiscSolid. vShape는 셰이더 g_vFxShape 주석 참고 */
+	HRESULT				Draw_Fx(const XMMATRIX& matWorld, const char* pPass, const Float4& vColor, const Float4& vShape,
+							const Float4& vUVRect = Float4(0.f, 0.f, 1.f, 1.f), ShaderResourceView* pTexture = nullptr);
+	HRESULT				Draw_FloorDisc(const Shared::VEC2& vCenter, float fRadius, const char* pPass, const Float4& vColor, const Float4& vShape);
+	HRESULT				Draw_WarnSprite(const Shared::VEC2& vCenter, float fRadius, float fAlpha);
+
+	HAZARD_LOOK			Get_HazardLook(const HAZARD_VIEW& tView) const;
+	/* 마름모 투사체 위치 (방 좌표 바닥 + 높이)와 화면 방향. 그릴 게 없으면 false */
+	bool				Get_DiamondPose(const HAZARD_VIEW& tView, Shared::VEC2& vOutFloor, float& fOutHeight, Float2& vOutDir) const;
+private:
+	CCharacter*							m_pLocalPlayer{ nullptr };
+	uint32								m_iSceneID{ 0 };
+	bool								m_isHandlerSet{ false };
+
+	std::optional<Shared::CHazardTable>	m_optHazardTable;
+	std::optional<Shared::CPickupTable>	m_optPickupTable;
+	vector<Shared::ROOM_EVENT>			m_vecPendingEvents;		/* 패킷 처리 함수가 넣고 Update가 꺼냄 */
+
+	float								m_fTime{ 0.f };
+
+	/* 방 틱 : 서버 변수가 바뀐 순간을 기억해 지금 틱을 추정 (줍기 신청 틱) */
+	uint32_t							m_iSeenRoomTick{ 0 };
+	float								m_fSeenRoomTickTime{ 0.f };
+	uint8_t								m_iPlacedSlot{ Shared::INVALID_SLOT };		/* 시작 위치로 옮겨 둔 슬롯 */
+
+	unordered_map<uint64_t, CRemotePlayer*>	m_umapRemotes;		/* 클라 키 -> 원격 플레이어 (소유는 GameObjectManager) */
+
+	/* 보스 (서버 변수를 따라가게 보간) */
+	bool								m_isBossShown{ false };
+	Shared::VEC2						m_vBossPos{};
+	uint32_t							m_iBossState{ 0xFF };
+	float								m_fBossHp{ 1.f };
+	float								m_fBossHpTrail{ 1.f };		/* 깎인 HP를 천천히 따라가는 막대 */
+	float								m_fBossFlash{ 0.f };
+
+	vector<HAZARD_VIEW>					m_vecHazards;
+	vector<PICKUP_VIEW>					m_vecPickups;
+
+	/* 기믹 */
+	uint32_t							m_iGauge{ 0 };
+	uint32_t							m_iGaugeMax{ 0 };
+	float								m_fDebuffLeft{ 0.f };
+	uint32_t							m_iMashLeft{ 0 };
+	uint32_t							m_iMashTotal{ 0 };
+	array<float, 2>						m_arrDrainFlash{};			/* 슬롯마다 HP를 빼앗긴 표시 시간 */
+
+	/* 내 HP. 0이 되면 잠깐 뒤 다시 가득 (영상용 임시. 사망 처리는 없음) */
+	float								m_fReviveLeft{ 0.f };
+	float								m_fHitFlash{ 0.f };
+	uint32_t							m_iLastMyAnim{ UINT32_MAX };
+	float								m_fSendAcc{ 0.f };
+
+	/* 내 동기화 변수. 이름은 Proto::VarName */
+	Net::NetVar<float>					m_varPosX, m_varPosY, m_varPosZ, m_varHp;
+	Net::NetVar<bool>					m_varFlip;
+	Net::NetVar<uint32_t>				m_varPickupClaim, m_varInputTick, m_varBossDamage;
+
+	/* 그리기 : 색 도형 (DirectXTK PrimitiveBatch + BasicEffect) */
+	std::unique_ptr<BasicEffect>							m_pEffect;
+	std::unique_ptr<PrimitiveBatch<VertexPositionColor>>	m_pBatch;
+	ComPtr<ID3D11InputLayout>			m_pInputLayout;
+	ComPtr<ID3D11BlendState>			m_pBlendAlpha;
+	ComPtr<ID3D11DepthStencilState>		m_pDepthTestOnly;	/* 바닥 : 앞 물체에 가려지지만 서로 가리지 않음 */
+	ComPtr<ID3D11DepthStencilState>		m_pDepthWrite;		/* 보스, 구슬 : 깊이로 캐릭터와 앞뒤를 가림 */
+	ComPtr<ID3D11DepthStencilState>		m_pDepthOff;		/* 화면 UI */
+	ComPtr<ID3D11RasterizerState>		m_pNoCull;
+
+	/* 그리기 : 셰이더 연출 (Shader_RoomFx + 사각형 하나) */
+	CShader*							m_pFxShader{ nullptr };		/* 원본을 AddRef 해서 가짐 */
+	CVIBuffer_Rect*						m_pFxBuffer{ nullptr };		/* 컴포넌트 (CGameObject가 놓음) */
+	CSpriteSheet*						m_pWarnCircle{ nullptr };	/* 장판 바탕 그림. 리소스가 없으면 nullptr */
+	uint32								m_iWarnFrame{ 0 };			/* 바탕으로 쓸 프레임 (그림 영역이 가장 큰 것) */
+	Float2								m_vWarnCenter{};			/* 모든 프레임을 합친 그림 영역의 가운데 (캔버스 픽셀) */
+public:
+	static CPiuArena*		Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
+	virtual CGameObject*	Clone(void* pArg) override;
+	virtual void			Free() override;
+};
+
+NS_END

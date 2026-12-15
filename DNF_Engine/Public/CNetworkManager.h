@@ -30,10 +30,16 @@ public:
 	uint64_t				Get_MyKey() const;
 	const vector<uint64_t>&	Get_Peers() const		{ return m_vecPeers; }
 
+	/* One handler per packet type, called from Pre_Update with the body only.            */
+	/* Var_Set and Leave are handled here and never reach a handler. Empty handler = remove */
+	using PACKET_HANDLER = std::function<void(const uint8_t* pBody, size_t iBodyLen)>;
+	void					Set_PacketHandler(uint16_t usType, PACKET_HANDLER Handler);
+
 private:
 	std::unique_ptr<Net::CClient>	m_pClient;
 	Net::CVarStore					m_Store;
 	vector<uint64_t>				m_vecPeers;		/* other clients currently connected */
+	unordered_map<uint16_t, PACKET_HANDLER>	m_umapPacketHandlers;
 	bool							m_isConnected{ false };
 	bool							m_isWSAInit{ false };
 

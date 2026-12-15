@@ -146,8 +146,8 @@ bool CTransform::Get_IsInCamArea(const Float4& vRenderCamAreaXZ)
     if (vRenderCamAreaXZ.x > m_tWorldMatrix._41) return false;
     if (vRenderCamAreaXZ.y < m_tWorldMatrix._41) return false;
 
-    if (vRenderCamAreaXZ.z > m_tWorldMatrix._43) return false;
-    if (vRenderCamAreaXZ.w < m_tWorldMatrix._43) return false;
+    if (vRenderCamAreaXZ.z > m_tWorldMatrix._42) return false;	/* 2D : 둘째 축은 Y (_42). 카메라 쪽 Get_CameraRenderAreaXY_MinMax와 짝 */
+    if (vRenderCamAreaXZ.w < m_tWorldMatrix._42) return false;
 
     return true;
 }

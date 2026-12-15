@@ -349,6 +349,12 @@ const vector<uint64_t>& CGameManager::Net_Get_Peers()
 	return m_pNetworkManager->Get_Peers();
 }
 
+void CGameManager::Net_Set_PacketHandler(uint16_t usType, std::function<void(const uint8_t* pBody, size_t iBodyLen)> Handler)
+{
+	if (m_pNetworkManager)
+		m_pNetworkManager->Set_PacketHandler(usType, std::move(Handler));
+}
+
 Net::CVarStore& CGameManager::Net_Get_Store()
 {
 	return m_pNetworkManager->Get_Store();

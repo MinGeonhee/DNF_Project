@@ -84,12 +84,18 @@
     <ClInclude Include="..\Public\CPlayerState_Idle.h" />
     <ClInclude Include="..\Public\CPlayerState_Walk.h" />
     <ClInclude Include="..\Public\CPlayerState_Run.h" />
+    <ClInclude Include="..\Public\CPlayerState_Jump.h" />
+    <ClInclude Include="..\Public\CPlayerState_Attack.h" />
     <ClInclude Include="..\Public\CLoading.h" />
     <ClInclude Include="..\Public\CTitle_Scene.h" />
     <ClInclude Include="..\Public\CMainApp.h" />
     <ClInclude Include="..\Public\CTestWorld.h" />
     <ClInclude Include="..\Public\ClientEnum.h" />
     <ClInclude Include="..\Public\pch.h" />
+    <ClInclude Include="..\Public\PlayerClipTable.h" />
+    <ClInclude Include="..\Public\RoomView.h" />
+    <ClInclude Include="..\Public\CRemotePlayer.h" />
+    <ClInclude Include="..\Public\CPiuArena.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\Private\CLoader.cpp" />
@@ -97,6 +103,8 @@
     <ClCompile Include="..\Private\CPlayerState_Idle.cpp" />
     <ClCompile Include="..\Private\CPlayerState_Walk.cpp" />
     <ClCompile Include="..\Private\CPlayerState_Run.cpp" />
+    <ClCompile Include="..\Private\CPlayerState_Jump.cpp" />
+    <ClCompile Include="..\Private\CPlayerState_Attack.cpp" />
     <ClCompile Include="..\Private\CLoading.cpp" />
     <ClCompile Include="..\Private\CTitle_Scene.cpp" />
     <ClCompile Include="..\Private\CMainApp.cpp" />
@@ -105,6 +113,9 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="DNF_Client.cpp" />
+    <ClCompile Include="..\Private\PlayerClipTable.cpp" />
+    <ClCompile Include="..\Private\CRemotePlayer.cpp" />
+    <ClCompile Include="..\Private\CPiuArena.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\ServerLib\Default\ServerLib.vcxproj">

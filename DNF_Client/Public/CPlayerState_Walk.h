@@ -15,6 +15,7 @@ public:
 	virtual HRESULT	Enter(CStateMachine* pMyStateMachine)				override;
 	virtual HRESULT	Exit(CStateMachine* pMyStateMachine)				override { return S_OK; }
 	virtual HRESULT	Update(CStateMachine* pMyStateMachine, float DT)	override;
+	virtual CHARACTER_STATE	Get_Kind() const override { return CHARACTER_STATE::Walk; }
 public:
 	static CPlayerState_Walk*	Create(const MAKE_DESC& tMakeDesc) { return new CPlayerState_Walk(tMakeDesc); }
 	virtual CState*				Clone() override { return new CPlayerState_Walk(*this); }

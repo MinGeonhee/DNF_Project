@@ -8,6 +8,7 @@
 #include "CUITransform.h"
 #include "CUI_Animation.h"
 #include "CVIBuffer_Rect.h"
+#include "CMovement.h"
 
 
 
@@ -43,6 +44,11 @@ HRESULT CPrototypeManager::Ready_DefaultPrototype(ComPtr<Device> pDevice, ComPtr
 	pProtoComponent = CTransform::Create(m_pDevice, m_pDeviceContext);
 	NULLPTR_RETURN_EFAIL(pProtoComponent);
 	Add_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, L"Proto_Component_Transform", pProtoComponent);
+
+	/* Movement */
+	pProtoComponent = CMovement::Create(m_pDevice, m_pDeviceContext);
+	NULLPTR_RETURN_EFAIL(pProtoComponent);
+	Add_Prototype_InGlobal(PROTOTYPE_TYPE::COMPONENT, CMovement::PROTO_TAG, pProtoComponent);
 
 	/* VIBuffer_Rect */
 	pProtoComponent = CVIBuffer_Rect::Create(m_pDevice, m_pDeviceContext);

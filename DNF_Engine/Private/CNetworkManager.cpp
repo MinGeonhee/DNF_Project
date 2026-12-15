@@ -67,6 +67,13 @@ HRESULT CNetworkManager::Connect(const char* szIP, uint16_t iPort)
 			m_vecPeers.erase(std::remove(m_vecPeers.begin(), m_vecPeers.end(), tPacket.iClientKey), m_vecPeers.end());
 			m_Store.Erase_Prefix(Proto::Owner_Prefix(tPacket.iClientKey));
 		}
+		else
+		{
+			/* game packets (Room_Events ...) : whoever registered for this type reads the body */
+			auto iter = m_umapPacketHandlers.find(usType);
+			if (iter != m_umapPacketHandlers.end() && iter->second)
+				iter->second(reinterpret_cast<const uint8_t*>(tEvent.Get_Body()), tEvent.Get_BodyLen());
+		}
 	});
 
 	m_pClient->Resigster_CallBackNetEvent(Net::NET_EVENT_TYPE::Disconnect, [this](const Net::Event&)
@@ -98,6 +105,14 @@ void CNetworkManager::Late_Update()
 	});
 
 	m_pClient->Late_Update();
+}
+
+void CNetworkManager::Set_PacketHandler(uint16_t usType, PACKET_HANDLER Handler)
+{
+	if (Handler)
+		m_umapPacketHandlers[usType] = std::move(Handler);
+	else
+		m_umapPacketHandlers.erase(usType);
 }
 
 uint64_t CNetworkManager::Get_MyKey() const

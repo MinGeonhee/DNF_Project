@@ -150,7 +150,7 @@ Float4 CCameraObjectBase::Get_CameraRenderAreaXY_MinMax()
 {
     Float4 vPos = Get_Component<CTransform>()->Get_State_ToStore(STATE::POSITION);
 
-    return Float4( vPos.x - m_vRenderAreaXZ.x * 0.5f , vPos.x + m_vRenderAreaXZ.x * 0.5f, vPos.z - m_vRenderAreaXZ.y * 0.5f, vPos.z + m_vRenderAreaXZ.y * 0.5f);
+    return Float4( vPos.x - m_vRenderAreaXZ.x * 0.5f , vPos.x + m_vRenderAreaXZ.x * 0.5f, vPos.y - m_vRenderAreaXZ.y * 0.5f, vPos.y + m_vRenderAreaXZ.y * 0.5f);	/* 2D : 화면이 X, Y 평면이라 둘째 축은 Y */
 }
 
 HRESULT CCameraObjectBase::Update_CameraMatrix()

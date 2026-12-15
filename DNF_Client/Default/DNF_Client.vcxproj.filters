@@ -20,6 +20,12 @@
     <ClCompile Include="..\Private\CPlayerState_Walk.cpp">
       <Filter>01. Utility\04. State</Filter>
     </ClCompile>
+    <ClCompile Include="..\Private\CPlayerState_Attack.cpp">
+      <Filter>01. Utility\04. State</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CPlayerState_Jump.cpp">
+      <Filter>01. Utility\04. State</Filter>
+    </ClCompile>
     <ClCompile Include="..\Private\CPlayerState_Run.cpp">
       <Filter>01. Utility\04. State</Filter>
     </ClCompile>
@@ -31,6 +37,15 @@
     </ClCompile>
     <ClCompile Include="..\Private\CTitle_Scene.cpp">
       <Filter>01. Utility\02. Scene\00. Test</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\PlayerClipTable.cpp">
+      <Filter>01. Utility\04. State</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CRemotePlayer.cpp">
+      <Filter>01. Utility\05. Room</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CPiuArena.cpp">
+      <Filter>01. Utility\05. Room</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -58,6 +73,12 @@
     <ClInclude Include="..\Public\CPlayerState_Walk.h">
       <Filter>01. Utility\04. State</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CPlayerState_Attack.h">
+      <Filter>01. Utility\04. State</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPlayerState_Jump.h">
+      <Filter>01. Utility\04. State</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CPlayerState_Run.h">
       <Filter>01. Utility\04. State</Filter>
     </ClInclude>
@@ -69,6 +90,18 @@
     </ClInclude>
     <ClInclude Include="..\Public\CTitle_Scene.h">
       <Filter>01. Utility\02. Scene\00. Test</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\PlayerClipTable.h">
+      <Filter>01. Utility\04. State</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\RoomView.h">
+      <Filter>01. Utility\05. Room</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CRemotePlayer.h">
+      <Filter>01. Utility\05. Room</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CPiuArena.h">
+      <Filter>01. Utility\05. Room</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -107,6 +140,9 @@
     </Filter>
     <Filter Include="01. Utility\03. Loading\Loader">
       <UniqueIdentifier>{9f4888b0-3e80-43b2-bc1d-78ec92fca6c0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="01. Utility\05. Room">
+      <UniqueIdentifier>{27e8dd73-0bcf-4a96-9ef5-39ba9517705a}</UniqueIdentifier>
     </Filter>
     <Filter Include="01. Utility\04. State">
       <UniqueIdentifier>{165d9b24-329d-4739-b345-89f9e780c894}</UniqueIdentifier>

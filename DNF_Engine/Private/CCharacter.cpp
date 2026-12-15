@@ -8,6 +8,7 @@
 #include "CShader.h"
 #include "CStateMachine.h"
 #include "CAction.h"
+#include "CMovement.h"
 
 namespace
 {
@@ -20,6 +21,7 @@ CCharacter::CCharacter(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext)
 	, m_eCharacterType{CHARACTER_TYPE::END}
 	, m_pSpriteAnimCom{nullptr}
 	, m_pAvatarCom{nullptr}
+	, m_pMovementCom{nullptr}
 	, m_pStateMachineCom{nullptr}
 	, m_pShader{nullptr}
 	, m_pVIBuffer{nullptr}
@@ -32,6 +34,7 @@ CCharacter::CCharacter(const CCharacter& Proto)
 	, m_wstrAvatarProtoTag{ Proto.m_wstrAvatarProtoTag }
 	, m_pSpriteAnimCom{nullptr}
 	, m_pAvatarCom{nullptr}
+	, m_pMovementCom{nullptr}
 	, m_pStateMachineCom{nullptr}
 	, m_pShader{nullptr}
 	, m_pVIBuffer{nullptr}
@@ -83,6 +86,11 @@ HRESULT CCharacter::Ready_Component()
 		return E_FAIL;
 	m_pSpriteAnimCom = Get_Component<CSpriteAnimation>();
 
+	/* 움직임 */
+	if (FAILED(Add_Component<CMovement>(GLOBAL, CMovement::PROTO_TAG, L"Com_Movement", nullptr)))
+		return E_FAIL;
+	m_pMovementCom = Get_Component<CMovement>();
+
 	/* 모든 레이어가 같이 쓰는 사각형과 셰이더 */
 	if (FAILED(Add_Component<CVIBuffer_Rect>(GLOBAL, L"Proto_Component_VIBuffer_Rect", L"Com_VIBuffer", nullptr)))
 		return E_FAIL;
@@ -133,6 +141,9 @@ void CCharacter::Update(float DT)
 	/* State가 먼저 : 이번 프레임에 바꾼 클립이 아래 재생기에 바로 반영됨 */
 	if (m_pStateMachineCom) m_pStateMachineCom->Update(DT);
 
+	/* State가 정한 속도로 움직임 */
+	m_pMovementCom->Update(DT);
+
 	/* 재생기를 먼저 넘겨야 Render가 이번 프레임 번호를 봄 */
 	m_pSpriteAnimCom->Update(DT);
 
@@ -154,7 +165,9 @@ HRESULT CCharacter::Add_RenderGroup()
 HRESULT CCharacter::Render(FD CCameraObjectBase* pRenderCam)
 {
 	const uint32	iFrame		= m_pSpriteAnimCom->Get_Frame();
-	const Float4x4&	matWorld	= Get_Component<CTransform>()->Get_matWorld();
+	/* 뜬 높이는 그릴 때만 위로 올림 (Transform의 위치는 바닥 위치 그대로) */
+	Float4x4		matWorld	= Get_Component<CTransform>()->Get_matWorld();
+	matWorld._42 += m_pMovementCom->Get_Height();
 	const Float2&	vCharPivot	= m_pAvatarCom->Get_Pivot();
 
 	for (const CAvatarParts* pParts : m_pAvatarCom->Get_DrawParts())
@@ -207,11 +220,16 @@ bool CCharacter::Is_ClipPlaying() const
 	return m_pSpriteAnimCom->Is_Playing();
 }
 
-void CCharacter::Move(const Float2& vVelocity, float DT)
+void CCharacter::Move(const Float2& vVelocity)
 {
 	CTransform* pTransform = Get_Component<CTransform>();
 
-	pTransform->Set_State(STATE::POSITION, pTransform->Get_State_ToCal(STATE::POSITION) + XMVectorSet(vVelocity.x * DT, vVelocity.y * DT, 0.f, 0.f));
+	/* 좌우 반전 : 왼쪽으로 가면 RIGHT 축을 -X로 뒤집음. 조각들이 피벗을 기준으로 거울처럼 뒤집혀 그려짐 (셰이더는 NONCULL) */
+	/* 원본 그림은 오른쪽을 봄. 크기는 1이라는 전제 (Clone_Initialize 주석). 가만히 있으면(x == 0) 보던 방향 유지 */
+	if (vVelocity.x != 0.f)
+		pTransform->Set_State(STATE::RIGHT, XMVectorSet(vVelocity.x < 0.f ? -1.f : 1.f, 0.f, 0.f, 0.f));
+
+	m_pMovementCom->Set_Velocity(vVelocity);
 }
 
 CCharacter* CCharacter::Create(ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext, void* pProtoArg)

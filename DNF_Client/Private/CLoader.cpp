@@ -9,10 +9,17 @@
 #include "CAvatar.h"
 #include "CCharacterFile.h"
 #include "CClipFile.h"
+#include "CAction.h"
+#include "CActionFile.h"
 #include "CStateMachine.h"
 #include "CPlayerState_Idle.h"
 #include "CPlayerState_Walk.h"
 #include "CPlayerState_Run.h"
+#include "CPlayerState_Jump.h"
+#include "CPlayerState_Attack.h"
+#include "PlayerClipTable.h"
+#include "CRemotePlayer.h"
+#include "CPiuArena.h"
 
 USING(Client)
 USING(Engine)
@@ -159,6 +166,19 @@ HRESULT CLoader::Loading_Title()
 	if (!CClipFile::Load(L"../../Data/Clip/Imperialknight.clip.json", vecClipData) || vecClipData.empty())
 		return E_FAIL;
 
+	/* 제국기사 Action (재생 속도). 파일 형식은 엔진 CActionFile만 앎. 리소스 Tag = Action 이름 */
+	/* CCharacter::Play_Clip 이 이름으로 찾아 씀. 로딩 화면이 없는 작은 작업이라 진행 수에는 넣지 않음 */
+	vector<ACTION_DATA> vecActionData;
+	if (!CActionFile::Load(L"../../Data/Action/Imperialknight.action.json", vecActionData))
+		return E_FAIL;
+	for (const ACTION_DATA& tAction : vecActionData)
+	{
+		CAction* pAction = CAction::Create(tAction.wstrName, tAction.fSpeedRate, tAction.vecFrameMs, m_pDevice, m_pDeviceContext);
+		NULLPTR_RETURN_EFAIL(pAction);
+		if (FAILED(m_pGameManager->ResourceManager_Add_Resource(tAction.wstrName, pAction)))
+			return E_FAIL;
+	}
+
 	m_iMaxWorkCount = 4 + Cast_Int(tCharacterData.vecAvatars.size());	/* 재생기 + 상태 머신 + 아바타 + 캐릭터 프로토타입 + 시트들 */
 
 #pragma region Component Prototype
@@ -181,17 +201,21 @@ HRESULT CLoader::Loading_Title()
 	++m_iCurWorkCount;
 
 	/* 플레이어 상태 머신. State 클래스는 모든 직업이 같이 쓰고, 직업마다 다른 것은 여기서 넘기는 (Clip, Action) 짝 */
-	/* TODO : 짝을 character.json 에서 읽어 오기. Action 은 아직 없어서 비워 둠 */
-	CCharacterState::MAKE_DESC tIdleDesc{}, tWalkDesc{}, tRunDesc{};
-	tIdleDesc.vecClipPlay	= { { L"ik_Idle", L"" } };	/* 0번 = 기본 대기. 뒤에 더 넣으면 가끔 섞여 나옴 */
-	tWalkDesc.vecClipPlay	= { { L"ik_Walk", L"" } };
-	tRunDesc.vecClipPlay	= { { L"ik_Run",  L"" } };
+	/* 짝은 PlayerClipTable 한곳에 있음 : 원격 플레이어(CRemotePlayer)도 같은 표로 클립을 찾음 */
+	CCharacterState::MAKE_DESC tIdleDesc{}, tWalkDesc{}, tRunDesc{}, tJumpDesc{}, tAttackDesc{};
+	tIdleDesc.vecClipPlay	= Get_PlayerClipPlays(CHARACTER_STATE::Idle);
+	tWalkDesc.vecClipPlay	= Get_PlayerClipPlays(CHARACTER_STATE::Walk);
+	tRunDesc.vecClipPlay	= Get_PlayerClipPlays(CHARACTER_STATE::Run);
+	tJumpDesc.vecClipPlay	= Get_PlayerClipPlays(CHARACTER_STATE::Jump);
+	tAttackDesc.vecClipPlay	= Get_PlayerClipPlays(CHARACTER_STATE::Attack);
 
 	CStateMachine::PROTO_DESC tStateMachineDesc{};
 	tStateMachineDesc.vecStateData = {
 		{ CPlayerState_Idle::Create(tIdleDesc),	Cast_Uint(CHARACTER_STATE::Idle) },
 		{ CPlayerState_Walk::Create(tWalkDesc),	Cast_Uint(CHARACTER_STATE::Walk) },
 		{ CPlayerState_Run::Create(tRunDesc),	Cast_Uint(CHARACTER_STATE::Run) },
+		{ CPlayerState_Jump::Create(tJumpDesc),	Cast_Uint(CHARACTER_STATE::Jump) },
+		{ CPlayerState_Attack::Create(tAttackDesc),	Cast_Uint(CHARACTER_STATE::Attack) },
 	};
 
 	/* 넘긴 State 는 머신 프로토타입이 소유 */
@@ -231,6 +255,20 @@ HRESULT CLoader::Loading_Title()
 		tAvatarDesc.umapPartsData[tAvatar.eType].push_back(tPartsDesc);
 	}
 
+	/* 장판 바탕 그림 (Packer로 뽑은 원작 warning 그림, CPiuArena가 씀). Tag = "SpriteSheet_" + 이름 */
+	/* 원작 리소스라 커밋하지 않음 : 파일이 없으면 건너뛰고, CPiuArena가 계산한 원으로 대신 그림 */
+	for (const wchar_t* pHazardImg : { L"warningfloor_circle1000" })
+	{
+		CSpriteSheet* pHazardSheet = Create_SpriteSheet(m_pDevice, m_pDeviceContext, wstring(L"../../Resource/Effect/Hazard/") + pHazardImg + L".sprite.json");
+		if (nullptr == pHazardSheet)
+		{
+			OutputDebugStringW((wstring(L"CLoader::Loading_Title, 장판 그림 없음 (건너뜀). img: ") + pHazardImg + L"\n").c_str());
+			continue;
+		}
+		if (FAILED(m_pGameManager->ResourceManager_Add_Resource(wstring(L"SpriteSheet_") + pHazardImg, pHazardSheet)))
+			return E_FAIL;
+	}
+
 #pragma endregion
 
 #pragma region Component Prototype (Avatar)
@@ -255,6 +293,18 @@ HRESULT CLoader::Loading_Title()
 	if (FAILED(m_pGameManager->PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE::GAMEOBJECT, L"Proto_GameObject_Character_Imperialknight", pProtoCharacter)))
 		return E_FAIL;
 	++m_iCurWorkCount;
+
+	/* 다른 클라의 제국기사. 같은 아바타를 입고, 상태 머신 대신 동기화 변수대로 그려짐 (E2) */
+	CRemotePlayer* pProtoRemote = CRemotePlayer::Create(m_pDevice, m_pDeviceContext, &tImperialknight);
+	NULLPTR_RETURN_EFAIL(pProtoRemote);
+	if (FAILED(m_pGameManager->PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE::GAMEOBJECT, CRemotePlayer::PROTO_TAG, pProtoRemote)))
+		return E_FAIL;
+
+	/* 피우 보스방 (서버 방 이벤트를 받아 보스, 장판, 구슬을 그리고 내 캐릭터를 판정) (E2) */
+	CPiuArena* pProtoArena = CPiuArena::Create(m_pDevice, m_pDeviceContext);
+	NULLPTR_RETURN_EFAIL(pProtoArena);
+	if (FAILED(m_pGameManager->PrototypeManager_Add_Prototype_InGlobal(PROTOTYPE_TYPE::GAMEOBJECT, CPiuArena::PROTO_TAG, pProtoArena)))
+		return E_FAIL;
 
 #pragma endregion
 

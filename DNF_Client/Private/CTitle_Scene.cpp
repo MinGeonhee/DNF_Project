@@ -3,6 +3,8 @@
 #include "CTestWorld.h"
 #include "CGameManager.h"
 #include "CCharacter.h"
+#include "CDefaultCameraObject.h"
+#include "CPiuArena.h"
 
 USING(Client)
 USING(Engine)
@@ -35,8 +37,35 @@ HRESULT CTitle_Scene::Initialize(const CreateScene_Desc& tCreateSceneDesc)
 	CCharacter* pPlayer = static_cast<CCharacter*>(m_pGameManager->GameObjectManager_Add_GameObject_ByGlobalProto(
 		L"Proto_GameObject_Character_Imperialknight", L"Layer_Player", &tPlayerDesc, Cast_Uint(SCENEID::TITLE)));
 	NULLPTR_RETURN_EFAIL(pPlayer);
+	m_pPlayer = pPlayer;
+
+	/* 피우 보스방 (E2) : 서버 방을 받아 보스, 장판, 구슬, 원격 플레이어를 보여 주고 내 캐릭터를 판정 */
+	CPiuArena::CLONE_DESC tArenaDesc{};
+	tArenaDesc.GameObect_Desc_strGameObjectName	= L"PiuArena";
+	tArenaDesc.pLocalPlayer						= pPlayer;
+	tArenaDesc.iSceneID							= Cast_Uint(SCENEID::TITLE);
+	if (nullptr == m_pGameManager->GameObjectManager_Add_GameObject_ByGlobalProto(CPiuArena::PROTO_TAG, L"Layer_Arena", &tArenaDesc, Cast_Uint(SCENEID::TITLE)))
+		return E_FAIL;
 
 	return S_OK;
+}
+
+void CTitle_Scene::OnEnter()
+{
+	__super::OnEnter();
+
+	/* CMainApp이 만든 MainCamera가 플레이어를 따라가게 함 */
+	if (CDefaultCameraObject* pCamera = static_cast<CDefaultCameraObject*>(m_pGameManager->CameraManager_Get_Camera(L"MainCamera", UPDATE_MODE::DYNAMIC)))
+		pCamera->Set_CameraType(CAMERA_TYPE::THIRDPERSON, m_pPlayer);
+}
+
+void CTitle_Scene::OnExit()
+{
+	/* 카메라는 플레이어를 AddRef 없이 가리킴. 씬과 함께 플레이어가 사라지므로 대상을 비우고 자유 카메라로 돌림 */
+	if (CDefaultCameraObject* pCamera = static_cast<CDefaultCameraObject*>(m_pGameManager->CameraManager_Get_Camera(L"MainCamera", UPDATE_MODE::DYNAMIC)))
+		pCamera->Set_CameraType(CAMERA_TYPE::FREE);
+
+	__super::OnExit();
 }
 
 void CTitle_Scene::Update(float DT)

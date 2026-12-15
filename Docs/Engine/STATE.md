@@ -106,7 +106,8 @@
 | `CLONE_DESC::wstrStateMachineProtoTag` | 붙일 머신 프로토타입 Tag. 비어 있으면 머신 없이 만들어진다 (Tool처럼 `Play_Clip`으로 직접 재생할 때) |
 | `CLONE_DESC::iStartState` | 머신이 시작할 State Key |
 | 호출 | `Pre_Update / Update / Late_Update`에서 머신의 같은 함수를 부른다. `Update`는 머신을 먼저 부르고 재생기를 넘긴다 (그 프레임에 바꾼 클립이 바로 반영되도록) |
-| `Move(vVelocity, DT)` | 1초에 움직일 양을 받아 위치를 옮긴다 (x = 오른쪽이 +, y = 위가 +) |
+| `Move(vVelocity)` | 이 속도로 움직이고, 좌우로 움직이면 그쪽을 본다. 움직이는 동안 매 프레임 부른다 (안 부르면 바로 멈춘다) |
+| `Get_Movement()` | `CMovement` 컴포넌트. 바닥 위 속도, 높이와 중력을 맡는다. 기본은 미끄러짐이 없고, 필요할 때만 `Set_Friction`으로 켠다. 점프는 `Launch(속도)`, 공중인지는 `Is_InAir()`. 높이는 Transform에 넣지 않고 그릴 때만 y에 더한다. 프로토타입은 엔진이 기본으로 등록한다 (`CMovement::PROTO_TAG`) |
 | `Is_ClipPlaying()` | 재생 중인지 |
 | `Play_Clip(Clip 이름, Action 이름, isRestart)` | Clip과 Action을 짝지어 재생하는 곳. ResourceManager에서 `CAction`을 찾아 속도 배율과 칸별 시간을 재생기의 `Set_PlaySpeed`로 넘긴다. 재생기(`CSpriteAnimation`)는 `CAction`을 모르고 숫자만 받아 복사해 둔다 |
 

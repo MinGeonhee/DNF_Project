@@ -430,6 +430,7 @@ Docs/ref/
 # Not redistributable: extracted game assets (keep local copies)
 Resource/Character/
 Resource/Avatar/
+# 원작 그림 (Packer로 뽑음. 커밋하지 않음)
 Resource/Effect/
 Resource/Map/
 Rabi_Resource/

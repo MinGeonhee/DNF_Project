@@ -15,6 +15,7 @@ public:
 	virtual HRESULT	Enter(CStateMachine* pMyStateMachine)				override;
 	virtual HRESULT	Exit(CStateMachine* pMyStateMachine)				override { return S_OK; }
 	virtual HRESULT	Update(CStateMachine* pMyStateMachine, float DT)	override;
+	virtual CHARACTER_STATE	Get_Kind() const override { return CHARACTER_STATE::Idle; }
 private:
 	/* 좌우 키를 두 번 눌렀는지. 눌린 키와 시각은 Walk를 다녀와도 남아 있음 */
 	bool			Check_RunInput();
