@@ -436,6 +436,7 @@ void CPiuArena::Ready_PiuVisual()
 
 		/* 바닥에서 솟는 그림(폭발 기둥)은 캔버스 가운데가 아니라 그림 아래 끝이 바닥 점에 오게 */
 		/* Packer 피벗이 캔버스 가운데라 그대로 두면 기둥 아래 절반이 바닥 밑으로 내려감 */
+		tKind.eLayer = (wstrKind == L"dashcrack") ? RENDER_LAYER::Floor : RENDER_LAYER::Object;	/* 균열은 바닥에 붙음 */
 		tKind.isGroundAnchor = (wstrKind == L"bottomboom");
 		if (tKind.isGroundAnchor)
 		{
@@ -1140,7 +1141,11 @@ uint32_t CPiuArena::Get_EstimatedRoomTick() const
 
 HRESULT CPiuArena::Add_RenderGroup()
 {
-	return m_pGameManager->RenderManager_Add_RenderGroup(RENDER_GROUP::NONLIGHT, this);
+	/* 두 그룹에 한 번씩 : NONLIGHT(캐릭터와 같은 때) -> BLEND(모든 캐릭터 다음). Render에서 불린 차례로 구분 */
+	m_iRenderCall = 0;
+	if (FAILED(m_pGameManager->RenderManager_Add_RenderGroup(RENDER_GROUP::NONLIGHT, this)))
+		return E_FAIL;
+	return m_pGameManager->RenderManager_Add_RenderGroup(RENDER_GROUP::BLEND, this);
 }
 
 HRESULT CPiuArena::Render(CCameraObjectBase* pRenderCam)
@@ -1151,37 +1156,57 @@ HRESULT CPiuArena::Render(CCameraObjectBase* pRenderCam)
 	const Float4x4* pProj = m_pGameManager->PipeLine_Get_PipeLineMatrixPtr(pRenderCam->GetName(), D3DTS::PROJ, false);
 	if (nullptr == pView || nullptr == pProj) return S_OK;
 
-	CShapeDrawer tDraw(m_pBatch.get());
-
-	/* 1. 바닥 연출 (셰이더 Shader_RoomFx) : 장판 바탕 그림, 채움 원, 터짐, 구슬 시간 원, 그림자 */
-	if (FAILED(Render_FloorFx()))
-		return E_FAIL;
-
-	/* 2. 색 도형 (그림이 없는 것) : 바닥 대체 도형 -> 서 있는 것 */
-	Begin_Batch(XMLoadFloat4x4(pView), XMLoadFloat4x4(pProj), m_pDepthTestOnly.Get());
-	Render_Floor(tDraw);
-	tDraw.Flush();
-	m_pBatch->End();
-
-	Begin_Batch(XMLoadFloat4x4(pView), XMLoadFloat4x4(pProj), m_pDepthWrite.Get());
-	Render_Objects(tDraw);
-	tDraw.Flush();
-	m_pBatch->End();
-
-	/* 3. 서 있는 연출 (셰이더) : 구슬, 빛 */
-	if (FAILED(Render_ObjectFx()))
-		return E_FAIL;
-
-	/* 4. 화면 UI : 화면 픽셀 (가운데 0, 위가 +) */
-	Begin_Batch(XMMatrixIdentity(), XMMatrixOrthographicLH(static_cast<float>(WINCX), static_cast<float>(WINCY), 0.f, 1.f), m_pDepthOff.Get());
-	Render_Hud(tDraw);
-	tDraw.Flush();
-	m_pBatch->End();
+	CShapeDrawer	tDraw(m_pBatch.get());
+	const bool		isBlendGroup	= (m_iRenderCall++ % 2) == 1;		/* 엔진은 NONLIGHT 다음에 BLEND를 그림 (CRenderManager::RenderGruop) */
+	const HRESULT	hr				= isBlendGroup
+		? Render_Translucent(XMLoadFloat4x4(pView), XMLoadFloat4x4(pProj), tDraw)
+		: Render_Opaque(XMLoadFloat4x4(pView), XMLoadFloat4x4(pProj), tDraw);
 
 	/* 다음에 그리는 것이 자기 상태를 다시 정하지 않을 때를 대비해 기본값으로 */
 	m_pDeviceContext->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
 	m_pDeviceContext->OMSetDepthStencilState(nullptr, 0);
 	m_pDeviceContext->RSSetState(nullptr);
+
+	return hr;
+}
+
+HRESULT CPiuArena::Render_Opaque(const XMMATRIX& matView, const XMMATRIX& matProj, CShapeDrawer& tDraw)
+{
+	/* Background, Floor (셰이더) */
+	if (FAILED(Render_FloorFx()))
+		return E_FAIL;
+
+	/* Floor (색 도형) : 깊이를 쓰지 않음 */
+	Begin_Batch(matView, matProj, m_pDepthTestOnly.Get());
+	Render_Floor(tDraw);
+	tDraw.Flush();
+	m_pBatch->End();
+
+	/* 불투명 Object : 보스 본체. 깊이를 써서 캐릭터와 앞뒤를 가림 */
+	Begin_Batch(matView, matProj, m_pDepthWrite.Get());
+	Render_BossShape(tDraw);
+	tDraw.Flush();
+	m_pBatch->End();
+
+	return Render_BossBody();
+}
+
+HRESULT CPiuArena::Render_Translucent(const XMMATRIX& matView, const XMMATRIX& matProj, CShapeDrawer& tDraw)
+{
+	/* 반투명 Object : 마름모 몸통·머리 위 HP (색 도형) -> 이펙트·구슬·빛 (셰이더). 깊이 검사로 앞의 캐릭터에 가려짐 */
+	Begin_Batch(matView, matProj, m_pDepthWrite.Get());
+	Render_Objects(tDraw);
+	tDraw.Flush();
+	m_pBatch->End();
+
+	if (FAILED(Render_ObjectFx()))
+		return E_FAIL;
+
+	/* Ui : 화면 픽셀 (가운데 0, 위가 +) */
+	Begin_Batch(XMMatrixIdentity(), XMMatrixOrthographicLH(static_cast<float>(WINCX), static_cast<float>(WINCY), 0.f, 1.f), m_pDepthOff.Get());
+	Render_Hud(tDraw);
+	tDraw.Flush();
+	m_pBatch->End();
 
 	return S_OK;
 }
@@ -1330,6 +1355,16 @@ HRESULT CPiuArena::Render_FloorFx()
 	if (m_isBossShown && FAILED(Draw_FloorDisc(m_vBossPos, 75.f, "Disc", Float4(0.f, 0.f, 0.f, 0.5f), Float4(0.f, 0.5f, 0.f, 1.f))))
 		return E_FAIL;
 
+	/* 바닥 이펙트 (돌진 균열 등) : 바닥에 붙어 캐릭터 아래 */
+	for (const EFFECT_VIEW& tEffect : m_vecEffects)
+	{
+		if (tEffect.pKind->eLayer != RENDER_LAYER::Floor) continue;
+		const uint32 iFrame = static_cast<uint32>(tEffect.fAge * EFFECT_FPS);
+		const Float2 vPos	= RoomView::To_Engine(tEffect.vPos);
+		if (FAILED(Draw_Sprite(tEffect.pKind->tNormal, iFrame, vPos, RoomView::FLOOR_Z, false, 1.f, "Sprite")))	return E_FAIL;
+		if (FAILED(Draw_Sprite(tEffect.pKind->tAdd, iFrame, vPos, RoomView::FLOOR_Z, false, 1.f, "Sprite")))		return E_FAIL;
+	}
+
 	/* 발밑 표시 : HP를 빼앗김(빨간 빛), 둔화(보라 고리) */
 	for (uint8_t iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
 	{
@@ -1358,24 +1393,27 @@ HRESULT CPiuArena::Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Floa
 		pFrame->vUVRect, tSet.pSheet->Get_Texture()->GetShaderResourceView(pFrame->iSheet));
 }
 
+HRESULT CPiuArena::Render_BossBody()
+{
+	if (!m_isBossShown || !Is_BossSpriteReady()) return S_OK;
+
+	const float fAlpha = m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Dead) ? 0.5f : 1.f;
+	return Draw_Sprite(m_tBossBody, Get_BossFrame(), RoomView::To_Engine(m_vBossPos), RoomView::Depth_Z(m_vBossPos.fY), m_isBossFacingLeft, fAlpha, "SpriteSolid");
+}
+
 HRESULT CPiuArena::Render_ObjectFx()
 {
-	/* 보스 본체 그림 (클립). 맞으면 같은 그림을 더하기로 한 번 더 그려 번쩍 */
-	if (m_isBossShown && Is_BossSpriteReady())
+	/* 보스가 맞으면 같은 그림을 더하기로 한 번 더 그려 번쩍 (본체는 Render_BossBody) */
+	if (m_isBossShown && Is_BossSpriteReady() && m_fBossFlash > 0.f)
 	{
-		const Float2	vFoot	= RoomView::To_Engine(m_vBossPos);
-		const float		fZ		= RoomView::Depth_Z(m_vBossPos.fY);
-		const uint32	iFrame	= Get_BossFrame();
-		const float		fAlpha	= m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Dead) ? 0.5f : 1.f;
-		if (FAILED(Draw_Sprite(m_tBossBody, iFrame, vFoot, fZ, m_isBossFacingLeft, fAlpha, "SpriteSolid")))
-			return E_FAIL;
-		if (m_fBossFlash > 0.f && FAILED(Draw_Sprite(m_tBossBody, iFrame, vFoot, fZ - 0.01f, m_isBossFacingLeft, 0.6f, "SpriteAdd")))
+		if (FAILED(Draw_Sprite(m_tBossBody, Get_BossFrame(), RoomView::To_Engine(m_vBossPos), RoomView::Depth_Z(m_vBossPos.fY) - 0.01f, m_isBossFacingLeft, 0.6f, "SpriteAdd")))
 			return E_FAIL;
 	}
 
-	/* 이펙트 (일반 레이어 -> 더하기 레이어) */
+	/* 서 있는 이펙트 (일반 레이어 -> 더하기 레이어). 바닥 이펙트는 Render_FloorFx */
 	for (const EFFECT_VIEW& tEffect : m_vecEffects)
 	{
+		if (tEffect.pKind->eLayer != RENDER_LAYER::Object) continue;
 		const uint32	iFrame	= static_cast<uint32>(tEffect.fAge * EFFECT_FPS);
 		const Float2	vBase	= RoomView::To_Engine(tEffect.vPos);
 		const Float2	vPos	= Float2(vBase.x, vBase.y + tEffect.fHeight);
@@ -1554,9 +1592,9 @@ void CPiuArena::Render_Floor(CShapeDrawer& tDraw)
 	}
 }
 
-void CPiuArena::Render_Objects(CShapeDrawer& tDraw)
+void CPiuArena::Render_BossShape(CShapeDrawer& tDraw)
 {
-	/* 보스 (그림이 없을 때만 임시 사각형. 그림은 Render_ObjectFx) */
+	/* 보스 (그림이 없을 때만 임시 사각형. 그림은 Render_BossBody) */
 	if (m_isBossShown && !Is_BossSpriteReady())
 	{
 		const Float2	vFoot	= RoomView::To_Engine(m_vBossPos);
@@ -1572,6 +1610,10 @@ void CPiuArena::Render_Objects(CShapeDrawer& tDraw)
 		tDraw.Circle(Float2(vFoot.x + 11.f, vFoot.y + 180.f), 6.f, fZ - 0.01f, RGBA(1.f, 0.2f, 0.2f, 1.f));
 	}
 
+}
+
+void CPiuArena::Render_Objects(CShapeDrawer& tDraw)
+{
 	/* 마름모 투사체 몸통 (P1). 분홍 결정 + 밝은 속 */
 	for (const HAZARD_VIEW& tView : m_vecHazards)
 	{

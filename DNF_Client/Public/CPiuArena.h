@@ -100,9 +100,17 @@ private:
 		bool			isLoop{ false };
 	};
 
+	/* 그리는 층 (원작 2D 게임의 그리는 순서). 위 층부터 차례로 그리고, 물체 층 안에서만 깊이(바닥 y)로 앞뒤를 정함 */
+	/*  - Background : 방 배경 그림                    (NONLIGHT 때)                                    */
+	/*  - Floor      : 바닥에 붙은 것. 항상 캐릭터 아래   (NONLIGHT 때) 장판, 균열, 그림자, 구슬 시간 원 */
+	/*  - Object     : 서 있는 것. 깊이로 캐릭터와 앞뒤  (불투명 = NONLIGHT, 반투명 = BLEND 때) 보스, 구슬, 기둥, 마름모 */
+	/*  - Ui         : 화면 UI, 머리 위 HP              (BLEND 때, 맨 마지막)                            */
+	enum class RENDER_LAYER : uint8_t { Background, Floor, Object, Ui };
+
 	/* 이펙트 한 종류 = 일반 레이어 + 더하기 레이어 (둘 중 하나만 있어도 됨) */
 	struct EFFECT_KIND
 	{
+		RENDER_LAYER	eLayer{ RENDER_LAYER::Object };
 		SPRITE_SET		tNormal;
 		SPRITE_SET		tAdd;
 		uint32			iFrameCnt{ 0 };
@@ -175,10 +183,17 @@ private:
 	bool						Is_VisibleToMe(uint8_t iMask) const;
 	uint32_t					Get_EstimatedRoomTick() const;
 private:
-	HRESULT				Render_FloorFx();					/* 셰이더 : 장판 바탕 그림, 채움, 터짐, 구슬 시간 원, 그림자 */
-	HRESULT				Render_ObjectFx();					/* 셰이더 : 구슬, 마름모 빛 */
-	void				Render_Floor(CShapeDrawer& tDraw);	/* 색 도형 : 셰이더로 안 그리는 장판 모양 (사각형, 부채꼴) */
-	void				Render_Objects(CShapeDrawer& tDraw);	/* 색 도형 : 보스(임시), 마름모 몸통, 머리 위 HP */
+	/* NONLIGHT 때 (캐릭터와 같은 그룹) : Background, Floor, 불투명 Object */
+	HRESULT				Render_Opaque(const XMMATRIX& matView, const XMMATRIX& matProj, CShapeDrawer& tDraw);
+	/* BLEND 때 (모든 캐릭터 다음) : 반투명 Object, Ui. 캐릭터가 깊이를 이미 썼으므로 앞뒤가 그리는 순서와 상관없이 맞음 */
+	HRESULT				Render_Translucent(const XMMATRIX& matView, const XMMATRIX& matProj, CShapeDrawer& tDraw);
+
+	HRESULT				Render_FloorFx();					/* Background·Floor (셰이더) : 배경, 장판, 바닥 이펙트, 구슬 시간 원, 그림자 */
+	HRESULT				Render_BossBody();					/* 불투명 Object (셰이더) : 보스 본체 그림 */
+	HRESULT				Render_ObjectFx();					/* 반투명 Object (셰이더) : 보스 맞음 번쩍, 이펙트, 구슬, 마름모 빛 */
+	void				Render_Floor(CShapeDrawer& tDraw);	/* Floor (색 도형) : 셰이더로 안 그리는 장판 모양 (사각형, 부채꼴) */
+	void				Render_BossShape(CShapeDrawer& tDraw);	/* 불투명 Object (색 도형) : 그림이 없을 때 임시 보스 */
+	void				Render_Objects(CShapeDrawer& tDraw);	/* Object·Ui (색 도형) : 마름모 몸통, 머리 위 HP */
 	void				Render_Hud(CShapeDrawer& tDraw);
 
 	void				Begin_Batch(const XMMATRIX& matView, const XMMATRIX& matProj, ID3D11DepthStencilState* pDepthState);
@@ -252,6 +267,7 @@ private:
 	ComPtr<ID3D11DepthStencilState>		m_pDepthWrite;		/* 보스, 구슬 : 깊이로 캐릭터와 앞뒤를 가림 */
 	ComPtr<ID3D11DepthStencilState>		m_pDepthOff;		/* 화면 UI */
 	ComPtr<ID3D11RasterizerState>		m_pNoCull;
+	uint32								m_iRenderCall{ 0 };			/* 이번 프레임에 Render가 불린 횟수 : 0 = NONLIGHT, 1 = BLEND */
 
 	/* 그리기 : 셰이더 연출 (Shader_RoomFx + 사각형 하나) */
 	CShader*							m_pFxShader{ nullptr };		/* 원본을 AddRef 해서 가짐 */
