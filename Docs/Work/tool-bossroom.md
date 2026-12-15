@@ -19,7 +19,7 @@
 | 2 | 뜯기: 고른 던전의 `boss_background` / `boss_tile` / `boss_object` IMG를 sprite.json + PNG로 내보낸다 | 완료 (Animation 탭 열기는 사용자 확인) |
 | 3 | 합치기: 방 한 장 PNG (`room.png`)와 합친 방법 기록 | 완료 (1344×720) |
 | 4 | 재기: 걸을 수 있는 바닥 범위를 월드 픽셀로 보고 | 완료 (채팅 Claude에 넘길 수치 아래) |
-| 5 | 맵 만들기: Map 탭에서 `room.png`를 배경으로 열고, 4단계 결과대로 칸을 칠하고 스폰 3개를 찍어 `Data/Map/Piu.map.json`으로 저장 | 대기 (선행 충족: 맵 툴이 `fb8fd3b`로 이 브랜치에 머지됨) |
+| 5 | 맵 만들기: Map 탭에서 `room.png`를 배경으로 열고, 4단계 결과대로 칸을 칠하고 스폰 3개를 찍어 `Data/Map/Piu.map.json`으로 저장 | 완료 (Map 탭 열기는 사용자 확인 5) |
 
 단계마다 멈추고 보고한다 (CLAUDE.md 5절). 특히 1단계는 **사용자가 고르기 전에 2단계로 넘어가지 않는다.**
 
@@ -220,6 +220,26 @@ room.png 크기: 1344 × 720
 ```
 Data/Map/Piu.map.json: 52 × 12, 칸 25, origin (22, 420), 막힌 칸 N개
 스폰: piu_boss (x, y), player_0 (x, y), player_1 (x, y)
+```
+
+### 5단계 결과 (2026-12-15, Claude)
+
+- 방법 (a): 저장소 밖 임시 콘솔에서 툴의 `CMapState`를 불러 만들었다. 순서: `Create_NewMap` → `Set_Background` → `Fill_Rect`(4단계 표 6묶음 + 석상) → `Add_Spawn`·`Set_SpawnId` → `Save_Map`. 그다음 새 `CMapState`로 `Open_Map`해서 왕복을 확인했다. JSON은 손으로 쓰지 않았다.
+- 저장 결과:
+  - `Data/Map/Piu.map.json` (1059바이트, BOM 없음, LF)
+  - `Data/Map/Piu.map.editor.json`: 배경 `../../Resource/Map/Piu/room.png`, (0, 0), 불투명도 1
+- 다시 열어 확인: 52 × 12, 칸 25, origin (22, 420), 막힌 칸 70 (4단계 표 67 + 석상 3), 스폰 3개 위치 그대로, 경고 없음.
+- 스폰은 셋 다 이동 가능 칸이라 옮기지 않았다.
+- 겹친 미리보기: `Resource/Map/_ref/piu_map_preview.png` (room.png 위에 막힌 칸 빨강, 이동 가능 초록, 스폰 노랑). 막힌 칸이 계단 곡선을 따라간다.
+- **주의: `x64/Release/SharedLib.lib`이 오래됐다.**
+  - 처음엔 이 lib과 링크했는데, `Save_Map`이 `Serialize_Map` 단계에서 "파일로 쓸 수 없는 맵"으로 실패했다.
+  - SharedLib 소스(`MapData.cpp`, `CTileGrid.cpp`)를 직접 넣어 빌드하니 성공했다.
+  - lib 수정 시각(12/15 21:34)이 맵 툴 머지 `fb8fd3b`(21:54)보다 앞서서, 머지 전 lib으로 보인다.
+  - **서버·클라에서 `Load_Map`을 쓰기 전에 SharedLib를 다시 빌드해야 한다.**
+
+```
+Data/Map/Piu.map.json: 52 × 12, 칸 25, origin (22, 420), 막힌 칸 70개
+스폰: piu_boss (672, 570), player_0 (347, 600), player_1 (467, 600)
 ```
 
 ## 사용자 확인 목록
