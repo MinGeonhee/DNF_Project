@@ -549,6 +549,7 @@ void CPiuArena::Ready_PiuVisual()
 
 void CPiuArena::Play_BossClips(const vector<const wchar_t*>& vecClips)
 {
+	m_isBossHidden = false;		/* 숨은 뒤에는 순간이동(나타남 클립)이 와야 다시 보임 */
 	m_vecBossClipQueue.clear();
 	for (const wchar_t* pClip : vecClips)
 		if (m_umapBossClips.contains(pClip))
@@ -576,6 +577,10 @@ void CPiuArena::Update_BossClip(float DT)
 		m_vecBossClipQueue.erase(m_vecBossClipQueue.begin());
 		m_fBossClipTime = 0.f;
 	}
+
+	/* 사라짐 클립이 끝나고 이어 틀 클립이 없으면 숨음 (마지막 칸·그림자를 남기지 않음). 순간이동 이벤트가 나타남 클립을 틀며 풀림 */
+	if (m_wstrBossClip == CLIP_VANISH && m_vecBossClipQueue.empty() && m_fBossClipTime >= Get_ClipSec(CLIP_VANISH))
+		m_isBossHidden = true;
 
 	Update_BossMoveClip();
 
@@ -1203,7 +1208,7 @@ void CPiuArena::Update_BossHit()
 
 	if (iAnim == UINT32_MAX || Proto::VarName::Anim_State(iAnim) != Cast_Uint(CHARACTER_STATE::Attack)) return;
 	if (!m_isBossShown || m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Dead)) return;
-	if (Is_BossUntargetable()) return;
+	if (m_isBossHidden || Is_BossUntargetable()) return;
 	if (Get_MySlot() == Shared::INVALID_SLOT) return;
 
 	const std::optional<PLAYER_VIEW> optMe = Get_LocalView();
@@ -1567,7 +1572,7 @@ HRESULT CPiuArena::Render_FloorFx()
 	}
 
 	/* 보스 그림자 */
-	if (m_isBossShown && FAILED(Draw_FloorDisc(m_vBossPos, 75.f, "Disc", Float4(0.f, 0.f, 0.f, 0.5f), Float4(0.f, 0.5f, 0.f, 1.f))))
+	if (m_isBossShown && !m_isBossHidden && FAILED(Draw_FloorDisc(m_vBossPos, 75.f, "Disc", Float4(0.f, 0.f, 0.f, 0.5f), Float4(0.f, 0.5f, 0.f, 1.f))))
 		return E_FAIL;
 
 	/* 바닥 이펙트 (돌진 균열 등) : 바닥에 붙어 캐릭터 아래 */
@@ -1610,7 +1615,7 @@ HRESULT CPiuArena::Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Floa
 
 HRESULT CPiuArena::Render_BossBody()
 {
-	if (!m_isBossShown || !Is_BossSpriteReady()) return S_OK;
+	if (!m_isBossShown || m_isBossHidden || !Is_BossSpriteReady()) return S_OK;
 
 	const float fAlpha = m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Dead) ? 0.5f : 1.f;
 	return Draw_Sprite(m_tBossBody, Get_BossFrame(), Get_BossDrawPos(), RoomView::Depth_Z(m_vBossPos.fY), m_isBossFacingLeft, fAlpha, "SpriteSolid");
@@ -1619,7 +1624,7 @@ HRESULT CPiuArena::Render_BossBody()
 HRESULT CPiuArena::Render_ObjectFx()
 {
 	/* 보스가 맞으면 같은 그림을 더하기로 한 번 더 그려 번쩍 (본체는 Render_BossBody) */
-	if (m_isBossShown && Is_BossSpriteReady() && m_fBossFlash > 0.f)
+	if (m_isBossShown && !m_isBossHidden && Is_BossSpriteReady() && m_fBossFlash > 0.f)
 	{
 		if (FAILED(Draw_Sprite(m_tBossBody, Get_BossFrame(), Get_BossDrawPos(), RoomView::Depth_Z(m_vBossPos.fY) - 0.01f, m_isBossFacingLeft, 0.6f, "SpriteAdd")))
 			return E_FAIL;
@@ -1811,7 +1816,7 @@ void CPiuArena::Render_Floor(CShapeDrawer& tDraw)
 void CPiuArena::Render_BossShape(CShapeDrawer& tDraw)
 {
 	/* 보스 (그림이 없을 때만 임시 사각형. 그림은 Render_BossBody) */
-	if (m_isBossShown && !Is_BossSpriteReady())
+	if (m_isBossShown && !m_isBossHidden && !Is_BossSpriteReady())
 	{
 		const Float2	vFoot	= RoomView::To_Engine(m_vBossPos);
 		const float		fZ		= RoomView::Depth_Z(m_vBossPos.fY);

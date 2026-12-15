@@ -31,8 +31,22 @@ namespace
 		return a;
 	}
 
-	// 모든 패턴 앞부분: 사라지는 클립(약 0.63초) 뒤에 순간이동 (원작은 걷기보다 순간이동 → 공격으로 이어지는 경우가 많다)
-	constexpr uint32_t TELEPORT_MS = 600;
+	// 모든 순간이동 패턴의 앞부분 (원작은 걷기보다 순간이동 → 공격으로 이어지는 경우가 많다):
+	// 사라짐 클립이 끝날 때까지 기다림 → 숨은 채 0.5~2초(방의 난수) → 순간이동 → 나타남 클립(appear2)이 끝난 뒤에 움직이거나 공격.
+	// 클립 길이는 Data/Clip/Piu.clip.json(+ Action)과 맞춘 값. 툴에서 클립 시간을 크게 바꾸면 여기도 고친다 (서버는 클립 파일을 읽지 않음)
+	constexpr uint32_t VANISH_MS		= 800;		// piu_vanish
+	constexpr uint32_t APPEAR_MS		= 1180;		// piu_appear2
+	constexpr uint32_t HIDE_MIN_MS		= 500;
+	constexpr uint32_t HIDE_MAX_MS		= 2000;
+	constexpr uint32_t TELEPORT_MS		= VANISH_MS;				// 숨은 시간만큼 뒤 액션이 전부 밀림 (WAIT_RANDOM_ACTION)
+	constexpr uint32_t ACT_MS			= TELEPORT_MS + APPEAR_MS;	// 나타남이 끝난 시각 (숨은 시간 제외)
+
+	// 사라짐 → 숨기 → 순간이동
+	void Push_Teleport(PATTERN_DATA& p, MOVE_TARGET tTarget)
+	{
+		p.vecActions.push_back({ VANISH_MS, WAIT_RANDOM_ACTION{ HIDE_MIN_MS, HIDE_MAX_MS } });
+		p.vecActions.push_back({ TELEPORT_MS, TELEPORT_ACTION{ tTarget } });
+	}
 
 	// P1 원기옥: 플레이어 옆으로 순간이동 → 마름모 6개가 보스 위 공중에서 차례로 가장 가까운 플레이어를 추적 → 고정 → 충돌
 	PATTERN_DATA Make_P1()
@@ -40,8 +54,8 @@ namespace
 		PATTERN_DATA p{};
 		p.strID = "P1_Wongiok";
 		p.vecActions.push_back({ 0, LOG_ACTION{ "P1 원기옥" } });
-		p.vecActions.push_back({ TELEPORT_MS, TELEPORT_ACTION{ Target(MOVE_ANCHOR::NearestPlayerRandomSide, VEC2{ 260.f, 0.f }) } });
-		constexpr uint32_t FIRST_MS = TELEPORT_MS + 600;
+		Push_Teleport(p, Target(MOVE_ANCHOR::NearestPlayerRandomSide, VEC2{ 260.f, 0.f }));
+		constexpr uint32_t FIRST_MS = ACT_MS;		// 나타난 뒤 손을 들며(piu_cast) 하나씩
 		for (int i = 0; i < 6; ++i)
 		{
 			SPAWN_HAZARD_ACTION a{};
@@ -61,17 +75,20 @@ namespace
 		PATTERN_DATA p{};
 		p.strID = "P6_Teleport";
 		p.vecActions.push_back({ 0, LOG_ACTION{ "P6 순간이동" } });
+		// 숨어 있는 동안 플레이어 둘레 원이 터짐 → 그 뒤 플레이어 옆으로 나타나 잡기
+		p.vecActions.push_back({ VANISH_MS, WAIT_RANDOM_ACTION{ HIDE_MIN_MS, HIDE_MAX_MS } });
 		for (int i = 0; i < 8; ++i)
-			p.vecActions.push_back({ 200, Hazard_At("piu_ring_burst", Target(MOVE_ANCHOR::NearestPlayer, Floor_Circle(170.f, 45.f * i))) });
+			p.vecActions.push_back({ VANISH_MS, Hazard_At("piu_ring_burst", Target(MOVE_ANCHOR::NearestPlayer, Floor_Circle(170.f, 45.f * i))) });
 
-		p.vecActions.push_back({ 1400, TELEPORT_ACTION{ Target(MOVE_ANCHOR::NearestPlayer, VEC2{ 140.f, 0.f }) } });
+		constexpr uint32_t APPEAR_AT_MS = VANISH_MS + 1200;		// 원(경고 1초)이 터진 뒤
+		p.vecActions.push_back({ APPEAR_AT_MS, TELEPORT_ACTION{ Target(MOVE_ANCHOR::NearestPlayer, VEC2{ 140.f, 0.f }) } });
 
 		SPAWN_HAZARD_ACTION grab{};
 		grab.strPresetId = "piu_grab_circle";
 		grab.eTrack = HAZARD_TRACK::Player;
 		grab.tSource = Target(MOVE_ANCHOR::Self);
-		p.vecActions.push_back({ 1450, grab });
-		p.iLengthMs = 1450 + 1500 + 300;
+		p.vecActions.push_back({ APPEAR_AT_MS + 50, grab });
+		p.iLengthMs = APPEAR_AT_MS + 50 + 1500 + 300;
 		return p;
 	}
 
@@ -80,7 +97,7 @@ namespace
 	PATTERN_DATA Make_P7()
 	{
 		constexpr float		SPIKE_AREA_RADIUS	= 240.f;	// 정규화. 보스를 원 하나로 볼 때 반지름 80의 3배
-		constexpr uint32_t	CHASE_MS			= TELEPORT_MS + 300;
+		constexpr uint32_t	CHASE_MS			= ACT_MS;		// 나타남이 끝난 뒤에 달림
 		constexpr uint32_t	CHASE_LENGTH_MS		= 2200;
 		// 가시 사이 간격(ms). 평균 약 200ms(1초에 5개), 고정된 표라 매번 같은 리듬 (위치만 방의 난수)
 		constexpr uint32_t	SPIKE_GAPS_MS[] = { 90, 260, 140, 310, 170, 220, 120, 280, 150, 240, 110 };
@@ -88,7 +105,7 @@ namespace
 		PATTERN_DATA p{};
 		p.strID = "P7_Rush";
 		p.vecActions.push_back({ 0, LOG_ACTION{ "P7 돌진" } });
-		p.vecActions.push_back({ TELEPORT_MS, TELEPORT_ACTION{ Target(MOVE_ANCHOR::NearestPlayerRandomSide, VEC2{ 380.f, 0.f }) } });
+		Push_Teleport(p, Target(MOVE_ANCHOR::NearestPlayerRandomSide, VEC2{ 380.f, 0.f }));
 		p.vecActions.push_back({ CHASE_MS, CHASE_ACTION{ 420.f, 60.f, CHASE_LENGTH_MS } });
 
 		uint32_t iTimeMs = CHASE_MS;
@@ -107,7 +124,7 @@ namespace
 	// 휘두르기를 터지는 순간에 맞추는 것은 클라 (CPiuArena PATTERN_LOOK 맞춤 클립)
 	PATTERN_DATA Make_P8()
 	{
-		constexpr uint32_t	HIDE_MS			= 1100;		// 사라짐(0.7초) + 기둥으로 솟음(0.4초)
+		constexpr uint32_t	HIDE_MS			= VANISH_MS + 450;	// 사라짐 + 기둥으로 솟음(piu_hover_start 0.42초). 숨지 않고 바로 기둥
 		constexpr uint32_t	CIRCLE_WARN_MS	= 4000;		// 영상: 원이 생겨 다 찰 때까지 약 4초
 		constexpr uint32_t	CHASE_LOCK_MS	= 3300;		// 원이 다 차기 0.7초 전에 추적을 멈추고 모습을 드러냄
 		constexpr float		CHASE_SPEED		= 70.f;		// 걷기(110)보다 느리게
@@ -135,13 +152,13 @@ namespace
 		constexpr float		SPACING			= 65.f * 2.f + 12.f;		// 원 지름 + 여유
 		constexpr float		END_RADIUS		= SPACING;					// 이보다 안쪽은 가운데 원 하나로 (가운데와도 SPACING 떨어짐)
 		constexpr float		TURN_GAP		= SPACING / (PI * 2.f);	// θ 1 라디안마다 줄어드는 반지름
-		constexpr uint32_t	FIRST_MS		= TELEPORT_MS + 400;
+		constexpr uint32_t	FIRST_MS		= TELEPORT_MS + 400;		// 나타나는 동안 바깥부터 (보스는 움직이지 않음)
 		constexpr uint32_t	STEP_MS			= 120;
 
 		PATTERN_DATA p{};
 		p.strID = "P9_Spiral";
 		p.vecActions.push_back({ 0, LOG_ACTION{ "P9 회오리" } });
-		p.vecActions.push_back({ TELEPORT_MS, TELEPORT_ACTION{ Target(MOVE_ANCHOR::MapCenter) } });
+		Push_Teleport(p, Target(MOVE_ANCHOR::MapCenter));
 
 		uint32_t iTimeMs = FIRST_MS;
 		float fAngle = -PI * 0.5f;		// 화면 위쪽에서 시작
@@ -178,12 +195,18 @@ namespace
 		p.strID = "P10_Dash";
 		p.vecActions.push_back({ 0, LOG_ACTION{ "P10 가로지르기" } });
 
+		constexpr uint32_t	DEPTH_MOVE_MS	= 450;		// 두 번째: 선 벽에서 플레이어 깊이로 빠르게 옮김 (돌진 클립)
+
+		Push_Teleport(p, Target(MOVE_ANCHOR::RandomSideAtPlayer, VEC2{ WALL_MARGIN, 0.f }));
 		uint32_t iRunMs = TELEPORT_MS;
 		for (int iRun = 0; iRun < 2; ++iRun, iRunMs += RUN_GAP_MS)
 		{
-			// 첫 번째는 무작위 벽, 두 번째는 지금 선 벽에서 플레이어 깊이로만 옮김 → 반대 방향으로 돌진 (좌우 번갈아)
-			const MOVE_ANCHOR eStart = (iRun == 0) ? MOVE_ANCHOR::RandomSideAtPlayer : MOVE_ANCHOR::SelfAtPlayerDepth;
-			p.vecActions.push_back({ iRunMs, TELEPORT_ACTION{ Target(eStart, VEC2{ (iRun == 0) ? WALL_MARGIN : 0.f, 0.f }) } });
+			// 두 번째는 순간이동 없이 지금 선 벽에서 깊이만 맞춤 → 반대 방향으로 돌진 (좌우 번갈아)
+			if (iRun > 0)
+			{
+				p.vecActions.push_back({ iRunMs, MOVE_TO_ACTION{ Target(MOVE_ANCHOR::SelfAtPlayerDepth), 600.f, DEPTH_MOVE_MS } });
+				iRunMs += DEPTH_MOVE_MS;
+			}
 
 			SPAWN_HAZARD_ACTION lane{};
 			lane.strPresetId = "piu_dash_lane";
@@ -206,7 +229,7 @@ namespace
 				}
 			}
 		}
-		const uint32_t iLastBurstMs = TELEPORT_MS + RUN_GAP_MS + 50 + LANE_WARN_MS + DASH_MS + 90 * (BURST_COUNT - 1);
+		const uint32_t iLastBurstMs = TELEPORT_MS + RUN_GAP_MS + DEPTH_MOVE_MS + 50 + LANE_WARN_MS + DASH_MS + 90 * (BURST_COUNT - 1);
 		p.iLengthMs = iLastBurstMs + 900 + 300;
 		return p;
 	}
@@ -215,7 +238,7 @@ namespace
 	// 그 자리에서 기둥이 차례로 터짐. 경고 장판 없이 터질 때만 판정 (이펙트가 경고 역할)
 	PATTERN_DATA Make_P11()
 	{
-		constexpr uint32_t	STAB_MS			= TELEPORT_MS + 1100;	// 나타남(약 1초) 뒤 찌르기
+		constexpr uint32_t	STAB_MS			= ACT_MS + 450;		// 나타남 뒤 찌르기(piu_rush)가 앞으로 뻗는 때
 		constexpr int		PILLAR_COUNT	= 13;
 		constexpr float		PILLAR_STEP_X	= 85.f;
 		constexpr uint32_t	PILLAR_STEP_MS	= 55;
@@ -224,7 +247,7 @@ namespace
 		PATTERN_DATA p{};
 		p.strID = "P11_Stab";
 		p.vecActions.push_back({ 0, LOG_ACTION{ "P11 찌르기" } });
-		p.vecActions.push_back({ TELEPORT_MS, TELEPORT_ACTION{ Target(MOVE_ANCHOR::RandomSideAtPlayer, VEC2{ 150.f, 0.f }) } });
+		Push_Teleport(p, Target(MOVE_ANCHOR::RandomSideAtPlayer, VEC2{ 150.f, 0.f }));
 		for (int i = 0; i < PILLAR_COUNT; ++i)
 		{
 			const char* pPreset = (i % CRACK_EVERY == 0) ? "piu_stab_pillar_crack" : "piu_stab_pillar";
@@ -371,6 +394,7 @@ BOSS_DATA Make_PiuBossData()
 	tData.fApproachDist = 160.f;
 	tData.iRepositionMinMs = 500;      // 패턴마다 순간이동으로 시작하므로 걷는 시간은 짧게
 	tData.iRepositionMaxMs = 1000;
+	tData.iRecoverMs = 600;            // 끝 동작(piu_stab_end 0.56초 등)이 끝날 때까지 서 있음
 	tData.vFootSize = VEC2{ 80.f, 30.f };
 
 	tData.vecPatterns = { Make_P1(), Make_P6(), Make_P7(), Make_P8(), Make_P9(), Make_P10(), Make_P11() };

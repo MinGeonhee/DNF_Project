@@ -302,6 +302,7 @@ private:
 	uint32_t							m_iPrevBossState{ 0xFF };
 	bool								m_isBossFacingLeft{ false };
 	Shared::VEC2						m_vBossPrevPos{};			/* 지난 프레임 위치 (움직임 빠르기·방향) */
+	bool								m_isBossHidden{ false };	/* 사라짐 클립이 끝나 숨은 상태 (그리지 않음, 맞지 않음). 다음 클립을 틀면 풀림 */
 	Shared::VEC2						m_vBossVelocity{};			/* 화면에 그리는 위치 기준 속도 (픽셀/초, 부드럽게) */
 
 	/* 이펙트 */

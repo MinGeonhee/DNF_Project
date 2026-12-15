@@ -35,6 +35,7 @@ enum class MOVE_ANCHOR : uint8_t
 	RandomSideAtPlayer,	// 왼쪽/오른쪽 벽 중 난수 하나 (벽 끝에서 vOffset.fX 안쪽), y = 가장 가까운 플레이어 y + vOffset.fY
 	NearestPlayerRandomSide,	// 가장 가까운 플레이어 + (±vOffset.fX 중 난수, vOffset.fY). 플레이어 옆으로 순간이동
 	SelfAtPlayerDepth,	// (보스 x + vOffset.fX, 가장 가까운 플레이어 y + vOffset.fY). 선 자리에서 깊이만 맞춤. 플레이어가 없으면 보스 y
+	END
 };
 
 struct MOVE_TARGET
@@ -60,6 +61,13 @@ struct MOVE_TO_ACTION
 	uint32_t iDurationMs{ 0 }; // 도착하거나 Duration이 끝나면 멈춤
 };
 struct STOP_MOVE_ACTION {};
+
+// 난수 대기: 이 액션 뒤의 시간표 전체를 [iMinMs, iMaxMs] 중 방의 난수만큼 늦춤 (사라진 뒤 숨어 있는 시간 등)
+struct WAIT_RANDOM_ACTION
+{
+	uint32_t iMinMs{ 0 };
+	uint32_t iMaxMs{ 0 };
+};
 #pragma endregion
 
 ///////////////////
@@ -81,7 +89,8 @@ struct SPAWN_HAZARD_ACTION
 
 using ACTION_DATA = std::variant<
 	LOG_ACTION, TELEPORT_ACTION, CHASE_ACTION,
-	MOVE_TO_ACTION, STOP_MOVE_ACTION, SPAWN_HAZARD_ACTION
+	MOVE_TO_ACTION, STOP_MOVE_ACTION, SPAWN_HAZARD_ACTION,
+	WAIT_RANDOM_ACTION
 >;
 
 struct TIMELINE_ACTION

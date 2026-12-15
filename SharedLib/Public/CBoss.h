@@ -32,6 +32,7 @@ struct BOSS_RUNTIME                             // 보스의 몸. CBoss가 소�
 
 	uint32_t                        iRepositionMinTicks{ 0 };   // BOSS_DATA의 ms를 Create에서 변환
 	uint32_t                        iRepositionMaxTicks{ 0 };
+	uint32_t                        iRecoverTicks{ 0 };
 	uint32_t						iTickMs{ 0 };				// Create채우기, 액션 시간 ms -> 틱변환용
 	uint32_t						iNextRunId{ 1 };			// 0 = 패턴 무관
 	uint32_t						iCurrentRunId{ 0 };			// 지금 실행 중인 패턴의 번호

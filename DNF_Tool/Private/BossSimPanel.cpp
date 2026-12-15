@@ -351,7 +351,7 @@ namespace
 	constexpr ImU32			COLOR_TL_CURSOR		= IM_COL32(230, 80, 70, 255);	// 지금 경과 틱
 
 	// 액션 종류 이름 (ACTION_DATA의 variant 순서)
-	constexpr const char*	ACTION_TYPE_NAMES[]	= { "로그", "순간이동", "추적", "지점 이동", "이동 정지", "장판 생성" };
+	constexpr const char*	ACTION_TYPE_NAMES[]	= { "로그", "순간이동", "추적", "지점 이동", "이동 정지", "장판 생성", "난수 대기" };
 	static_assert(std::size(ACTION_TYPE_NAMES) == std::variant_size_v<Shared::ACTION_DATA>, "액션 종류 이름 수가 ACTION_DATA와 다르다");
 
 	// 종류를 바꾸면 그 종류의 기본값으로 바꾼다 (속도 0은 변환에서 거부되므로 쓸 수 있는 값으로)
@@ -372,6 +372,7 @@ namespace
 			tSpawn.tSource = Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::Self, {} };
 			return tSpawn;
 		}
+		case 6:		return Shared::WAIT_RANDOM_ACTION{ 500, 2000 };
 		default:	return Shared::LOG_ACTION{ "새 액션" };
 		}
 	}
@@ -497,6 +498,17 @@ namespace
 				ImGui::PopID();
 				ImGui::SameLine();
 				bChanged |= Edit_Speed("높이##Source", tAction.fSourceHeight, fFont);
+				return bChanged;
+			}
+			else if constexpr (std::is_same_v<T, Shared::WAIT_RANDOM_ACTION>)
+			{
+				bool bChanged = Edit_DurationMs(tAction.iMinMs, fFont);
+				ImGui::SameLine();
+				ImGui::TextUnformatted("~");
+				ImGui::SameLine();
+				ImGui::PushID("Max");
+				bChanged |= Edit_DurationMs(tAction.iMaxMs, fFont);
+				ImGui::PopID();
 				return bChanged;
 			}
 			else

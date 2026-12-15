@@ -22,6 +22,11 @@ namespace
 			return std::nullopt;
 		}
 		std::optional<std::string> operator()(const STOP_MOVE_ACTION&) const { return std::nullopt; }
+		std::optional<std::string> operator()(const WAIT_RANDOM_ACTION& tWait) const {
+			if (tWait.iMinMs > tWait.iMaxMs)
+				return "wait random min is greater than max";
+			return std::nullopt;
+		}
 		std::optional<std::string> operator()(const SPAWN_HAZARD_ACTION& tSpawn) const {
 			if (tSpawn.strPresetId.empty())
 				return "spawn hazard preset id was empty";

@@ -151,6 +151,10 @@ namespace
 				Make_EndTick(tContext.Input.iTick, tMoveTo.iDurationMs, tContext.Runtime.iTickMs) });
 		}
 		void operator()(const STOP_MOVE_ACTION&) const { tContext.Runtime.Mover.Stop(); }
+		void operator()(const WAIT_RANDOM_ACTION& tWait) const {
+			const uint32_t iMs = std::uniform_int_distribution<uint32_t>(tWait.iMinMs, tWait.iMaxMs)(tContext.Rng);
+			tContext.Runtime.Runner.Add_Delay(Ms_To_Ticks(iMs, tContext.Runtime.iTickMs));
+		}
 		void operator()(const SPAWN_HAZARD_ACTION& tSpawn) const {
 			HAZARD_SPAWN_REQUEST request{};
 			request.strPresetId = tSpawn.strPresetId;
@@ -203,16 +207,24 @@ void CRepositionState::Enter(BOSS_CONTEXT& tCtx)
 	const uint32_t iWaitTicks = dist(tCtx.Rng);
 	m_iWaitEndTick = tCtx.Input.iTick + iWaitTicks;
 
-	MOVE_ORDER tOrder;
-	tOrder.eGoal = MOVE_GOAL::ChaseNearest;
-	tOrder.fSpeed = runtime.fWalkSpeed;
-	tOrder.fStopDist = runtime.fApproachDist;
-	tOrder.iEndTick = 0;
-	tCtx.Runtime.Mover.Order(tOrder);
+	// 패턴 끝 동작(클라 클립)이 끝날 때까지 서 있다가 걷기 시작 (Step)
+	m_iWalkStartTick = tCtx.Input.iTick + runtime.iRecoverTicks;
+	m_isWalking = false;
 }
 
 std::optional<COMBAT_STATE> CRepositionState::Step(BOSS_CONTEXT& tCtx)
 {
+	if (!m_isWalking && tCtx.Input.iTick >= m_iWalkStartTick)
+	{
+		MOVE_ORDER tOrder;
+		tOrder.eGoal = MOVE_GOAL::ChaseNearest;
+		tOrder.fSpeed = tCtx.Runtime.fWalkSpeed;
+		tOrder.fStopDist = tCtx.Runtime.fApproachDist;
+		tOrder.iEndTick = 0;
+		tCtx.Runtime.Mover.Order(tOrder);
+		m_isWalking = true;
+	}
+
 	// 기다리는 중
 	if (tCtx.Input.iTick < m_iWaitEndTick)
 		return std::nullopt;

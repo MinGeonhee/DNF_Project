@@ -114,7 +114,7 @@ const char*	Get_BossStateName(Shared::BOSS_STATE eState);
 const char*	Get_CombatStateName(Shared::COMBAT_STATE eState);
 // 이동 목표 앵커 이름 (액션 문자열·시간표 편집 콤보 공용)
 const char*	Get_MoveAnchorName(Shared::MOVE_ANCHOR eAnchor);
-constexpr size_t	MOVE_ANCHOR_COUNT = 7;	// MOVE_ANCHOR 종류 수 (World ~ Self)
+constexpr size_t	MOVE_ANCHOR_COUNT = static_cast<size_t>(Shared::MOVE_ANCHOR::END);	// MOVE_ANCHOR 종류 수
 // 장판 배치 방식 이름 (장판 창 표시 공용)
 const char*	Get_HazardKindName(Shared::HAZARD_KIND eKind);
 constexpr size_t	HAZARD_KIND_COUNT = 5;	// HAZARD_KIND 종류 수 (Circle ~ Sector)

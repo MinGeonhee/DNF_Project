@@ -135,6 +135,7 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 	// 수치
 	tRuntime.iRepositionMinTicks = Ms_To_Ticks(tData.iRepositionMinMs, iTickMs);
 	tRuntime.iRepositionMaxTicks = Ms_To_Ticks(tData.iRepositionMaxMs, iTickMs);
+	tRuntime.iRecoverTicks = Ms_To_Ticks(tData.iRecoverMs, iTickMs);
 	tRuntime.fHp = tData.fMaxHp;
 	tRuntime.fMaxHp = tData.fMaxHp;
 	tRuntime.vPos = vSpawnPos;

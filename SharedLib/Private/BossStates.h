@@ -17,6 +17,8 @@ public:
 private:
 	SELECT_CONTEXT  Make_SelectContext(const BOSS_CONTEXT& tCtx) const;   // HP 비율, 틱, 가장 가까운 플레이어 거리
 	uint32_t        m_iWaitEndTick{ 0 };
+	uint32_t        m_iWalkStartTick{ 0 };	// 이 틱부터 걷기 (BOSS_RUNTIME::iRecoverTicks)
+	bool            m_isWalking{ false };
 };
 
 class CExecuteState final : public COMBAT_STATE_BASE

@@ -34,6 +34,7 @@ struct BOSS_DATA
 	float						fApproachDist{ 0.f };		// 이만큼 가까우면 멈춤
 	uint32_t                    iRepositionMinMs{ 0 };      // 패턴 사이 대기 범위
 	uint32_t                    iRepositionMaxMs{ 0 };
+	uint32_t                    iRecoverMs{ 0 };            // 패턴이 끝나고 걷기 시작할 때까지 서 있는 시간 (끝 동작 클립 길이)
 	std::vector<PATTERN_DATA>   vecPatterns;                // 시간표들
 	std::vector<PATTERN_ENTRY>  vecEntries;                 // 선택 정보들
 	VEC2						vFootSize{};				// 발 밑 박스 사이즈
