@@ -141,6 +141,7 @@
   <ItemGroup>
     <ClInclude Include="..\Private\BossStates.h" />
     <ClInclude Include="..\public\BossData.h" />
+    <ClInclude Include="..\public\BossRequest.h" />
     <ClInclude Include="..\Public\BossTypes.h" />
     <ClInclude Include="..\public\CBoss.h" />
     <ClInclude Include="..\Public\CBossMover.h" />

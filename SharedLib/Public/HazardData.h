@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include <string>
 #include <cstdint>
+#include <optional>
 #include "HazardShape.h"
 #include "SharedMath.h"
 
@@ -74,4 +75,6 @@ HAZARD_PHASE Get_HazardPhase(const COMPILED_HAZARD& tHazrd, uint32_t iElapsedTic
 bool Is_HitTick(const COMPILED_HAZARD& tHazard, uint32_t iElapsedTicks);
 bool Is_HitByHazard(const COMPILED_HAZARD& tHazard, const HAZARD_GEOMETRY& tGeometry,
 	uint32_t iElapsedTicks, const HAZARD_TARGET& tTarget);
+std::optional<HAZARD_GEOMETRY> Build_HazardGeometry(const HAZARD_PRESET& tPreset, VEC2 vPos, VEC2 vTarget);
+
 NS_END

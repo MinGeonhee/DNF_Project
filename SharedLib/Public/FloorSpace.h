@@ -12,5 +12,9 @@ inline VEC2 To_FloorSpace(VEC2 vWorldDiff)
 {
 	return VEC2{ vWorldDiff.fX, vWorldDiff.fY / FLOOR_DEPTH_SCALE };
 }
+inline VEC2 From_FloorSpace(VEC2 vFloorDiff)
+{
+	return VEC2{ vFloorDiff.fX, vFloorDiff.fY * FLOOR_DEPTH_SCALE };
+}
 
 NS_END

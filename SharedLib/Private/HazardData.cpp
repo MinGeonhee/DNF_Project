@@ -37,4 +37,45 @@ bool Is_HitByHazard(const COMPILED_HAZARD& tHazard, const HAZARD_GEOMETRY& tGeom
 	return Is_OverlapHazard(tGeometry, tTarget.vFloorPos, tTarget.fRadius);
 }
 
+std::optional<HAZARD_GEOMETRY> Build_HazardGeometry(const HAZARD_PRESET& tPreset, VEC2 vPos, VEC2 vTarget)
+{
+	HAZARD_GEOMETRY result{};
+	switch (tPreset.eKind)
+	{
+		case HAZARD_KIND::Circle:
+		{
+			result.eShape = HAZARD_SHAPE::Circle;
+			result.vCenter = vPos;
+			result.fRadius = tPreset.fRadius;
+			return result;
+		}
+		case HAZARD_KIND::Ring:
+		{
+			result.eShape = HAZARD_SHAPE::Ring;
+			result.vCenter = vPos;
+			result.fRadius = tPreset.fRadius;
+			result.fInnerRadius = tPreset.fInnerRadius;
+			return result;
+		}
+		case HAZARD_KIND::Box:
+		{
+			result.eShape = HAZARD_SHAPE::Rect;
+			result.vCenter = vPos;
+			result.vHalfSize = tPreset.vHalfSize;
+			return result;
+		}
+		case HAZARD_KIND::Line:
+		{
+			const VEC2 vDiff = To_FloorSpace(vTarget - vPos);
+			if (vDiff.Dot(vDiff) == 0.f)
+				return std::nullopt;
+			return Make_LineRect(vPos, vTarget, tPreset.fHalfAngleDeg);
+		}
+		case HAZARD_KIND::Sector:
+			return Make_Sector(vPos, vTarget, tPreset.fRadius, tPreset.fHalfAngleDeg);
+	}
+	assert(false);
+	return std::nullopt;
+}
+
 NS_END

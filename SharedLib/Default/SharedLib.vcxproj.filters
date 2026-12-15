@@ -147,6 +147,9 @@
     <ClInclude Include="..\public\CHazardTable.h">
       <Filter>01. System\Hazard</Filter>
     </ClInclude>
+    <ClInclude Include="..\public\BossRequest.h">
+      <Filter>97. Header\00. Data\Boss</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">

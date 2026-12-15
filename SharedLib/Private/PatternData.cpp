@@ -22,6 +22,11 @@ namespace
 			return std::nullopt;
 		}
 		std::optional<std::string> operator()(const STOP_MOVE_ACTION&) const { return std::nullopt; }
+		std::optional<std::string> operator()(const SPAWN_HAZARD_ACTION& tSpawn) const {
+			if (tSpawn.strPresetId.empty())
+				return "spawn hazard preset id was empty";
+			return std::nullopt;
+		}
 	};
 
 	std::optional<std::string> Find_ActionError(const ACTION_DATA& tAction)

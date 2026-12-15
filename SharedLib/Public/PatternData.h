@@ -5,6 +5,7 @@
 #include <optional>
 #include <variant>
 #include <algorithm>
+#include "RoomTypes.h"
 #include "SharedMath.h"
 
 NS_BEGIN(Shared)
@@ -26,6 +27,7 @@ enum class MOVE_ANCHOR : uint8_t
 	MapLeft,        // (격자 왼쪽 끝 + vOffset.fX, 격자 세로 중앙 + vOffset.fY)
 	MapRight,       // (격자 오른쪽 끝 − vOffset.fX, 격자 세로 중앙 + vOffset.fY)
 	MapRandomSide,  // MapLeft / MapRight 중 방의 난수로 하나
+	Self,			// 자신의 기준, 예를들면 보스 현재 위치 + 오프셋으로 장판을 생성 하는 등
 };
 
 struct MOVE_TARGET
@@ -53,7 +55,23 @@ struct MOVE_TO_ACTION
 struct STOP_MOVE_ACTION {};
 #pragma endregion
 
-using ACTION_DATA = std::variant<LOG_ACTION, TELEPORT_ACTION, CHASE_ACTION, MOVE_TO_ACTION, STOP_MOVE_ACTION>;
+///////////////////
+// Hazard Action //
+///////////////////
+#pragma region About Hazard
+struct SPAWN_HAZARD_ACTION
+{
+	std::string strPresetId;
+	MOVE_TARGET tPos;
+	MOVE_TARGET tTarget;
+	uint8_t		iVisibleMask{ VISIBLE_ALL };
+};
+#pragma endregion
+
+using ACTION_DATA = std::variant<
+	LOG_ACTION, TELEPORT_ACTION, CHASE_ACTION,
+	MOVE_TO_ACTION, STOP_MOVE_ACTION, SPAWN_HAZARD_ACTION
+>;
 
 struct TIMELINE_ACTION
 {
