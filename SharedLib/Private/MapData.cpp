@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include "MapData.h"
+#include <charconv>
 #include <cmath>
 #include <format>
 #include <fstream>
@@ -7,8 +8,6 @@
 #include <limits>
 #include "json.hpp"		// 이 파일에서만 include한다 (MapData.h를 쓰는 쪽에 json이 퍼지지 않게)
 
-// 4단계: Serialize_Map, Load_Map 은 아직 빈 구현.
-//
 // 오류 문자열 규칙: 영어 + UTF-8. 경로도 UTF-8로 바꿔 붙인다 (Path_ToUtf8)
 
 NS_BEGIN(Shared)
@@ -16,6 +15,7 @@ NS_BEGIN(Shared)
 namespace
 {
 	using JSON = nlohmann::json;
+	using ORDERED_JSON = nlohmann::ordered_json;	// 넣은 순서대로 키를 쓴다 (nlohmann::json은 키를 알파벳 순으로 정렬)
 	// 실패 경로를 한 곳으로 모은다. pOutError가 nullptr이면 쓰지 않는다
 	void Set_Error(std::string* pOutError, std::string strMessage)
 	{
@@ -85,6 +85,19 @@ namespace
 
 		fOut = static_cast<float>(dValue);
 		return true;
+	}
+
+	// float → 파일에 쓸 double. float의 가장 짧은 10진 표현을 거쳐 바꾼다.
+	//  - 그냥 double로 넓히면 0.1f가 "0.10000000149011612"로 써진다 (사람이 고치기 어렵다)
+	//  - 짧은 표현("0.1")도 다시 float로 읽으면 같은 값이 되므로 왕복이 보장된다
+	//  - 유한한 값만 넘긴다 (호출하는 쪽에서 검사)
+	double Float_ToShortestDouble(float fValue)
+	{
+		char szBuffer[32];
+		const auto tResult = std::to_chars(szBuffer, szBuffer + sizeof(szBuffer), fValue);
+		double dValue = static_cast<double>(fValue);	// 변환이 실패하면 넓힌 값을 그대로 쓴다
+		std::from_chars(szBuffer, tResult.ptr, dValue);
+		return dValue;
 	}
 }
 
@@ -284,16 +297,89 @@ std::optional<MAP_DATA> Parse_Map(std::string_view strJson, std::string* pOutErr
 	}
 }
 
+// 항상 같은 출력: 키 순서 고정(version, tileSize, origin, tiles, spawns), 들여쓰기 2칸, 끝에 줄바꿈 하나.
+// 파일로 쓸 수 없는 맵이면 빈 문자열을 돌려준다 (정상 출력은 절대 비어 있지 않다):
+//  - 칸 플래그가 0x0F를 넘음 (16진수 한 자리로 쓸 수 없다)
+//  - tileSize·origin·스폰 위치가 유한하지 않음 (JSON에 inf/NaN이 없어 null로 써진다)
+//  - 스폰 ID가 올바른 UTF-8이 아님 (nlohmann dump가 예외를 던진다)
+// version은 tMap.iVersion이 아니라 MAP_FORMAT_VERSION을 쓴다 (이 함수는 그 버전의 형식으로만 쓴다)
 std::string Serialize_Map(const MAP_DATA& tMap)
 {
-	return {};
+	const CTileGrid& Grid = tMap.Grid;
+	const float fTileSize = Grid.Get_TileSize();
+	const VEC2 vOrigin = Grid.Get_Origin();
+	if (!std::isfinite(fTileSize) || !std::isfinite(vOrigin.fX) || !std::isfinite(vOrigin.fY))
+		return {};
+
+	try
+	{
+		ORDERED_JSON Root = ORDERED_JSON::object();
+		Root["version"] = MAP_FORMAT_VERSION;
+		Root["tileSize"] = Float_ToShortestDouble(fTileSize);
+
+		ORDERED_JSON Origin = ORDERED_JSON::object();
+		Origin["x"] = Float_ToShortestDouble(vOrigin.fX);
+		Origin["y"] = Float_ToShortestDouble(vOrigin.fY);
+		Root["origin"] = std::move(Origin);
+
+		// tiles: 한 행 = 문자열 하나, 첫 줄이 y = 0. 대문자 16진수
+		constexpr char szHexDigits[] = "0123456789ABCDEF";
+		ORDERED_JSON Tiles = ORDERED_JSON::array();
+		for (int32_t iY = 0; iY < Grid.Get_Height(); ++iY)
+		{
+			std::string strRow(static_cast<size_t>(Grid.Get_Width()), '0');
+			for (int32_t iX = 0; iX < Grid.Get_Width(); ++iX)
+			{
+				const uint8_t byFlags = Grid.Get_Flags(CELL_COORD{ iX, iY });
+				if (byFlags > 0x0F)
+					return {};
+				strRow[static_cast<size_t>(iX)] = szHexDigits[byFlags];
+			}
+			Tiles.push_back(std::move(strRow));
+		}
+		Root["tiles"] = std::move(Tiles);
+
+		// spawns: 비어 있어도 항상 쓴다 (출력 모양이 맵마다 달라지지 않게)
+		ORDERED_JSON Spawns = ORDERED_JSON::array();
+		for (const SPAWN_POINT& tSpawn : tMap.vecSpawns)
+		{
+			if (!std::isfinite(tSpawn.vPos.fX) || !std::isfinite(tSpawn.vPos.fY))
+				return {};
+
+			ORDERED_JSON Spawn = ORDERED_JSON::object();
+			Spawn["id"] = tSpawn.strId;
+			Spawn["x"] = Float_ToShortestDouble(tSpawn.vPos.fX);
+			Spawn["y"] = Float_ToShortestDouble(tSpawn.vPos.fY);
+			Spawns.push_back(std::move(Spawn));
+		}
+		Root["spawns"] = std::move(Spawns);
+
+		// dump: 줄바꿈은 항상 '\n' (Write_TextFile이 바이너리로 쓰므로 그대로 LF 파일이 된다)
+		return Root.dump(2) + "\n";
+	}
+	catch (const ORDERED_JSON::exception&)
+	{
+		return {};
+	}
 }
 
+// Read_TextFile + Parse_Map.
+// 읽기 오류는 Read_TextFile의 문자열(경로 포함)을 그대로 쓰고, 해석 오류에는 어느 파일인지 경로를 붙인다
 std::optional<MAP_DATA> Load_Map(const std::filesystem::path& Path, std::string* pOutError)
 {
-	if (pOutError)
-		*pOutError = "Load_Map: not implemented";
-	return std::nullopt;
+	std::optional<std::string> oText = Read_TextFile(Path, pOutError);
+	if (!oText)
+		return std::nullopt;
+
+	std::string strParseError;
+	std::optional<MAP_DATA> oMap = Parse_Map(*oText, &strParseError);
+	if (!oMap)
+	{
+		Set_Error(pOutError, std::format("Load_Map: {}: {}", Path_ToUtf8(Path), strParseError));
+		return std::nullopt;
+	}
+
+	return oMap;
 }
 
 NS_END

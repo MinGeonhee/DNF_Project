@@ -176,6 +176,8 @@
     <ClInclude Include="..\Public\CSimulationState.h" />
     <ClInclude Include="..\Public\CBossSimState.h" />
     <ClInclude Include="..\Public\BossSimPanel.h" />
+    <ClInclude Include="..\Public\CMapTool.h" />
+    <ClInclude Include="..\Public\CMapState.h" />
     <ClInclude Include="..\Public\Bc7Prep.h" />
     <ClInclude Include="..\Public\ImgFile.h" />
     <ClInclude Include="..\Public\Inflate.h" />
@@ -208,6 +210,8 @@
     <ClCompile Include="..\Private\CSimulationState.cpp" />
     <ClCompile Include="..\Private\CBossSimState.cpp" />
     <ClCompile Include="..\Private\BossSimPanel.cpp" />
+    <ClCompile Include="..\Private\CMapTool.cpp" />
+    <ClCompile Include="..\Private\CMapState.cpp" />
     <ClCompile Include="..\Private\Bc7Prep.cpp" />
     <ClCompile Include="..\Private\ImgFile.cpp" />
     <ClCompile Include="..\Private\Inflate.cpp" />

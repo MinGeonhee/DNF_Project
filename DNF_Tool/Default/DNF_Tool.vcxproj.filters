@@ -19,6 +19,9 @@
     <Filter Include="10. Anim\01. Tool">
       <UniqueIdentifier>{7e2b9d4c-1f5a-4b3e-8c6d-0a9f2e7b5c41}</UniqueIdentifier>
     </Filter>
+    <Filter Include="12. Map">
+      <UniqueIdentifier>{94d608ec-6e78-4d0c-a35f-b575c47b3530}</UniqueIdentifier>
+    </Filter>
     <Filter Include="14. Simulation">
       <UniqueIdentifier>{c2feb59f-c90c-4331-a520-c319ff57a20c}</UniqueIdentifier>
     </Filter>
@@ -135,6 +138,12 @@
     <ClInclude Include="..\Public\BossSimPanel.h">
       <Filter>14. Simulation</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CMapTool.h">
+      <Filter>12. Map</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CMapState.h">
+      <Filter>12. Map</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CToolSpriteRenderer.h">
       <Filter>01. Framework</Filter>
     </ClInclude>
@@ -226,6 +235,12 @@
     </ClCompile>
     <ClCompile Include="..\Private\BossSimPanel.cpp">
       <Filter>14. Simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CMapTool.cpp">
+      <Filter>12. Map</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CMapState.cpp">
+      <Filter>12. Map</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CToolSpriteRenderer.cpp">
       <Filter>01. Framework</Filter>

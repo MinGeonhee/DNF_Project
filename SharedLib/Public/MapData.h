@@ -31,7 +31,7 @@ bool						Write_TextFile(const std::filesystem::path& Path, std::string_view str
 
 // 문자열 ↔ 맵 데이터 (파일 없이 테스트 가능)
 std::optional<MAP_DATA>		Parse_Map(std::string_view strJson, std::string* pOutError = nullptr);
-std::string					Serialize_Map(const MAP_DATA& tMap);
+std::string					Serialize_Map(const MAP_DATA& tMap);	// 파일로 쓸 수 없는 맵(플래그 > 0x0F 등)이면 빈 문자열
 
 // Read_TextFile + Parse_Map
 std::optional<MAP_DATA>		Load_Map(const std::filesystem::path& Path, std::string* pOutError = nullptr);
