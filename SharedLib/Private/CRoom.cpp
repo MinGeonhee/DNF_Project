@@ -11,8 +11,11 @@ namespace
 		void operator()(const HAZARD_SPAWN_REQUEST& tSpawn) {
 			room.Spawn_Hazard(tSpawn);
 		}
-		void operator()(const HAZARD_CANCEL_REQUEST tCancel) {
+		void operator()(const HAZARD_CANCEL_REQUEST& tCancel) {
 			room.Cancel_HazardsByOwner(tCancel.iOwnerRunId);
+		}
+		void operator()(const PICKUP_SPAWN_REQUEST& tSpawn) {
+			room.Spawn_Pickup(tSpawn, true);
 		}
 	};
 }
@@ -35,14 +38,18 @@ std::unique_ptr<CRoom> CRoom::Create(const ROOM_DESC& tDesc, std::string* pOutEr
 	std::unique_ptr<CRoom> pRoom = std::unique_ptr<CRoom>(new CRoom());
 	pRoom->m_tDesc = tDesc;
 	pRoom->m_rng = std::mt19937(tDesc.iSeed);
+	pRoom->m_iClaimGraceTicks = Ms_To_Ticks(tDesc.iClaimGraceMs, tDesc.iTickMs);
 	return pRoom;
 }
 
 void CRoom::Step()
 {
+	// 입력 → 보스 판단 → 오브젝트 갱신 순서
+	Process_PickupClaims();
+
 	if (m_pBoss != nullptr)
 	{
-		BOSS_STEP_INPUT input = { m_iTick, &m_arrJoined, &m_arrInputs, m_tDesc.pGrid };
+		BOSS_STEP_INPUT input = { m_iTick, &m_arrJoined, &m_arrInputs, m_tDesc.pGrid, &m_vecBossNotices };
 		m_vecBossEvents.clear();
 		m_vecBossRequests.clear();
 		m_pBoss->Step(input, m_rng, m_vecBossEvents, m_vecBossRequests);
@@ -51,7 +58,11 @@ void CRoom::Step()
 		for (auto& request : m_vecBossRequests)
 			Handle_BossRequest(request);
 	}
+	// 보스가 읽었다 (보스가 없으면 버린다). 아래 Update_Pickups의 알림은 다음 Step에 간다
+	m_vecBossNotices.clear();
+
 	Update_Hazards();
+	Update_Pickups();
 	++m_iTick;
 }
 
@@ -122,7 +133,16 @@ std::optional<uint32_t> CRoom::Spawn_Hazard(const HAZARD_SPAWN_REQUEST& tRequest
 	instance.iVisibleMask = tRequest.iVisibleMask;
 	instance.iOwnerRunId = tRequest.iOwnerRunId;
 	m_vecHazards.push_back(instance);
-	Push_Event(HAZARD_SPAWNED_EVENT{ instance.iId, tRequest.strPresetId, *tGeometry, instance.iVisibleMask });
+	HAZARD_SPAWNED_EVENT event{};
+	event.iId = instance.iId;
+	event.strPresetId = tRequest.strPresetId;
+	event.tGeometry = *tGeometry;
+	event.iVisibleMask = instance.iVisibleMask;
+	event.eTrack = tRequest.eTrack;
+	event.iTrackSlot = tRequest.iTrackSlot;
+	event.vSourcePos = tRequest.vSourcePos;
+	event.fSourceHeight = tRequest.fSourceHeight;
+	Push_Event(std::move(event));
 	return instance.iId;
 }
 
@@ -145,6 +165,98 @@ void CRoom::Cancel_HazardsByOwner(uint32_t iOwnerRunId)
 void CRoom::Handle_BossRequest(const BOSS_REQUEST& tRequest)
 {
 	std::visit(REQUEST_HANDLING{*this}, tRequest);
+}
+
+std::optional<uint32_t> CRoom::Spawn_Pickup(const PICKUP_SPAWN_REQUEST& tRequest, bool bFromBoss)
+{
+	if (m_tDesc.pPickups == nullptr)
+	{
+		Push_Event(LOG_EVENT{ "pickup skipped, no table. preset: " + tRequest.strPresetId });
+		return std::nullopt;
+	}
+
+	const COMPILED_PICKUP* pPickup = m_tDesc.pPickups->Find(tRequest.strPresetId);
+	if (pPickup == nullptr)
+	{
+		Push_Event(LOG_EVENT{ "pickup skipped, unknown preset: " + tRequest.strPresetId });
+		return std::nullopt;
+	}
+
+	PICKUP_INSTANCE instance{};
+	instance.iId = m_iNextPickupId++;
+	instance.pPreset = pPickup;
+	instance.vPos = tRequest.vPos;
+	instance.iStartTick = m_iTick;
+	instance.iVisibleMask = tRequest.iVisibleMask;
+	instance.iTag = tRequest.iTag;
+	instance.bFromBoss = bFromBoss;
+	m_vecPickups.push_back(instance);
+
+	PICKUP_SPAWNED_EVENT event{};
+	event.iId = instance.iId;
+	event.strPresetId = tRequest.strPresetId;
+	event.vPos = tRequest.vPos;
+	event.iSourceSlot = tRequest.iSourceSlot;
+	event.iVisibleMask = tRequest.iVisibleMask;
+	Push_Event(std::move(event));
+	return instance.iId;
+}
+
+bool CRoom::Try_Pickup(uint8_t iSlot, uint32_t iPickupId, uint32_t iClaimTick)
+{
+	if (iSlot >= MAX_PLAYERS || m_arrJoined[iSlot] == false || iPickupId == 0)
+		return false;
+
+	auto itr = std::find_if(m_vecPickups.begin(), m_vecPickups.end(),
+		[iPickupId](const PICKUP_INSTANCE& pickup) { return pickup.iId == iPickupId; });
+	if (itr == m_vecPickups.end())
+		return false;           // 이미 누가 가졌거나 사라짐. 신청 변수가 계속 오므로 조용히 무시
+
+	if ((itr->iVisibleMask & (1u << iSlot)) == 0)
+		return false;
+
+	// 도착 시각이 아니라 신청 틱으로 판단 (D37)
+	const uint32_t iLifeTicks = itr->pPreset->iLifeTicks;
+	if (iLifeTicks > 0 && iClaimTick >= itr->iStartTick + iLifeTicks)
+		return false;
+
+	Push_Event(PICKUP_TAKEN_EVENT{ itr->iId, iSlot });
+	if (itr->bFromBoss)
+		m_vecBossNotices.push_back(PICKUP_TAKEN_NOTICE{ itr->iTag, itr->iId, iSlot });
+
+	m_vecPickups.erase(itr);
+	return true;
+}
+
+void CRoom::Process_PickupClaims()
+{
+	for (uint8_t iSlot = 0; iSlot < MAX_PLAYERS; ++iSlot)
+	{
+		if (m_arrJoined[iSlot] == false)
+			continue;
+
+		const PLAYER_INPUT& tInput = m_arrInputs[iSlot];
+		if (tInput.iPickupClaimId != 0)
+			Try_Pickup(iSlot, tInput.iPickupClaimId, tInput.iInputTick);
+	}
+}
+
+void CRoom::Update_Pickups()
+{
+	for (auto itr = m_vecPickups.begin(); itr != m_vecPickups.end();)
+	{
+		const uint32_t iLifeTicks = itr->pPreset->iLifeTicks;
+		if (iLifeTicks == 0 || m_iTick < itr->iStartTick + iLifeTicks + m_iClaimGraceTicks)
+		{
+			++itr;
+			continue;
+		}
+
+		Push_Event(PICKUP_EXPIRED_EVENT{ itr->iId });
+		if (itr->bFromBoss)
+			m_vecBossNotices.push_back(PICKUP_EXPIRED_NOTICE{ itr->iTag, itr->iId });
+		itr = m_vecPickups.erase(itr);
+	}
 }
 
 void CRoom::Update_Hazards()

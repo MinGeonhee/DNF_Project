@@ -6,6 +6,7 @@
 #include <variant>
 #include <algorithm>
 #include "RoomTypes.h"
+#include "HazardData.h"
 #include "SharedMath.h"
 
 NS_BEGIN(Shared)
@@ -62,9 +63,13 @@ struct STOP_MOVE_ACTION {};
 struct SPAWN_HAZARD_ACTION
 {
 	std::string strPresetId;
-	MOVE_TARGET tPos;
-	MOVE_TARGET tTarget;
+	MOVE_TARGET tPos;                            // 중심 (Line은 시작점). eTrack이 None일 때만 쓴다
+	MOVE_TARGET tTarget;                         // Line 끝점, Sector 바라볼 곳
 	uint8_t		iVisibleMask{ VISIBLE_ALL };
+
+	HAZARD_TRACK eTrack{ HAZARD_TRACK::None };   // Player = 가장 가까운 플레이어를 따라감, Boss = 보스를 따라감
+	MOVE_TARGET  tSource;                        // 연출 투사체 출발점 (보통 Self + 오프셋)
+	float        fSourceHeight{ 0.f };
 };
 #pragma endregion
 

@@ -129,6 +129,12 @@
     <ClInclude Include="..\Public\CSimulationState.h">
       <Filter>14. Simulation</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\CBossSimState.h">
+      <Filter>14. Simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\BossSimPanel.h">
+      <Filter>14. Simulation</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\CToolSpriteRenderer.h">
       <Filter>01. Framework</Filter>
     </ClInclude>
@@ -213,6 +219,12 @@
       <Filter>14. Simulation</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CSimulationState.cpp">
+      <Filter>14. Simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CBossSimState.cpp">
+      <Filter>14. Simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\BossSimPanel.cpp">
       <Filter>14. Simulation</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CToolSpriteRenderer.cpp">

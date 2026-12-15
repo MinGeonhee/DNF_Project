@@ -19,7 +19,7 @@
 
 - 빌드: `DNF_Engine` → `DNF_Tool`. Debug, Release 둘 다 확인한다. 출력이 `Bin/<구성>`으로 나뉘어 순서는 상관없다 (CLAUDE.md 5절).
 - 실행: VS에서 `DNF_Tool` 시작 프로젝트(작업 폴더 `DNF_Tool/Default`) 또는 `DNF_Tool/Bin/<구성>/DNF_Tool.exe` (작업 폴더는 `DNF_Tool/Default`, CLAUDE.md 2절). `Bin/` 바로 아래에 남은 예전 exe는 쓰지 않는다.
-- 창은 2560×1440 고정. 위쪽 탭: **Animation / Packer / Effect / Map** (Effect, Map은 빈 자리).
+- 창은 2560×1440 고정 (실행 중 `1` = QHD, `2` = FHD 모니터용 창(1728×972). 화면이 FHD 모니터면 `2`). 위쪽 탭: **Animation / Packer / Character / Effect / Map / Simulation** (Effect, Map은 빈 자리. Simulation은 `Simulation/SIMULATION_TOOL.md`).
 - 창 배치는 `DNF_Tool/Bin/imgui_tool.ini`에 저장된다 (커밋 안 됨). 배치가 이상하면 창 제목을 끌어 다시 붙이거나, 툴을 끈 뒤 ini를 지우면 기본 배치로 돌아간다.
 
 ## 2. Rabi로 뽑기 (외부 툴)

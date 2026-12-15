@@ -16,6 +16,14 @@ enum class HAZARD_KIND : uint8_t     // 프리셋이 정하는 배치 방식. �
 	Sector,     // → Sector (Make_Sector)
 };
 
+// 장판 중심이 무엇을 따라가는가 (D36). 고정 위치는 각 클라가 자기 화면 기준으로 정한다
+enum class HAZARD_TRACK : uint8_t
+{
+	None,       // 생성 위치에 고정
+	Player,     // 대상 플레이어 발밑을 따라가다 iTrackMs에 고정
+	Boss        // 보스 위치를 따라가다 iTrackMs에 고정
+};
+
 enum class HAZARD_FILL : uint8_t     // 클라 그리기 전용. 판정과 무관
 {
 	None, InsideOut, OutsideIn, Sweep,
@@ -39,6 +47,7 @@ struct HAZARD_PRESET
 	uint32_t    iWarnMs{ 0 };           // 경고(채움) 시간
 	uint32_t    iActiveMs{ 0 };         // 0 = 한 틱 폭발
 	uint32_t    iRehitMs{ 0 };          // 0 = 활성 동안 한 번만
+	uint32_t	iTrackMs{ 0 };			// 0 = 고정, > 0 이면 이 시간동안 대상 따라가기 (안쪽 원). iWarnMs 이하
 
 	// 판정
 	float       fDamage{ 0.f };
@@ -55,6 +64,7 @@ struct COMPILED_HAZARD
 	uint32_t        iWarnTicks{ 0 };
 	uint32_t        iActiveTicks{ 1 };  // 최소 1 (0ms = 한 틱)
 	uint32_t        iRehitTicks{ 0 };
+	uint32_t		iTrackTicks{ 0 };
 };
 
 struct HAZARD_TARGET
@@ -71,7 +81,25 @@ enum class HAZARD_PHASE : uint8_t
 	Finished
 };
 
-HAZARD_PHASE Get_HazardPhase(const COMPILED_HAZARD& tHazrd, uint32_t iElapsedTicks);
+// 추적 장판의 고정 위치. 클라·툴이 장판마다 하나 가진다 (서버는 쓰지 않는다)
+struct HAZARD_TRACK_STATE
+{
+	std::optional<VEC2>	vLockedCenter;
+};
+
+// 마름모 같은 연출 투사체의 위치 (판정 없음. 대미지는 장판이 준다)
+struct PROJECTILE_POSE
+{
+	VEC2 vFloorPos{};
+	float fHeight{ 0.f };
+	VEC2 vFacing{ 1.f, 0.f };       // 바닥 평면 단위 벡터. 화면 회전은 그리는 쪽이 정한다
+};
+
+// 매 틱 부른다. 추적 중이면 대상 위치, iTrackTicks가 되면 그 위치로 고정. 추적 0이면 첫 호출에서 고정
+VEC2 Update_TrackedCenter(const COMPILED_HAZARD& tHazard, HAZARD_TRACK_STATE& tState, uint32_t iElapsedTicks, VEC2 vTargetFloorPos);
+// 추적 중: 출발점 공중에서 중심을 바라봄. 고정 뒤: 충돌 틱(iWarnTicks)에 정확히 도착하도록 보간 (속도 = 거리 / 남은 시간)
+PROJECTILE_POSE Get_ProjectilePose(const COMPILED_HAZARD& tHazard, VEC2 vSource, float fSourceHeight, VEC2 vCenterNow, uint32_t iElapsedTicks);
+HAZARD_PHASE Get_HazardPhase(const COMPILED_HAZARD& tHazard, uint32_t iElapsedTicks);
 bool Is_HitTick(const COMPILED_HAZARD& tHazard, uint32_t iElapsedTicks);
 bool Is_HitByHazard(const COMPILED_HAZARD& tHazard, const HAZARD_GEOMETRY& tGeometry,
 	uint32_t iElapsedTicks, const HAZARD_TARGET& tTarget);

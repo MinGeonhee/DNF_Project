@@ -1,6 +1,8 @@
 ﻿#include "pch.h"
 #include "BossStates.h"
+#include "BossGimmicks.h"
 #include "CHazardTable.h"
+#include "PickupData.h"
 #include "CBoss.h"
 
 NS_BEGIN(Shared)
@@ -18,14 +20,14 @@ namespace
 		return false;
 	}
 
-	std::optional<std::string> Check_HazardData(const CHazardTable* pHazrds, const std::vector<TIMELINE_ACTION>& actions)
+	std::optional<std::string> Check_HazardData(const CHazardTable* pHazards, const std::vector<TIMELINE_ACTION>& actions)
 	{
 		for (size_t i = 0; i < actions.size(); ++i)
 		{
 			const SPAWN_HAZARD_ACTION* pAction = std::get_if<SPAWN_HAZARD_ACTION>(&actions[i].data);
 			if (pAction == nullptr)
 				continue;
-			if (pHazrds == nullptr || pHazrds->Find(pAction->strPresetId) == nullptr)
+			if (pHazards == nullptr || pHazards->Find(pAction->strPresetId) == nullptr)
 				return " // index: " + std::to_string(i) + " // preset: " + pAction->strPresetId;
 		}
 
@@ -33,7 +35,7 @@ namespace
 	}
 }
 
-std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionRegistry& tRegistry, const CHazardTable* pHazrds, uint32_t iTickMs, VEC2 vSpawnPos, std::string* pOutError)
+std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionRegistry& tRegistry, const CHazardTable* pHazards, const CPickupTable* pPickups, uint32_t iTickMs, VEC2 vSpawnPos, std::string* pOutError)
 {
 	if (iTickMs == 0 || tData.fMaxHp <= 0.f || tData.iRepositionMinMs > tData.iRepositionMaxMs)
 	{
@@ -58,7 +60,7 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 	tRuntime.vecEntryToPattern.reserve(tData.vecPatterns.size());
 	for (const PATTERN_DATA& pattern : tData.vecPatterns)
 	{
-		std::optional<std::string> error = Check_HazardData(pHazrds, pattern.vecActions);
+		std::optional<std::string> error = Check_HazardData(pHazards, pattern.vecActions);
 		if (error != std::nullopt)
 		{
 			if (pOutError)
@@ -142,6 +144,27 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 	tRuntime.fTickSec = (float)(iTickMs) / 1000.f;
 	tRuntime.iTickMs = iTickMs;
 
+	// 기믹 부품
+	if (tData.optPainGimmick.has_value())
+	{
+		const PAIN_GIMMICK_DATA& gimmick = *tData.optPainGimmick;
+		if (gimmick.iIntervalMs == 0 || gimmick.iMaxGauge == 0
+			|| gimmick.fScatterMin < 0.f || gimmick.fScatterMin > gimmick.fScatterMax)
+		{
+			if (pOutError)
+				*pOutError = "CBoss::Create Failed, pain gimmick data was invalid. boss id: " + tData.strId;
+			return nullptr;
+		}
+		if (pPickups == nullptr || pPickups->Find(gimmick.strOrbPresetId) == nullptr)
+		{
+			if (pOutError)
+				*pOutError = "CBoss::Create Failed, pickup preset not found. boss id: " + tData.strId
+				+ " // gimmick: " + CPainGimmick::GIMMICK_ID + " // preset: " + gimmick.strOrbPresetId;
+			return nullptr;
+		}
+		pBoss->m_vecGimmicks.push_back(std::make_unique<CPainGimmick>(gimmick, iTickMs));
+	}
+
 	// 상태 목록
 	std::unique_ptr<CCombatState> pCombat = std::make_unique<CCombatState>();
 	pBoss->m_pCombat = pCombat.get();
@@ -166,6 +189,12 @@ void CBoss::Step(const BOSS_STEP_INPUT& tInput, std::mt19937& Rng, std::vector<R
 		m_StateMachine.Start(BOSS_STATE::Combat, context);
 
 	m_StateMachine.Step(context);
+
+	// 기믹은 패턴과 별개로 돈다. 그로기·사망 중에는 결과만 받는다
+	const bool bCombat = (m_StateMachine.Get_Current() == BOSS_STATE::Combat);
+	for (const std::unique_ptr<IBossGimmick>& pGimmick : m_vecGimmicks)
+		pGimmick->Step(context, bCombat);
+
 	m_tRuntime.Mover.Step(m_tRuntime.vPos, m_tRuntime.vFootSize, m_tRuntime.fTickSec, tInput);
 }
 

@@ -19,6 +19,8 @@
 NS_BEGIN(Shared)
 
 class CHazardTable;
+class CPickupTable;
+class IBossGimmick;                             // Private/BossGimmicks.h
 
 struct BOSS_RUNTIME                             // 보스의 몸. CBoss가 소유, 상태들이 공유
 {
@@ -61,7 +63,9 @@ private:
 public:
 	~CBoss();                                   // 상태 클래스가 불완전 타입이라 cpp에서 정의
 
-	static std::unique_ptr<CBoss> Create(const BOSS_DATA& tData, const CConditionRegistry& tRegistry, const CHazardTable* pHazrds,
+	// pHazards·pPickups는 방(ROOM_DESC)에 넘기는 것과 같은 표여야 한다. 장판·기믹이 없는 보스는 nullptr 가능
+	static std::unique_ptr<CBoss> Create(const BOSS_DATA& tData, const CConditionRegistry& tRegistry,
+		const CHazardTable* pHazards, const CPickupTable* pPickups,
 		uint32_t iTickMs, VEC2 vSpawnPos, std::string* pOutError = nullptr);
 
 	void    Step(const BOSS_STEP_INPUT& tInput, std::mt19937& Rng, std::vector<ROOM_EVENT_DATA>& vecOutEvents, std::vector<BOSS_REQUEST>& vecOutRequests);
@@ -85,6 +89,7 @@ private:
 	BOSS_RUNTIME                                m_tRuntime;
 	CStateMachine<BOSS_CONTEXT, BOSS_STATE>     m_StateMachine;
 	CCombatState* m_pCombat{ nullptr };   // 관찰용. 소유는 m_StateMachine
+	std::vector<std::unique_ptr<IBossGimmick>>  m_vecGimmicks;         // 기믹 부품 (데이터에 있는 것만)
 };
 
 NS_END

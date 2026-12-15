@@ -1,6 +1,9 @@
 ﻿#include "pch.h"
 #include "CSimulationTool.h"
 #include "CToolViewport.h"
+#include "BossSimPanel.h"
+#include "CAnimSpriteSet.h"
+#include "imgui_impl_dx11.h"	// 그리기 콜백의 ImGui_ImplDX11_RenderState
 
 // SharedLib 타입은 Shared::를 붙여 쓴다 (엔진에도 RAY_HIT 등 같은 이름이 있어 USING(Shared)를 하지 않는다)
 
@@ -11,6 +14,68 @@ namespace
 	// 창 이름은 툴마다 달라야 한다 (TOOL.md 6절)
 	constexpr const char*	WINDOW_SCENE	= "Scene##Simulation";
 	constexpr const char*	WINDOW_PANEL	= "시뮬레이션##Simulation";
+	constexpr const char*	WINDOW_BOSS		= "보스 검사##Simulation";
+	constexpr const char*	WINDOW_TIMELINE	= "보스 타임라인##Simulation";
+	constexpr const char*	WINDOW_ROOM		= "방 이벤트##Simulation";
+	constexpr const char*	WINDOW_HAZARD	= "장판##Simulation";
+
+	// 장판 텍스처 폴더 (실행 위치 Default 기준. 원작 리소스라 커밋하지 않는다)
+	constexpr const wchar_t*	HAZARD_RESOURCE_DIR = L"../../Resource/Effect/Hazard/";
+	// [임시] 종류별 바탕·채움 IMG (HAZARD_KIND 순서). 사용자 지시로 warning 계열 경고 그림을 바탕(전체 범위)으로 쓴다.
+	// 진행은 그림 대신 진행 채움(모양 다각형)으로 보여 주므로 채움 그림은 비운다 (""). 고리 전용 warning 그림이 없어 고리도 원 그림을 쓴다
+	constexpr const char*	HAZARD_DEFAULT_IMGS[][2] = {
+		{ "warningfloor_circle1000",	"" },	// Circle
+		{ "warningfloor_circle1000",	"" },	// Ring
+		{ "warningfloor_rectangle500",	"" },	// Box
+		{ "warningfloor_thin_line",		"" },	// Line
+		{ "base_warning_sector",		"" },	// Sector
+	};
+
+	// [임시] IMG별 기본값 (대응표 대신). 0 = 그림 영역에서 자동
+	struct HAZARD_IMG_DEFAULT
+	{
+		const char*	pImg;
+		float		fTexDepthScale;		// 그림 자체의 세로 누름
+		float		fTexHalfX;			// 텍스처 반지름·반길이 (px)
+		bool		bAdditive;
+	};
+	constexpr HAZARD_IMG_DEFAULT HAZARD_IMG_DEFAULTS[] = {
+		{ "warningfloor_circle1000",	Shared::FLOOR_DEPTH_SCALE,	500.f,	false },	// 테두리 지름 1000 (바깥 번짐 제외), 세로 약 0.29
+		{ "warningfloor_rectangle500",	Shared::FLOOR_DEPTH_SCALE,	0.f,	false },	// 기울어진 평행사변형이라 판정 사각형과 완전히 맞지 않는다
+		{ "warningfloor_thin_line",		1.f,						0.f,	false },	// 가로 흰 띠
+		{ "base_warning_sector",		Shared::FLOOR_DEPTH_SCALE,	0.f,	true },		// 왼쪽이 꼭짓점인 원뿔, 배경 검정
+	};
+
+	const HAZARD_IMG_DEFAULT* Find_HazardImgDefault(const std::string& strImg)
+	{
+		for (const HAZARD_IMG_DEFAULT& tDefault : HAZARD_IMG_DEFAULTS)
+		{
+			if (strImg == tDefault.pImg)
+				return &tDefault;
+		}
+		return nullptr;
+	}
+	static_assert(std::size(HAZARD_DEFAULT_IMGS) == HAZARD_KIND_COUNT, "장판 기본 IMG 수가 HAZARD_KIND와 다르다");
+	constexpr int32			HAZARD_OUTLINE_SEGMENTS = 64;
+
+	// [임시] 원작 add 그림 이름 규칙: 이름에 "add"가 있거나 마지막 '_' 뒤가 a로 시작 (swap_add, wave_a, box_a1, ring_an)
+	bool Is_AdditiveImgName(const std::string& strImg)
+	{
+		if (std::string::npos != strImg.find("add"))
+			return true;
+		const size_t iUnderscore = strImg.rfind('_');
+		return std::string::npos != iUnderscore && iUnderscore + 1 < strImg.size() && 'a' == strImg[iUnderscore + 1];
+	}
+
+	// ImGui 그리기 콜백: 다음 그리기부터 블렌드 상태를 바꾼다. 되돌리기는 ImDrawCallback_ResetRenderState
+	void Set_ImGuiBlendState(const ImDrawList*, const ImDrawCmd* pCmd)
+	{
+		const ImGui_ImplDX11_RenderState* pRenderState = static_cast<const ImGui_ImplDX11_RenderState*>(ImGui::GetPlatformIO().Renderer_RenderState);
+		if (nullptr == pRenderState)
+			return;
+		const float arrBlendFactor[4]{};
+		pRenderState->DeviceContext->OMSetBlendState(static_cast<ID3D11BlendState*>(pCmd->UserCallbackData), arrBlendFactor, 0xffffffff);
+	}
 
 	// 모드 이름 표 (SIMULATION_MODE 순서)
 	constexpr const char*	MODE_NAMES[] = { "레이 대 박스", "박스 스윕", "격자 스윕", "이동과 슬라이드", "Dummy 이동" };
@@ -38,8 +103,34 @@ namespace
 	constexpr ImU32			COLOR_DUMMY			= IM_COL32(120, 240, 140, 255);		// Dummy 박스
 	constexpr ImU32			COLOR_TRAIL			= IM_COL32(120, 240, 140, 110);		// Dummy 지나온 경로
 	constexpr ImU32			COLOR_CONTACT_FAINT	= IM_COL32(255, 220, 60, 120);		// Dummy: 틱 도중 닿은 순간의 중심
+	constexpr ImU32			COLOR_BOSS_FOOT		= IM_COL32(200, 110, 255, 70);		// 보스 발밑 박스 (채움)
+	constexpr ImU32			COLOR_BOSS			= IM_COL32(200, 110, 255, 255);		// 보스 발밑 테두리·중심
+	constexpr ImU32			COLOR_BOSS_TRAIL	= IM_COL32(200, 110, 255, 120);		// 보스 걸어온 궤적
+	constexpr ImU32			COLOR_BOSS_TELEPORT	= IM_COL32(255, 255, 255, 220);		// 순간이동 (점선 화살표)
+	constexpr ImU32			COLOR_APPROACH		= IM_COL32(200, 110, 255, 150);		// 접근 거리 원 (점선)
+	constexpr ImU32			COLOR_SLOTS[]		= { IM_COL32(90, 200, 255, 255), IM_COL32(255, 170, 60, 255) };	// 슬롯 0·1 플레이어
+	static_assert(std::size(COLOR_SLOTS) == Shared::MAX_PLAYERS, "슬롯 색 수가 MAX_PLAYERS와 다르다");
 	constexpr ImU32			COLOR_ERROR_TEXT	= IM_COL32(255, 110, 110, 255);
 	constexpr ImU32			COLOR_HIT_TEXT		= IM_COL32(255, 220, 60, 255);
+	constexpr ImU32			COLOR_HAZARD_OUTLINE	= IM_COL32(80, 255, 255, 255);	// 판정 외곽선 (SharedLib 상수 k)
+	constexpr ImU32			COLOR_HAZARD_CENTER		= IM_COL32(80, 255, 255, 160);
+	constexpr ImU32			COLOR_HAZARD_PROGRESS	= IM_COL32(230, 30, 30, 120);	// 진행 채움 (원작처럼 붉게 차오름)
+	constexpr ImU32			COLOR_HAZARD_TRACK		= IM_COL32(255, 170, 40, 255);	// 추적 안쪽 원 테두리
+	constexpr ImU32			COLOR_HAZARD_TRACK_FILL	= IM_COL32(255, 170, 40, 70);
+	constexpr ImU32			COLOR_PROJECTILE		= IM_COL32(235, 60, 160, 255);	// 마름모
+	constexpr ImU32			COLOR_PROJECTILE_SHADOW	= IM_COL32(0, 0, 0, 110);
+	constexpr ImU32			COLOR_PICKUP_ORB		= IM_COL32(200, 20, 50, 255);	// 피우 구슬
+	constexpr ImU32			COLOR_PICKUP_RANGE		= IM_COL32(255, 120, 140, 200);	// 줍는 거리 테두리
+	constexpr ImU32			COLOR_PICKUP_LIFE		= IM_COL32(200, 20, 50, 90);	// 수명 원 (가운데부터 차오름)
+
+	// 알파 곱 (흐려짐용)
+	ImU32 Scale_Alpha(ImU32 iColor, float fAlpha)
+	{
+		const float fBase = static_cast<float>((iColor & IM_COL32_A_MASK) >> IM_COL32_A_SHIFT);
+		return (iColor & ~IM_COL32_A_MASK) | (static_cast<ImU32>(fBase * std::clamp(fAlpha, 0.f, 1.f)) << IM_COL32_A_SHIFT);
+	}
+	constexpr ImU32			COLOR_HAZARD_DUMMY_HIT	= IM_COL32(255, 70, 70, 255);	// 더미가 장판과 겹침
+	constexpr ImU32			COLOR_HAZARD_DUMMY_SAFE	= IM_COL32(80, 230, 80, 255);
 
 	Shared::VEC2 Add(const Shared::VEC2& vA, const Shared::VEC2& vB)		{ return Shared::VEC2{ vA.fX + vB.fX, vA.fY + vB.fY }; }
 	Shared::VEC2 Sub(const Shared::VEC2& vA, const Shared::VEC2& vB)		{ return Shared::VEC2{ vA.fX - vB.fX, vA.fY - vB.fY }; }
@@ -81,6 +172,20 @@ namespace
 		}
 	}
 
+	// 점선 원: 둘레를 조각내 하나 걸러 그린다 (ImGui에 점선 원이 없다)
+	void Draw_DashedCircle(ImDrawList* pDrawList, const ImVec2& vCenter, float fRadius, ImU32 iColor)
+	{
+		constexpr int32 iSegments = 48;
+		constexpr float fStep = 6.2831853f / static_cast<float>(iSegments);
+		for (int32 i = 0; i < iSegments; i += 2)
+		{
+			const float fA = fStep * static_cast<float>(i);
+			const float fB = fA + fStep;
+			pDrawList->AddLine(ImVec2(vCenter.x + cosf(fA) * fRadius, vCenter.y + sinf(fA) * fRadius),
+							   ImVec2(vCenter.x + cosf(fB) * fRadius, vCenter.y + sinf(fB) * fRadius), iColor);
+		}
+	}
+
 	void Draw_DashedRect(ImDrawList* pDrawList, const ImVec2& vMin, const ImVec2& vMax, ImU32 iColor)
 	{
 		Draw_DashedLine(pDrawList, vMin, ImVec2(vMax.x, vMin.y), iColor);
@@ -100,9 +205,39 @@ HRESULT CSimulationTool::Initialize(const CToolContext& tContext)
 {
 	m_pViewport = tContext.pViewport;
 	NULLPTR_RETURN_EFAIL(m_pViewport);
+	m_pDevice = tContext.pDevice;
+	m_pContext = tContext.pContext;
+
+	// 가산 블렌드: 결과 = 원본 × 알파 + 대상 (검정은 아무것도 더하지 않는다)
+	D3D11_BLEND_DESC tBlendDesc{};
+	tBlendDesc.RenderTarget[0].BlendEnable = TRUE;
+	tBlendDesc.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+	tBlendDesc.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
+	tBlendDesc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+	tBlendDesc.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ZERO;
+	tBlendDesc.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
+	tBlendDesc.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+	tBlendDesc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+	if (FAILED(m_pDevice->CreateBlendState(&tBlendDesc, m_pAdditiveBlend.GetAddressOf())))
+		return E_FAIL;
+
+	// 장판 그림: 시트는 처음 그릴 때(Reload_HazardVisuals) 읽는다. 없어도 툴은 동작한다 (그림만 빠진다)
+	for (size_t iKind = 0; iKind < HAZARD_KIND_COUNT; ++iKind)
+	{
+		m_tHazardUI.arrKinds[iKind].tBack.strImg = HAZARD_DEFAULT_IMGS[iKind][0];
+		m_tHazardUI.arrKinds[iKind].tFill.strImg = HAZARD_DEFAULT_IMGS[iKind][1];
+		for (CAnimSpriteSet*& pSet : m_arrHazardSets[iKind])
+		{
+			pSet = CAnimSpriteSet::Create(m_pDevice, m_pContext);
+			NULLPTR_RETURN_EFAIL(pSet);
+		}
+	}
 
 	m_tState.Build_TestGrid();
 	Fit_ViewToGrid();
+	// 방은 충돌 검사용 테스트 격자를 빌려 쓴다 (m_tState가 m_tBossState보다 먼저 선언되어 더 오래 산다)
+	const std::optional<Shared::CTileGrid>& optGrid = m_tState.Get_Grid();
+	m_tBossState.Initialize(optGrid.has_value() ? &*optGrid : nullptr);
 
 	return S_OK;
 }
@@ -137,6 +272,13 @@ void CSimulationTool::Update_World(float fTimeDelta)
 {
 	// 키 입력은 Draw_Windows(ImGui 프레임 안)에서 상태에 넘겨 두고, 여기서는 틱만 진행한다
 	m_tState.Advance_Dummy(fTimeDelta);
+	m_tBossState.Update_Timeline(fTimeDelta);
+	// 장판 판정 대상 = Simulation 더미 발밑 박스 가운데 (판정은 방 진행·미리보기 진행 안에서 한다)
+	const Shared::AABB2& tDummyBox = m_tState.Get_Dummy().tBox;
+	m_tBossState.Set_HazardDummyPos((tDummyBox.vMin + tDummyBox.vMax) * 0.5f);
+
+	m_tBossState.Update_Room(fTimeDelta);
+	m_tBossState.Update_HazardPreview(fTimeDelta);
 }
 
 void CSimulationTool::Draw_Windows()
@@ -153,6 +295,11 @@ void CSimulationTool::Draw_Windows()
 	Handle_DummyKeys();
 	Draw_SceneOverlay(tMouse);
 	Draw_PanelWindow(tMouse);
+	Draw_BossSimWindow(WINDOW_BOSS, m_tBossState);
+	Draw_BossTimelineWindow(WINDOW_TIMELINE, m_tBossState);
+	Draw_RoomEventWindow(WINDOW_ROOM, m_tBossState);
+	Draw_HazardWindow(WINDOW_HAZARD, m_tBossState, m_tHazardUI);
+	Reload_HazardVisuals();		// 창에서 누른 "다시 읽기"는 다음 프레임 그리기부터 반영
 }
 
 void CSimulationTool::Handle_SceneInput(const SIMULATION_MOUSE& tMouse)
@@ -178,6 +325,19 @@ void CSimulationTool::Handle_SceneInput(const SIMULATION_MOUSE& tMouse)
 	// 드래그 중 이미지 밖으로 나가면 마지막 위치를 유지한다
 	if (!tMouse.bInScene)
 		return;
+
+	// 장판 배치 모드: 왼쪽 = 위치, Shift+왼쪽 = 목표. 다른 클릭 조작(질의 입력·Dummy)은 쉰다
+	if (m_tHazardUI.bPlaceByClick)
+	{
+		if (ImGuiMouseButton_Left == m_iDragButton)
+		{
+			if (ImGui::GetIO().KeyShift)
+				m_tBossState.Set_HazardTarget(tMouse.vWorld);
+			else
+				m_tBossState.Set_HazardPos(tMouse.vWorld);
+		}
+		return;
+	}
 
 	// DUMMY 모드: 왼쪽 = Dummy를 그 자리로 옮김 (기록 초기화). 오른쪽은 쓰지 않는다
 	if (SIMULATION_MODE::DUMMY == m_tState.Get_Mode())
@@ -242,6 +402,9 @@ void CSimulationTool::Draw_SceneOverlay(const SIMULATION_MOUSE& tMouse)
 			case SIMULATION_MODE::DUMMY:		Draw_Dummy(pDrawList);		break;
 			default:															break;
 			}
+
+			Draw_BossRoom(pDrawList);
+			Draw_HazardPreview(pDrawList);
 
 			pDrawList->PopClipRect();
 		}
@@ -424,6 +587,67 @@ void CSimulationTool::Draw_Dummy(ImDrawList* pDrawList) const
 		const Shared::VEC2 vFace = Sub(vCenter, Shared::VEC2{ vNormal.fX * vHalf.fX, vNormal.fY * vHalf.fY });
 		Draw_Arrow(pDrawList, World_To_Screen(vFace), World_To_Screen(Add(vFace, Scale(vNormal, NORMAL_LENGTH))), COLOR_NORMAL);
 	}
+}
+
+void CSimulationTool::Draw_BossRoom(ImDrawList* pDrawList) const
+{
+	if (!m_tBossState.Has_Room())
+		return;
+
+	// 참가한 슬롯의 플레이어 바닥 위치 (번호와 함께)
+	for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+	{
+		if (!m_tBossState.Is_SlotJoined(iSlot))
+			continue;
+		const ImVec2 vPos = World_To_Screen(m_tBossState.Get_PlayerPos(iSlot));
+		pDrawList->AddCircleFilled(vPos, 6.f, COLOR_SLOTS[iSlot]);
+		char szSlot[8]{};
+		sprintf_s(szSlot, "%u", static_cast<uint32>(iSlot));
+		pDrawList->AddText(ImVec2(vPos.x + 8.f, vPos.y - 16.f), COLOR_SLOTS[iSlot], szSlot);
+	}
+
+	Draw_ToolPickups(pDrawList);
+
+	const Shared::CBoss* pBoss = m_tBossState.Get_Boss();
+	if (!pBoss)
+		return;
+
+	// 궤적: 걷기는 실선, 순간이동은 점선 화살표 (위치는 툴이 틱마다 기록한 Get_Pos)
+	const std::deque<BOSS_TRAIL_POINT>& deqTrail = m_tBossState.Get_BossTrail();
+	for (size_t i = 1; i < deqTrail.size(); ++i)
+	{
+		const ImVec2 vFrom = World_To_Screen(deqTrail[i - 1].vPos);
+		const ImVec2 vTo = World_To_Screen(deqTrail[i].vPos);
+		if (deqTrail[i].bTeleported)
+		{
+			Draw_DashedLine(pDrawList, vFrom, vTo, COLOR_BOSS_TELEPORT);
+			// 화살촉: 끝에서 10픽셀 앞부터 짧게 Draw_Arrow (점선 위에 촉만 보이게)
+			const float fDX = vTo.x - vFrom.x;
+			const float fDY = vTo.y - vFrom.y;
+			const float fLength = sqrtf(fDX * fDX + fDY * fDY);
+			if (fLength > 10.f)
+				Draw_Arrow(pDrawList, ImVec2(vTo.x - fDX / fLength * 10.f, vTo.y - fDY / fLength * 10.f), vTo, COLOR_BOSS_TELEPORT);
+			pDrawList->AddCircle(vTo, 5.f, COLOR_BOSS_TELEPORT);
+		}
+		else
+			pDrawList->AddLine(vFrom, vTo, COLOR_BOSS_TRAIL, 2.f);
+	}
+
+	// 발밑 박스 (중심 = 보스 위치, 크기 = 소환 때 값) + 중심 점 + 접근 거리 원
+	const Shared::VEC2 vBossPos = pBoss->Get_Pos();
+	const Shared::VEC2 vHalf = Scale(m_tBossState.Get_SpawnedFootSize(), 0.5f);
+	const ImVec2 vMin = World_To_Screen(Sub(vBossPos, vHalf));
+	const ImVec2 vMax = World_To_Screen(Add(vBossPos, vHalf));
+	pDrawList->AddRectFilled(vMin, vMax, COLOR_BOSS_FOOT);
+	pDrawList->AddRect(vMin, vMax, COLOR_BOSS, 0.f, 0, 2.f);
+
+	const ImVec2 vCenter = World_To_Screen(vBossPos);
+	pDrawList->AddCircleFilled(vCenter, 4.f, COLOR_BOSS);
+	// 반지름: 월드 거리만큼 오른쪽 점을 화면으로 옮긴 길이 (월드→화면 배율을 따로 계산하지 않는다)
+	const ImVec2 vEdge = World_To_Screen(Shared::VEC2{ vBossPos.fX + m_tBossState.Get_SpawnedApproachDist(), vBossPos.fY });
+	const float fRadius = vEdge.x - vCenter.x;
+	if (fRadius > 1.f)
+		Draw_DashedCircle(pDrawList, vCenter, fRadius, COLOR_APPROACH);
 }
 
 void CSimulationTool::Draw_PanelWindow(const SIMULATION_MOUSE& tMouse)
@@ -631,10 +855,508 @@ void CSimulationTool::Draw_DummyPanel()
 
 void CSimulationTool::Build_DefaultLayout(ImGuiID iDockspaceID)
 {
-	// 왼쪽 75% Scene, 오른쪽 25% 패널
+	// 왼쪽 75% Scene(위) + 보스 검사·보스 타임라인·방 이벤트(아래 40%, 탭), 오른쪽 25% 패널
 	ImGuiID iRightID = 0;
 	ImGuiID iCenterID = 0;
+	ImGuiID iBottomID = 0;
 	ImGui::DockBuilderSplitNode(iDockspaceID, ImGuiDir_Right, 0.25f, &iRightID, &iCenterID);
+	ImGui::DockBuilderSplitNode(iCenterID, ImGuiDir_Down, 0.4f, &iBottomID, &iCenterID);
 	ImGui::DockBuilderDockWindow(WINDOW_SCENE, iCenterID);
+	ImGui::DockBuilderDockWindow(WINDOW_BOSS, iBottomID);
+	ImGui::DockBuilderDockWindow(WINDOW_TIMELINE, iBottomID);
+	ImGui::DockBuilderDockWindow(WINDOW_ROOM, iBottomID);
+	ImGui::DockBuilderDockWindow(WINDOW_HAZARD, iBottomID);
 	ImGui::DockBuilderDockWindow(WINDOW_PANEL, iRightID);
+}
+
+// ---- tool-hazard: 장판 그리기 ----
+
+void CSimulationTool::Reload_HazardVisuals()
+{
+	for (size_t iKind = 0; iKind < HAZARD_KIND_COUNT; ++iKind)
+	{
+		HAZARD_KIND_VISUAL& tKind = m_tHazardUI.arrKinds[iKind];
+		HAZARD_VISUAL_UI* arrVisuals[2] = { &tKind.tBack, &tKind.tFill };
+		for (size_t iLayer = 0; iLayer < 2; ++iLayer)
+		{
+			HAZARD_VISUAL_UI& tVisual = *arrVisuals[iLayer];
+			CAnimSpriteSet* pSet = m_arrHazardSets[iKind][iLayer];
+			if (!tVisual.bReload || nullptr == pSet)
+				continue;
+			tVisual.bReload = false;
+
+			// 이름이 비면 그리지 않는다 (오류 아님)
+			if (tVisual.strImg.empty())
+			{
+				pSet->Unload();
+				tVisual.iFrameCount = 0;
+				tVisual.strError.clear();
+				tVisual.strLoadedImg.clear();
+				continue;
+			}
+
+			string strError;
+			const wstring wstrPath = wstring(HAZARD_RESOURCE_DIR) + wstring(tVisual.strImg.begin(), tVisual.strImg.end()) + L".sprite.json";	// IMG 이름은 ASCII
+			if (!pSet->Load(wstrPath, &strError))
+			{
+				pSet->Unload();
+				tVisual.iFrameCount = 0;
+				tVisual.strError = "읽기 실패: " + strError;
+				continue;
+			}
+			tVisual.strError.clear();
+			tVisual.iFrameCount = pSet->Get_FrameCount();
+
+			// 모든 프레임을 합친 그림 영역 (피벗 기준). 프레임 월드(1x1 사각형을 놓는 행렬)의 네 모서리로 잰다
+			float fMinX = FLT_MAX, fMinY = FLT_MAX, fMaxX = -FLT_MAX, fMaxY = -FLT_MAX;
+			int32 iLargestFrame = -1;		// 그림 영역이 가장 큰 프레임 (바탕 기본 프레임)
+			float fLargestArea = -1.f;
+			for (int32 iFrame = 0; iFrame < tVisual.iFrameCount; ++iFrame)
+			{
+				TOOL_SPRITE_DRAW tDraw{};
+				if (!pSet->Build_DrawCmd(iFrame, 0.f, 0.f, false, tDraw))
+					continue;
+				const XMMATRIX matWorld = XMLoadFloat4x4(&tDraw.matWorld);
+				XMFLOAT3 arrPoints[2]{};
+				for (size_t iCorner = 0; iCorner < 2; ++iCorner)
+				{
+					const float fCorner = 0 == iCorner ? -0.5f : 0.5f;
+					XMFLOAT3& vPoint = arrPoints[iCorner];
+					XMStoreFloat3(&vPoint, XMVector3TransformCoord(XMVectorSet(fCorner, fCorner, 0.f, 1.f), matWorld));
+					fMinX = (std::min)(fMinX, vPoint.x);	fMaxX = (std::max)(fMaxX, vPoint.x);
+					fMinY = (std::min)(fMinY, vPoint.y);	fMaxY = (std::max)(fMaxY, vPoint.y);
+				}
+				// 같은 크기면 뒤 프레임 (원작 바탕은 끝으로 갈수록 채워진 그림이 많다)
+				const float fArea = fabsf((arrPoints[1].x - arrPoints[0].x) * (arrPoints[1].y - arrPoints[0].y));
+				if (fArea >= fLargestArea)
+				{
+					fLargestArea = fArea;
+					iLargestFrame = iFrame;
+				}
+			}
+			if (fMinX > fMaxX)
+			{
+				tVisual.strError = "그릴 프레임이 없다";
+				continue;
+			}
+			tVisual.vAreaMin = Shared::VEC2{ fMinX, fMinY };
+			tVisual.vAreaMax = Shared::VEC2{ fMaxX, fMaxY };
+
+			// 기본값은 IMG가 바뀌었을 때만 (사용자가 맞춘 값을 다시 읽기로 덮지 않는다)
+			if (tVisual.strLoadedImg == tVisual.strImg)
+				continue;
+			tVisual.strLoadedImg = tVisual.strImg;
+			const HAZARD_IMG_DEFAULT* pImgDefault = Find_HazardImgDefault(tVisual.strImg);
+			tVisual.bAdditive = pImgDefault ? pImgDefault->bAdditive : Is_AdditiveImgName(tVisual.strImg);
+			tVisual.fTexDepthScale = pImgDefault ? pImgDefault->fTexDepthScale : 1.f;
+			// [임시] 바탕은 가장 큰 프레임 (마지막 프레임이 사라지는 장면인 IMG가 있다: box_n1)
+			tVisual.iFixedFrame = iLargestFrame;
+			const float fWidth = fMaxX - fMinX;
+			const float fHeight = (fMaxY - fMinY) / tVisual.fTexDepthScale;		// 편 뒤의 세로 크기
+			// 중심 보정: 그림 영역 가운데를 모양 중심으로 (피벗이 캔버스 가운데라 그림과 어긋나는 IMG가 있다)
+			tVisual.vTexOffset = Shared::VEC2{ -(fMinX + fMaxX) * 0.5f, -(fMinY + fMaxY) * 0.5f };
+			tVisual.vTexHalf = Shared::VEC2{ fWidth * 0.5f, fHeight * 0.5f };
+			tVisual.fTexRotDeg = 0.f;
+			switch (static_cast<Shared::HAZARD_KIND>(iKind))
+			{
+			case Shared::HAZARD_KIND::Box:
+			case Shared::HAZARD_KIND::Line:
+				// 사각형·직선 그림은 세로로 그려져 있다 → 긴 쪽을 모양 축(+x)으로 눕힌다
+				if (fHeight > fWidth)
+				{
+					tVisual.fTexRotDeg = 90.f;
+					tVisual.vTexHalf = Shared::VEC2{ fHeight * 0.5f, fWidth * 0.5f };
+				}
+				break;
+			case Shared::HAZARD_KIND::Sector:
+				// 반원 그림은 오른쪽을 향한다: 곧은 변(왼쪽 끝)이 원의 중심, 가로 폭이 반지름
+				tVisual.vTexOffset.fX = -fMinX;
+				tVisual.vTexHalf.fX = fWidth;
+				break;
+			default:
+				break;
+			}
+			if (nullptr != pImgDefault && pImgDefault->fTexHalfX > 0.f)
+				tVisual.vTexHalf.fX = pImgDefault->fTexHalfX;
+		}
+	}
+}
+
+void CSimulationTool::Draw_HazardPreview(ImDrawList* pDrawList) const
+{
+	const Shared::HAZARD_TARGET& tDummy = m_tBossState.Get_HazardDummy();
+	bool bOverlap = false;
+
+	// 창의 미리보기 하나
+	const std::optional<Shared::HAZARD_GEOMETRY>& optGeometry = m_tBossState.Get_HazardGeometry();
+	const Shared::COMPILED_HAZARD* pHazard = m_tBossState.Find_SelectedHazard();
+	if (m_tHazardUI.bShowPreview && optGeometry.has_value() && nullptr != pHazard
+		&& Shared::HAZARD_PHASE::Finished != Shared::Get_HazardPhase(*pHazard, m_tBossState.Get_HazardElapsed()))
+	{
+		Draw_HazardShape(pDrawList, *optGeometry, *pHazard, m_tBossState.Get_HazardElapsed(), 1.f);
+		// 배치 목표 (직선 끝점·부채꼴 방향)
+		if (Shared::HAZARD_KIND::Line == pHazard->tData.eKind || Shared::HAZARD_KIND::Sector == pHazard->tData.eKind)
+			pDrawList->AddCircle(World_To_Screen(m_tBossState.Get_HazardTarget()), 5.f, COLOR_HAZARD_CENTER, 0, 2.f);
+		bOverlap |= Shared::Is_OverlapHazard(*optGeometry, tDummy.vFloorPos, tDummy.fRadius);
+	}
+
+	// 방 장판 (이벤트로 만든 툴 목록). 취소된 것은 흐려지며 사라진다
+	for (const TOOL_HAZARD& tHazard : m_tBossState.Get_ToolHazards())
+	{
+		const float fAlpha = tHazard.fCancelFade >= 0.f ? tHazard.fCancelFade / HAZARD_CANCEL_FADE_SEC : 1.f;
+		const uint32 iElapsed = m_tBossState.Get_ToolHazardElapsed(tHazard);
+		Draw_HazardShape(pDrawList, tHazard.tGeometry, *tHazard.pHazard, iElapsed, fAlpha);
+		if (Shared::HAZARD_TRACK::None != tHazard.eTrack
+			&& Shared::HAZARD_PHASE::Finished != Shared::Get_HazardPhase(*tHazard.pHazard, iElapsed))
+			Draw_HazardTrack(pDrawList, tHazard, iElapsed, fAlpha);
+		if (tHazard.fCancelFade < 0.f)
+			bOverlap |= Shared::Is_OverlapHazard(tHazard.tGeometry, tDummy.vFloorPos, tDummy.fRadius);
+	}
+
+	// 판정 대상 테두리: 정규화 공간 원 (반지름 = 더미 반지름)을 장판 외곽선과 같은 방식으로 그린다
+	Shared::HAZARD_GEOMETRY tDummyShape{};
+	tDummyShape.eShape = Shared::HAZARD_SHAPE::Circle;
+	tDummyShape.vCenter = tDummy.vFloorPos;
+	tDummyShape.fRadius = (std::max)(tDummy.fRadius, 1.f);
+	Draw_HazardOutline(pDrawList, tDummyShape, bOverlap ? COLOR_HAZARD_DUMMY_HIT : COLOR_HAZARD_DUMMY_SAFE);
+}
+
+void CSimulationTool::Draw_HazardShape(ImDrawList* pDrawList, const Shared::HAZARD_GEOMETRY& tGeometry,
+	const Shared::COMPILED_HAZARD& tHazard, uint32 iElapsed, float fAlpha) const
+{
+	const Shared::HAZARD_PHASE ePhase = Shared::Get_HazardPhase(tHazard, iElapsed);
+	if (Shared::HAZARD_PHASE::Finished == ePhase)
+		return;
+
+	const size_t iKind = static_cast<size_t>(tHazard.tData.eKind);
+	if (iKind >= HAZARD_KIND_COUNT)
+		return;
+	const HAZARD_KIND_VISUAL& tKind = m_tHazardUI.arrKinds[iKind];
+
+	// 바탕: Warning·Active 동안 고정 프레임
+	if (m_tHazardUI.bShowBack && tKind.tBack.iFrameCount > 0)
+	{
+		const int32 iFrame = tKind.tBack.iFixedFrame < 0 ? tKind.tBack.iFrameCount - 1
+			: (std::min)(tKind.tBack.iFixedFrame, tKind.tBack.iFrameCount - 1);
+		Draw_HazardSprite(pDrawList, m_arrHazardSets[iKind][0], tKind.tBack, iFrame, tGeometry, fAlpha);
+	}
+
+	// 진행도: Warning이면 경과 / 경고 틱, Active면 1
+	float fProgress = 1.f;
+	if (Shared::HAZARD_PHASE::Warning == ePhase && tHazard.iWarnTicks > 0)
+		fProgress = (std::clamp)(static_cast<float>(iElapsed) / static_cast<float>(tHazard.iWarnTicks), 0.f, 1.f);
+
+	// 진행 채움: 모양 안이 진행도만큼 자란다
+	if (m_tHazardUI.bShowProgress)
+	{
+		const ImU32 iColor = (COLOR_HAZARD_PROGRESS & ~IM_COL32_A_MASK)
+			| (static_cast<ImU32>(static_cast<float>((COLOR_HAZARD_PROGRESS & IM_COL32_A_MASK) >> IM_COL32_A_SHIFT) * std::clamp(fAlpha, 0.f, 1.f)) << IM_COL32_A_SHIFT);
+		Draw_HazardProgress(pDrawList, tGeometry, fProgress, iColor);
+	}
+
+	// 채움 그림: 진행도로 프레임을 넘긴다 (Active면 마지막)
+	if (m_tHazardUI.bShowFill && tKind.tFill.iFrameCount > 0)
+	{
+		const int32 iLast = tKind.tFill.iFrameCount - 1;
+		const int32 iFrame = static_cast<int32>(fProgress * static_cast<float>(iLast));
+		Draw_HazardSprite(pDrawList, m_arrHazardSets[iKind][1], tKind.tFill, (std::clamp)(iFrame, 0, iLast), tGeometry, fAlpha);
+	}
+
+	if (m_tHazardUI.bShowOutline)
+		Draw_HazardOutline(pDrawList, tGeometry, COLOR_HAZARD_OUTLINE);
+}
+
+void CSimulationTool::Draw_HazardSprite(ImDrawList* pDrawList, const CAnimSpriteSet* pSet, const HAZARD_VISUAL_UI& tVisual,
+	int32 iFrame, const Shared::HAZARD_GEOMETRY& tGeometry, float fAlpha) const
+{
+	if (nullptr == pSet || !pSet->Is_Loaded() || tVisual.vTexHalf.fX <= 0.f)
+		return;
+
+	TOOL_SPRITE_DRAW tDraw{};
+	if (!pSet->Build_DrawCmd(iFrame, 0.f, 0.f, false, tDraw))
+		return;
+
+	// 크기 s = 판정 크기 / 텍스처 크기. 원·고리·부채꼴은 반지름 하나(가로세로 같은 배율), 사각형은 반길이·반폭 따로
+	float fScaleX = 1.f;
+	float fScaleY = 1.f;
+	switch (tGeometry.eShape)
+	{
+	case Shared::HAZARD_SHAPE::Rect:
+		if (tVisual.vTexHalf.fY <= 0.f)
+			return;
+		fScaleX = tGeometry.vHalfSize.fX / tVisual.vTexHalf.fX;
+		fScaleY = tGeometry.vHalfSize.fY / tVisual.vTexHalf.fY;
+		break;
+	default:
+		fScaleX = fScaleY = tGeometry.fRadius / tVisual.vTexHalf.fX;
+		break;
+	}
+
+	// 행 벡터 순서: 프레임(피벗 원점) → 중심 보정 → 그림 펴기(1/그림 누름) → 그림 회전 → 크기 → 축 회전(정규화 공간) → 세로 k배 → 중심(월드).
+	// 회전 뒤에 누르므로 기울어진 직선·부채꼴은 평행사변형처럼 보인다 (원작 모양)
+	const float fAxisAngle = atan2f(tGeometry.vAxis.fY, tGeometry.vAxis.fX);
+	const XMMATRIX matWorld = XMLoadFloat4x4(&tDraw.matWorld)
+		* XMMatrixTranslation(tVisual.vTexOffset.fX, tVisual.vTexOffset.fY, 0.f)
+		* XMMatrixScaling(1.f, 1.f / (std::max)(tVisual.fTexDepthScale, 0.01f), 1.f)	// 이미 눌린 그림을 편다
+		* XMMatrixRotationZ(XMConvertToRadians(tVisual.fTexRotDeg))
+		* XMMatrixScaling(fScaleX, fScaleY, 1.f)
+		* XMMatrixRotationZ(fAxisAngle)
+		* XMMatrixScaling(1.f, m_tHazardUI.fDrawDepthScale, 1.f)
+		* XMMatrixTranslation(tGeometry.vCenter.fX, tGeometry.vCenter.fY, 0.f);
+
+	// 1x1 사각형의 네 모서리 (위쪽 정점 y = +0.5가 v0. CToolSpriteRenderer와 같은 규칙)
+	const XMFLOAT2 arrLocal[4] = { { -0.5f, 0.5f }, { 0.5f, 0.5f }, { 0.5f, -0.5f }, { -0.5f, -0.5f } };
+	const ImVec2 arrUV[4] = {
+		ImVec2(tDraw.vUVRect.x, tDraw.vUVRect.y), ImVec2(tDraw.vUVRect.z, tDraw.vUVRect.y),
+		ImVec2(tDraw.vUVRect.z, tDraw.vUVRect.w), ImVec2(tDraw.vUVRect.x, tDraw.vUVRect.w) };
+	ImVec2 arrScreen[4]{};
+	for (size_t i = 0; i < 4; ++i)
+	{
+		XMFLOAT3 vWorld{};
+		XMStoreFloat3(&vWorld, XMVector3TransformCoord(XMVectorSet(arrLocal[i].x, arrLocal[i].y, 0.f, 1.f), matWorld));
+		arrScreen[i] = World_To_Screen(Shared::VEC2{ vWorld.x, vWorld.y });
+	}
+
+	// 격자를 ImGui로 덮어 그리므로 텍스처도 같은 층(ImDrawList)에 그린다. 회전·누름은 사각형 네 점으로 표현된다
+	const ImU32 iTint = IM_COL32(255, 255, 255, static_cast<int32>(std::clamp(fAlpha, 0.f, 1.f) * 255.f));
+	const bool bAdditive = tVisual.bAdditive && nullptr != m_pAdditiveBlend;
+	if (bAdditive)
+		pDrawList->AddCallback(Set_ImGuiBlendState, m_pAdditiveBlend.Get());
+	pDrawList->AddImageQuad(ImTextureRef(reinterpret_cast<ImTextureID>(tDraw.pSRV)),
+		arrScreen[0], arrScreen[1], arrScreen[2], arrScreen[3], arrUV[0], arrUV[1], arrUV[2], arrUV[3], iTint);
+	if (bAdditive)
+		pDrawList->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
+}
+
+void CSimulationTool::Draw_HazardOutline(ImDrawList* pDrawList, const Shared::HAZARD_GEOMETRY& tGeometry, ImU32 iColor) const
+{
+	// 정규화 공간 점 → 월드 (SharedLib 역변환, 판정과 같은 k) → 화면
+	auto fnToScreen = [this, &tGeometry](const Shared::VEC2& vNormalized)
+	{
+		return World_To_Screen(tGeometry.vCenter + Shared::From_FloorSpace(vNormalized));
+	};
+	auto fnCircle = [&](float fRadius)
+	{
+		ImVec2 arrPoints[HAZARD_OUTLINE_SEGMENTS]{};
+		for (int32 i = 0; i < HAZARD_OUTLINE_SEGMENTS; ++i)
+		{
+			const float fAngle = 2.f * Shared::PI * static_cast<float>(i) / static_cast<float>(HAZARD_OUTLINE_SEGMENTS);
+			arrPoints[i] = fnToScreen(Shared::VEC2{ cosf(fAngle) * fRadius, sinf(fAngle) * fRadius });
+		}
+		pDrawList->AddPolyline(arrPoints, HAZARD_OUTLINE_SEGMENTS, iColor, ImDrawFlags_Closed, 1.5f);
+	};
+
+	switch (tGeometry.eShape)
+	{
+	case Shared::HAZARD_SHAPE::Circle:
+		fnCircle(tGeometry.fRadius);
+		break;
+	case Shared::HAZARD_SHAPE::Ring:
+		fnCircle(tGeometry.fRadius);
+		fnCircle(tGeometry.fInnerRadius);
+		break;
+	case Shared::HAZARD_SHAPE::Rect:
+	{
+		const Shared::VEC2 vAxis = tGeometry.vAxis;
+		const Shared::VEC2 vNormal{ -vAxis.fY, vAxis.fX };
+		const Shared::VEC2 vU = vAxis * tGeometry.vHalfSize.fX;
+		const Shared::VEC2 vV = vNormal * tGeometry.vHalfSize.fY;
+		const ImVec2 arrPoints[4] = {
+			fnToScreen(vU + vV), fnToScreen(vU - vV),
+			fnToScreen(vU * -1.f - vV), fnToScreen(vU * -1.f + vV) };
+		pDrawList->AddPolyline(arrPoints, 4, iColor, ImDrawFlags_Closed, 1.5f);
+		break;
+	}
+	case Shared::HAZARD_SHAPE::Sector:
+	{
+		// 중심 → 호 → 중심
+		constexpr int32 iArcSegments = HAZARD_OUTLINE_SEGMENTS / 2;
+		ImVec2 arrPoints[iArcSegments + 2]{};
+		arrPoints[0] = fnToScreen(Shared::VEC2{});
+		const float fAxisAngle = atan2f(tGeometry.vAxis.fY, tGeometry.vAxis.fX);
+		for (int32 i = 0; i <= iArcSegments; ++i)
+		{
+			const float fAngle = fAxisAngle - tGeometry.fHalfAngleRad
+				+ 2.f * tGeometry.fHalfAngleRad * static_cast<float>(i) / static_cast<float>(iArcSegments);
+			arrPoints[i + 1] = fnToScreen(Shared::VEC2{ cosf(fAngle) * tGeometry.fRadius, sinf(fAngle) * tGeometry.fRadius });
+		}
+		pDrawList->AddPolyline(arrPoints, iArcSegments + 2, iColor, ImDrawFlags_Closed, 1.5f);
+		break;
+	}
+	default:
+		break;
+	}
+	pDrawList->AddCircleFilled(fnToScreen(Shared::VEC2{}), 3.f, COLOR_HAZARD_CENTER);
+}
+
+void CSimulationTool::Draw_HazardProgress(ImDrawList* pDrawList, const Shared::HAZARD_GEOMETRY& tGeometry, float fProgress, ImU32 iColor) const
+{
+	if (fProgress <= 0.f)
+		return;
+
+	// 정규화 공간 점 → 월드 (SharedLib 역변환) → 화면. 외곽선과 같은 변환이라 테두리와 정확히 맞는다
+	auto fnToScreen = [this, &tGeometry](const Shared::VEC2& vNormalized)
+	{
+		return World_To_Screen(tGeometry.vCenter + Shared::From_FloorSpace(vNormalized));
+	};
+	auto fnPolar = [](float fAngle, float fRadius) { return Shared::VEC2{ cosf(fAngle) * fRadius, sinf(fAngle) * fRadius }; };
+
+	// 조각(삼각형·사각형)을 이어 붙이므로 경계에 안티에일리어싱 줄이 생기지 않게 잠깐 끈다
+	const ImDrawListFlags eOldFlags = pDrawList->Flags;
+	pDrawList->Flags &= ~ImDrawListFlags_AntiAliasedFill;
+
+	// 띠 하나: 반지름 fInner ~ fOuter, 각도 fStart ~ fStart + fSweep (fInner = 0이면 부채 조각)
+	auto fnFillBand = [&](float fInner, float fOuter, float fStart, float fSweep, int32 iSegments)
+	{
+		for (int32 i = 0; i < iSegments; ++i)
+		{
+			const float fA0 = fStart + fSweep * static_cast<float>(i) / static_cast<float>(iSegments);
+			const float fA1 = fStart + fSweep * static_cast<float>(i + 1) / static_cast<float>(iSegments);
+			const ImVec2 vOuter0 = fnToScreen(fnPolar(fA0, fOuter));
+			const ImVec2 vOuter1 = fnToScreen(fnPolar(fA1, fOuter));
+			if (fInner <= 0.f)
+				pDrawList->AddTriangleFilled(fnToScreen(Shared::VEC2{}), vOuter0, vOuter1, iColor);
+			else
+				pDrawList->AddQuadFilled(fnToScreen(fnPolar(fA0, fInner)), vOuter0, vOuter1, fnToScreen(fnPolar(fA1, fInner)), iColor);
+		}
+	};
+
+	switch (tGeometry.eShape)
+	{
+	case Shared::HAZARD_SHAPE::Circle:
+		// 중심에서 바깥으로
+		fnFillBand(0.f, tGeometry.fRadius * fProgress, 0.f, 2.f * Shared::PI, HAZARD_OUTLINE_SEGMENTS);
+		break;
+	case Shared::HAZARD_SHAPE::Ring:
+		// 안쪽 원(안전지대 경계)에서 바깥 원으로
+		fnFillBand(tGeometry.fInnerRadius, tGeometry.fInnerRadius + (tGeometry.fRadius - tGeometry.fInnerRadius) * fProgress,
+			0.f, 2.f * Shared::PI, HAZARD_OUTLINE_SEGMENTS);
+		break;
+	case Shared::HAZARD_SHAPE::Rect:
+	{
+		// 축 방향 길이는 그대로, 가운데 선에서 폭이 양옆으로 퍼진다
+		const Shared::VEC2 vNormal{ -tGeometry.vAxis.fY, tGeometry.vAxis.fX };
+		const Shared::VEC2 vU = tGeometry.vAxis * tGeometry.vHalfSize.fX;
+		const Shared::VEC2 vV = vNormal * (tGeometry.vHalfSize.fY * fProgress);
+		pDrawList->AddQuadFilled(fnToScreen(vU + vV), fnToScreen(vU - vV), fnToScreen(vU * -1.f - vV), fnToScreen(vU * -1.f + vV), iColor);
+		break;
+	}
+	case Shared::HAZARD_SHAPE::Sector:
+	{
+		// 중심(시작)에서 호(끝)까지 반지름이 자란다
+		const float fAxisAngle = atan2f(tGeometry.vAxis.fY, tGeometry.vAxis.fX);
+		fnFillBand(0.f, tGeometry.fRadius * fProgress, fAxisAngle - tGeometry.fHalfAngleRad, 2.f * tGeometry.fHalfAngleRad,
+			HAZARD_OUTLINE_SEGMENTS / 2);
+		break;
+	}
+	default:
+		break;
+	}
+
+	pDrawList->Flags = eOldFlags;
+}
+
+void CSimulationTool::Draw_ToolPickups(ImDrawList* pDrawList) const
+{
+	for (const TOOL_PICKUP& tPickup : m_tBossState.Get_ToolPickups())
+	{
+		const Shared::PICKUP_PRESET& tPreset = tPickup.pPreset->tData;
+
+		// 바닥 판정 원: 장판 외곽선과 같은 정규화 공간 원
+		Shared::HAZARD_GEOMETRY tRange{};
+		tRange.eShape = Shared::HAZARD_SHAPE::Circle;
+		tRange.vCenter = tPickup.vPos;
+		tRange.fRadius = (std::max)(tPreset.fRadius, 1.f);
+		Draw_HazardOutline(pDrawList, tRange, COLOR_PICKUP_RANGE);
+		if (tPickup.pPreset->iLifeTicks > 0)
+		{
+			const float fLife = (std::min)(static_cast<float>(m_tBossState.Get_ToolPickupElapsed(tPickup))
+				/ static_cast<float>(tPickup.pPreset->iLifeTicks), 1.f);
+			Draw_HazardProgress(pDrawList, tRange, fLife, COLOR_PICKUP_LIFE);
+		}
+
+		// 구슬: 생성 직후엔 슬롯 위치 → 떨어진 자리 포물선 (연출만), 그 뒤엔 떨어진 자리 위 fFloatHeight
+		const float fT = PICKUP_FLIGHT_SEC > 0.f ? tPickup.fFlightSec / PICKUP_FLIGHT_SEC : 1.f;
+		const Shared::VEC2 vFloor = tPickup.vSourcePos + (tPickup.vPos - tPickup.vSourcePos) * fT;
+		const float fArc = 4.f * fT * (1.f - fT) * 60.f;	// 포물선 꼭대기 60
+		const float fHeight = tPreset.fFloatHeight * fT + fArc;
+
+		const ImVec2 vFloorScreen = World_To_Screen(vFloor);
+		const float fPixelScale = World_To_Screen(Shared::VEC2{ vFloor.fX + 1.f, vFloor.fY }).x - vFloorScreen.x;
+		const ImVec2 vOrb(vFloorScreen.x, vFloorScreen.y - fHeight * fPixelScale);
+		pDrawList->AddEllipseFilled(vFloorScreen, ImVec2(5.f, 2.f), COLOR_PROJECTILE_SHADOW);
+		pDrawList->AddCircleFilled(vOrb, 5.f, COLOR_PICKUP_ORB);
+		pDrawList->AddCircle(vOrb, 5.f, IM_COL32(255, 200, 210, 220), 0, 1.f);
+	}
+}
+
+void CSimulationTool::Draw_HazardTrack(ImDrawList* pDrawList, const TOOL_HAZARD& tHazard, uint32 iElapsed, float fAlpha) const
+{
+	const Shared::COMPILED_HAZARD& tCompiled = *tHazard.pHazard;
+
+	// 안쪽 원: 추적 진행만큼 모양을 줄여 그린다 (고정되면 꽉 참). 바깥 경고 채움은 Draw_HazardShape가 그린다
+	if (tCompiled.iTrackTicks > 0)
+	{
+		const float fTrack = (std::min)(static_cast<float>(iElapsed) / static_cast<float>(tCompiled.iTrackTicks), 1.f);
+		Shared::HAZARD_GEOMETRY tInner = tHazard.tGeometry;
+		tInner.fRadius *= fTrack;
+		tInner.fInnerRadius = (std::min)(tInner.fInnerRadius, tInner.fRadius);
+		tInner.vHalfSize = tInner.vHalfSize * fTrack;
+		if (fTrack > 0.f)
+		{
+			Draw_HazardProgress(pDrawList, tInner, 1.f, Scale_Alpha(COLOR_HAZARD_TRACK_FILL, fAlpha));
+			Draw_HazardOutline(pDrawList, tInner, Scale_Alpha(COLOR_HAZARD_TRACK, fAlpha));
+		}
+	}
+
+	// 마름모 (판정 없음). 높이 0이면 연출 없음
+	if (tHazard.fSourceHeight <= 0.f)
+		return;
+	const Shared::PROJECTILE_POSE tPose = Shared::Get_ProjectilePose(tCompiled, tHazard.vSourcePos, tHazard.fSourceHeight,
+		tHazard.tGeometry.vCenter, iElapsed);
+	if (iElapsed > tCompiled.iWarnTicks)
+		return;	// 도착한 뒤에는 그리지 않는다
+
+	// 높이는 화면 y에서 뺀다 (FORMAT.md 1절 posY − posZ). 배율은 월드 1px을 화면으로 옮긴 길이
+	const ImVec2 vFloor = World_To_Screen(tPose.vFloorPos);
+	const float fPixelScale = World_To_Screen(Shared::VEC2{ tPose.vFloorPos.fX + 1.f, tPose.vFloorPos.fY }).x - vFloor.x;
+	const ImVec2 vBody(vFloor.x, vFloor.y - tPose.fHeight * fPixelScale);
+
+	// 바라봄: 바닥 방향 끝점을 화면으로 옮겨 화면 각도를 구한다
+	const ImVec2 vAhead = World_To_Screen(tPose.vFloorPos + tPose.vFacing * 10.f);
+	float fDX = vAhead.x - vFloor.x;
+	float fDY = vAhead.y - vFloor.y;
+	const float fLength = sqrtf(fDX * fDX + fDY * fDY);
+	if (fLength > 0.001f)
+	{
+		fDX /= fLength;
+		fDY /= fLength;
+	}
+	else
+	{
+		fDX = 1.f;
+		fDY = 0.f;
+	}
+
+	// 길쭉한 마름모: 앞 14px, 뒤 10px, 옆 6px
+	const ImVec2 vSide(-fDY, fDX);
+	const ImVec2 arrPoints[4] = {
+		ImVec2(vBody.x + fDX * 14.f, vBody.y + fDY * 14.f),
+		ImVec2(vBody.x + vSide.x * 6.f, vBody.y + vSide.y * 6.f),
+		ImVec2(vBody.x - fDX * 10.f, vBody.y - fDY * 10.f),
+		ImVec2(vBody.x - vSide.x * 6.f, vBody.y - vSide.y * 6.f) };
+	pDrawList->AddEllipseFilled(vFloor, ImVec2(7.f, 3.f), Scale_Alpha(COLOR_PROJECTILE_SHADOW, fAlpha));
+	pDrawList->AddConvexPolyFilled(arrPoints, 4, Scale_Alpha(COLOR_PROJECTILE, fAlpha));
+	pDrawList->AddPolyline(arrPoints, 4, Scale_Alpha(IM_COL32(255, 255, 255, 200), fAlpha), ImDrawFlags_Closed, 1.f);
+}
+
+void CSimulationTool::Free()
+{
+	__super::Free();
+
+	for (std::array<CAnimSpriteSet*, 2>& arrSets : m_arrHazardSets)
+	{
+		for (CAnimSpriteSet*& pSet : arrSets)
+			Safe_Release(pSet);
+	}
 }

@@ -6,6 +6,14 @@
 USING(Tool)
 USING(Engine)
 
+namespace
+{
+	// 창 크기 프리셋 (클라이언트 영역). 백버퍼는 항상 TOOL_WINCX×TOOL_WINCY(QHD)
+	// FHD 모드는 FHD 모니터에서 제목 표시줄·작업 표시줄까지 들어가도록 FHD의 90% (16:9 유지)
+	constexpr uint32	WINDOW_FHD_CX = 1920 * 9 / 10;	// 1728
+	constexpr uint32	WINDOW_FHD_CY = 1080 * 9 / 10;	// 972
+}
+
 CToolShell::CToolShell()
 {
 }
@@ -28,11 +36,11 @@ HRESULT CToolShell::Initialize(HWND hWnd, const CToolContext& tContext)
 
 	ImGui::StyleColorsDark();
 
-	// DPI 배율: 크기·여백은 한 번 곱해 두고, 폰트는 FontScaleDpi로 키운다
-	const float fDpiScale = ImGui_ImplWin32_GetDpiScaleForHwnd(hWnd);
-	ImGuiStyle& style = ImGui::GetStyle();
-	style.ScaleAllSizes(fDpiScale);
-	style.FontScaleDpi = fDpiScale;
+	// DPI 배율: 크기·여백은 ScaleAllSizes로, 폰트는 FontScaleDpi로 키운다.
+	// 창 크기 배율(1/2 키)도 같은 자리에 곱하므로 원본 스타일을 보관해 두고 Apply_UiScale로 적용한다
+	m_tBaseStyle = ImGui::GetStyle();
+	m_fDpiScale = ImGui_ImplWin32_GetDpiScaleForHwnd(hWnd);
+	Apply_UiScale(1.f);
 
 	// 한글 파일 이름 등을 표시하기 위해 맑은 고딕을 쓴다. 없으면 ImGui 기본 폰트
 	// (1.92부터 글리프를 필요할 때 굽기 때문에 한글 범위를 따로 지정하지 않아도 된다)
@@ -73,9 +81,18 @@ void CToolShell::Render_UI()
 	// 엔진·툴 렌더가 끝난 백버퍼를 ImGui가 덮기 전에 Scene 창용으로 복사한다
 	m_pViewport->Capture_Frame();
 
+	// 창 크기 배율은 프레임 밖에서 바꾼다 (프레임 도중에 폰트 크기를 바꾸면 이미 쌓인 글자와 섞인다)
+	if (m_fRequestedWindowScale != m_fWindowScale)
+		Apply_UiScale(m_fRequestedWindowScale);
+
 	ImGui_ImplDX11_NewFrame();
 	ImGui_ImplWin32_NewFrame();
+	// Win32 백엔드는 DisplaySize를 창 크기로 넣는다. ImGui는 항상 백버퍼 크기로 그린다
+	// (창이 FHD여도 백버퍼는 QHD. 마우스는 WndProc에서 같은 비율로 맞춘다)
+	ImGui::GetIO().DisplaySize = ImVec2(static_cast<float>(TOOL_WINCX), static_cast<float>(TOOL_WINCY));
 	ImGui::NewFrame();
+
+	Handle_WindowSizeKeys();
 
 	// 순서 중요: 메뉴바가 먼저 화면 위를 차지해야 호스트 창이 남은 영역(WorkPos/WorkSize)을 쓴다
 	Draw_MainMenuBar();
@@ -92,6 +109,57 @@ void CToolShell::Render_UI()
 	m_tContext.pContext->OMSetRenderTargets(1, pRTVs, nullptr);
 
 	ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+}
+
+void CToolShell::Handle_WindowSizeKeys()
+{
+	const ImGuiIO& io = ImGui::GetIO();
+	if (io.WantTextInput || io.KeyCtrl || io.KeyAlt || io.KeyShift)
+		return;
+
+	if (ImGui::IsKeyPressed(ImGuiKey_1, false))
+		Resize_WindowClient(TOOL_WINCX, TOOL_WINCY, "QHD");
+	else if (ImGui::IsKeyPressed(ImGuiKey_2, false))
+		Resize_WindowClient(WINDOW_FHD_CX, WINDOW_FHD_CY, "FHD");
+}
+
+void CToolShell::Resize_WindowClient(uint32 iClientX, uint32 iClientY, const char* pName)
+{
+	const HWND hWnd = m_tContext.pGameManager->GraphicDevice_Get_HWND();
+	const DWORD dwStyle = static_cast<DWORD>(::GetWindowLongPtrW(hWnd, GWL_STYLE));
+
+	// 창이 있는 모니터의 작업 영역(작업 표시줄 제외)
+	MONITORINFO tMonitor{ sizeof(MONITORINFO) };
+	::GetMonitorInfoW(::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST), &tMonitor);
+	const RECT& rcWork = tMonitor.rcWork;
+	const LONG iWorkW = rcWork.right - rcWork.left;
+	const LONG iWorkH = rcWork.bottom - rcWork.top;
+
+	RECT rc{ 0, 0, static_cast<LONG>(iClientX), static_cast<LONG>(iClientY) };
+	::AdjustWindowRect(&rc, dwStyle, FALSE);
+	const LONG iWindowW = rc.right - rc.left;
+	const LONG iWindowH = rc.bottom - rc.top;
+
+	// 들어가면 작업 영역 가운데, 안 들어가면(QHD 창을 FHD 모니터에) 제목 표시줄이 보이게 왼쪽 위
+	const LONG iX = (iWindowW <= iWorkW) ? rcWork.left + (iWorkW - iWindowW) / 2 : rcWork.left;
+	const LONG iY = (iWindowH <= iWorkH) ? rcWork.top + (iWorkH - iWindowH) / 2 : rcWork.top;
+	if (!::SetWindowPos(hWnd, nullptr, iX, iY, iWindowW, iWindowH, SWP_NOZORDER | SWP_NOACTIVATE))
+		return;
+
+	m_pWindowSizeName = pName;
+	m_fRequestedWindowScale = static_cast<float>(TOOL_WINCX) / static_cast<float>(iClientX);
+}
+
+void CToolShell::Apply_UiScale(float fWindowScale)
+{
+	const float fScale = m_fDpiScale * fWindowScale;
+
+	ImGuiStyle tStyle = m_tBaseStyle;
+	tStyle.ScaleAllSizes(fScale);
+	tStyle.FontScaleDpi = fScale;
+	ImGui::GetStyle() = tStyle;
+
+	m_fWindowScale = fWindowScale;
 }
 
 void CToolShell::Apply_RequestedTool()
@@ -172,6 +240,11 @@ void CToolShell::Draw_MenuBarStatus()
 		vecItems.push_back(m_strStatus.c_str());
 	if (m_iActiveTool >= 0)
 		vecItems.push_back(m_vecTools[m_iActiveTool].pTool->Get_Name());
+
+	// 창 크기 (1 = QHD, 2 = FHD)
+	char szWindowSize[32]{};
+	snprintf(szWindowSize, sizeof(szWindowSize), "창 %s (1/2)", m_pWindowSizeName);
+	vecItems.push_back(szWindowSize);
 	vecItems.push_back(szFps);
 
 	// 오른쪽 정렬을 위해 전체 폭을 먼저 잰다. 메뉴바의 구분선은 좌우로 ItemSpacing만큼 자리를 차지한다
