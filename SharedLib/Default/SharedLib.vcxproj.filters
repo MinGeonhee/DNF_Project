@@ -135,6 +135,12 @@
     <ClInclude Include="..\Public\PickupData.h">
       <Filter>97. Header\00. Data</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\PiuData.h">
+      <Filter>97. Header\00. Data\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\RoomEventCodec.h">
+      <Filter>01. System\Room</Filter>
+    </ClInclude>
     <ClInclude Include="..\public\Conditions.h">
       <Filter>01. System\StateMachine</Filter>
     </ClInclude>
@@ -199,6 +205,12 @@
     </ClCompile>
     <ClCompile Include="..\Private\PickupData.cpp">
       <Filter>97. Header\00. Data</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\PiuData.cpp">
+      <Filter>97. Header\00. Data\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\RoomEventCodec.cpp">
+      <Filter>01. System\Room</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\Conditions.cpp">
       <Filter>01. System\StateMachine</Filter>

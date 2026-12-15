@@ -83,6 +83,9 @@ private:
 	// 방 → 보스 알림. 보스 Step에 넘긴 뒤 비운다
 	std::vector<BOSS_NOTICE>     m_vecBossNotices;
 
+	// 슬롯별로 이미 반영한 보스 대미지 누적값 (PLAYER_INPUT::iBossDamageTotal)
+	std::array<uint32_t, MAX_PLAYERS> m_arrDamageApplied{};
+
 	CRoom() = default;
 public:
 	static std::unique_ptr<CRoom> Create(const ROOM_DESC& tDesc, std::string* pOutError = nullptr);
@@ -122,6 +125,7 @@ public:
 private:
 	void    Process_PickupClaims();     // 입력 단계: 참가자의 iPickupClaimId → Try_Pickup
 	void    Update_Pickups();           // 수명 + 여유가 지난 것 → PICKUP_EXPIRED
+	void    Process_BossDamage();       // 입력 단계: 대미지 누적값의 늘어난 만큼 → CBoss::Apply_Damage
 #pragma endregion
 private:
 	void Push_Event(ROOM_EVENT_DATA&& data) {

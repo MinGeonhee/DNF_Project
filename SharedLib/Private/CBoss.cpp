@@ -198,6 +198,16 @@ void CBoss::Step(const BOSS_STEP_INPUT& tInput, std::mt19937& Rng, std::vector<R
 	m_tRuntime.Mover.Step(m_tRuntime.vPos, m_tRuntime.vFootSize, m_tRuntime.fTickSec, tInput);
 }
 
+void CBoss::Apply_Damage(float fDamage)
+{
+	if (fDamage <= 0.f || m_tRuntime.fHp <= 0.f)
+		return;
+
+	m_tRuntime.fHp = (std::max)(0.f, m_tRuntime.fHp - fDamage);
+	if (m_tRuntime.fHp <= 0.f)
+		m_StateMachine.Request_Change(BOSS_STATE::Dead);    // 바깥 요청은 다음 Step 맨 앞에서 처리 (BOSS_STATE_CHANGED 이벤트)
+}
+
 std::optional<COMBAT_STATE> CBoss::Get_CombatState() const
 {
 	if (m_pCombat == nullptr)

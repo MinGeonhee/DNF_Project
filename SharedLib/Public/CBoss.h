@@ -81,6 +81,8 @@ public:
 	VEC2                        Get_Pos() const {
 		return m_tRuntime.vPos;
 	}
+	// 플레이어 대미지 (방이 PLAYER_INPUT 누적값의 차이로 부른다). HP 0이면 다음 Step에 사망 상태로
+	void                        Apply_Damage(float fDamage);
 	// 툴 테스트용 (HP 구간 패턴 확인)
 	void                        Set_Hp(float fHp) {
 		m_tRuntime.fHp = std::clamp(fHp, 0.0f, m_tRuntime.fMaxHp);

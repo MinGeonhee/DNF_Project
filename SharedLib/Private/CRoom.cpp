@@ -46,6 +46,7 @@ void CRoom::Step()
 {
 	// 입력 → 보스 판단 → 오브젝트 갱신 순서
 	Process_PickupClaims();
+	Process_BossDamage();
 
 	if (m_pBoss != nullptr)
 	{
@@ -72,6 +73,8 @@ bool CRoom::Join_Player(uint8_t iSlot)
 		return false;
 
 	m_arrJoined[iSlot] = true;
+	m_arrInputs[iSlot] = {};
+	m_arrDamageApplied[iSlot] = 0;          // 새 접속자는 누적을 0부터 보낸다
 	Push_Event(PLAYER_JOINED_EVENT{ iSlot });
 	return true;
 }
@@ -226,6 +229,24 @@ bool CRoom::Try_Pickup(uint8_t iSlot, uint32_t iPickupId, uint32_t iClaimTick)
 
 	m_vecPickups.erase(itr);
 	return true;
+}
+
+void CRoom::Process_BossDamage()
+{
+	for (uint8_t iSlot = 0; iSlot < MAX_PLAYERS; ++iSlot)
+	{
+		if (m_arrJoined[iSlot] == false)
+			continue;
+
+		const uint32_t iTotal = m_arrInputs[iSlot].iBossDamageTotal;
+		if (iTotal <= m_arrDamageApplied[iSlot])
+			continue;           // 줄어든 값(재접속 등)은 무시. 늘어난 만큼만
+
+		const uint32_t iDelta = iTotal - m_arrDamageApplied[iSlot];
+		m_arrDamageApplied[iSlot] = iTotal;
+		if (m_pBoss)
+			m_pBoss->Apply_Damage(static_cast<float>(iDelta));
+	}
 }
 
 void CRoom::Process_PickupClaims()
