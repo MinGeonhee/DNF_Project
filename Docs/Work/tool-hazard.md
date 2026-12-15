@@ -1,0 +1,167 @@
+﻿# 작업: tool-hazard
+
+- 브랜치: `bj/feature/tool-simulation` (기존 브랜치 이어서 사용). 작업 폴더: `DNF_Project`
+- 목표: 원작 경고 장판 텍스처를 NPK에서 뽑아, Simulation 탭에서 SharedLib 장판 판정 모양 위에 **바닥처럼 눌러(기울여)** 그리고, 그림 테두리와 판정 테두리가 맞는지 확인한다. 결과로 "텍스처 → 프리셋 크기" 대응표를 남긴다.
+- 관련 문서: `Docs/Work/tool-npk.md`(NPK 읽기, ooz), `Docs/Tool/Packer/PACKER_TOOL.md`, `Docs/FORMAT.md` 1절(sprite.json), `Docs/Tool/Simulation/SIMULATION_TOOL.md`, `SharedLib/Public/FloorSpace.h`·`HazardShape.h`·`HazardData.h`·`CHazardTable.h`
+- 리소스 위치: 사용자 `C:\Users\PC\Desktop\DnFResource\ImagePacks2`. 이름 색인은 같은 폴더의 `_NameIndex/README.md`, `npk_img_index.tsv`
+- 선행 조건
+  - 1단계: 없음. ooz는 `Library/ooz/`에 배치됨 (2026-12-15 사용자)
+  - 2단계부터: SharedLib C1·C2(장판 모양 판정, 프리셋 표, 시간 단계)가 `bj/develop`에 머지된 뒤. 머지는 사용자가 한다. 2단계 시작할 때 `git merge bj/develop`부터 하고, 머지 전이면 멈추고 보고한다
+
+## 진행 상태
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| 1 | 뜯기: Packer 탭으로 장판 IMG를 sprite.json + PNG로 내보내고 Animation 탭에서 확인. Ver5 첫 실전 검증 | 완료 (2026-12-15). 21개 전부 성공, 코드 변경 없음. 아래 "1단계 결과" |
+| 2 | 미리보기: Simulation 탭 "장판" 창. 프리셋을 골라 텍스처를 바닥처럼 눌러 그리기 (회전, 세로 k배), 진행도에 따라 프레임 넘김 | 대기 (C1·C2 머지 후) |
+| 3 | 판정 겹쳐 보기: 판정 외곽선, 더미 판정 색, 텍스처 크기 대응표 기록 | 대기 |
+| 4 | 방 연결: 장판 표를 방·보스에 넘기고, 시간표에 장판 생성 액션, 방 이벤트 `HAZARD_SPAWNED`/`HAZARD_CANCELLED`로 그리기·판정 | 대기 (SharedLib C1~C4 머지 후) |
+
+단계마다 멈추고 보고한다 (CLAUDE.md 5절).
+
+## 가정·범위
+
+- **작성 권한**: 코드는 DNF_Tool뿐. SharedLib는 리뷰만 한다 (`SHARED.md` 1절). SharedLib에 필요한 것은 아래 "SharedLib 요청"으로 남긴다.
+- **계산은 SharedLib만 한다.** 판정(`Is_OverlapHazard`, `Is_HitByHazard`), 시간 단계(`Get_HazardPhase`), 모양 만들기(`Make_LineRect`, `Make_Sector`, 3단계 이후 `Build_HazardGeometry`)는 부르기만 한다. 툴은 그리기 변환(행렬)과 표시만 한다.
+- **원작 리소스는 커밋하지 않는다.** 출력 폴더는 `Resource/Effect/Hazard/`. 지금 `.gitignore`는 `Resource/Character/`, `Resource/Avatar/`만 무시한다. `Resource/Effect/` 무시 줄 추가는 **사용자 승인 후** 한다 (승인 전에는 출력만 하고 `git add`하지 않는다).
+- **스프라이트 렌더러**: `CToolSpriteRenderer`는 Animation·Character 탭이 각자 소유한다. Simulation 탭도 같은 방식으로 하나 소유한다 (셸로 옮기는 정리는 이번에 하지 않는다).
+- 이번에 빼는 것: 이펙트 합성 방식(dodge 등 `_d` 레이어의 더하기 합성) 재현, 클라이언트 그리기 코드, 장판 프리셋 JSON 파일.
+
+## 확인된 사실 (2026-12-14, Claude가 NPK 헤더를 직접 읽음)
+
+- 대상 장판 IMG는 전부 **Ver5, 압축 방식 2(Oodle), 포맷 0x18(BC7)**: `circle_n`(2048×2048 DDS 1장), `circleattack_n1`, `ring_n_bg`, `box_n1`, `half_n`, `attack_line_n1`, 피우 `bottomboom_n`. `tool-npk.md` 미해결 3번("Ver5는 아직 실제 파일로 풀어 보지 못했다")의 첫 실전이다.
+- **텍스처는 납작하지 않다.** `circle_n` 프레임 493×491, `ring_n_bg` 319×319 ~ 513×514로 거의 정사각형. 원작은 바닥에 그릴 때 세로로 누른다. 그래서 툴도 눌러서 그린다 (2단계).
+- 피우 `bottomboom_*`는 세로로 긴 폭발 기둥(219×292 ~ 261×494)이라 바닥 장판이 아니라 일반 스프라이트다. 이번 대상에서 뺀다.
+
+## 1단계: 뜯기
+
+- Packer 탭 NPK 입력으로 아래 IMG를 내보낸다. 출력 `Resource/Effect/Hazard/`, 피벗은 **캔버스 가운데**(입력칸 음수), 페이지 2048, 간격 2.
+
+| NPK | IMG | 쓰임 (이름 기준 추정) |
+|---|---|---|
+| `sprite_contents_2026_labyrinthofparadox_monster_boss_effect.NPK` | `circle_n`, `circleattack_n1`, `circleattack_n2`, `circle_swap_add`, `circle_line_add1` | 원: 바탕, 채움, 테두리 |
+| 같은 NPK | `ring_n_bg`, `ring_an`, `ring_wave_a` | 고리 |
+| 같은 NPK | `box_n1`, `box_n2`, `box_a1` | 사각형 |
+| 같은 NPK | `attack_line_n1`, `attack_line_n2`, `attacklineout_n1` | 직선 |
+| 같은 NPK | `half_n`, `half_swap_add`, `half_line_add1` | 반원 (부채꼴) |
+| `sprite_common_commoneffect2_warningmark.NPK` | `warningfloor_circle1000`, `warningfloor_rectangle500`, `base_warning_sector`, `warningfloor_thin_line` | 시스템 공용 (비교용) |
+
+- 확인: Animation 탭 [열기...]로 각 sprite.json을 열어 프레임이 깨지지 않고 나오는지 (BC7 해제, BC7Prep 변환이 맞는지). 깨지면 어느 IMG·어느 프레임인지와 DDS 표 값(압축 방식, 포맷, 크기)을 보고한다.
+- 보고: IMG별 프레임 수, 프레임 크기(가로×세로), 정사각형 여부, 실패한 IMG와 이유. 결과는 `tool-npk.md` 미해결 3번에도 적는다.
+- 2단계를 위해 사용자에게 고르게 할 것: 원·고리·사각형·직선·반원마다 **"바탕(경고 범위) 한 개, 채움(진행도) 한 개"**. 이름만으로는 어느 것이 바탕이고 채움인지 확정할 수 없다.
+
+### 1단계 결과 (2026-12-15, Claude)
+
+- 내보내기: 피벗 −1(캔버스 가운데), 페이지 2048, 간격 2, 여백 제거 "프레임마다". 출력 `Resource/Effect/Hazard/`. `.gitignore`에 `Resource/Effect/` 추가 (사용자 승인).
+- 처음 실행 때 Packer가 "ooz 없이 빌드됨"이라고 했다. `Library/ooz/`를 넣은 뒤 `Oodle.cpp`가 다시 컴파일되지 않았기 때문이다 (`__has_include` 결과는 파일이 바뀌어야 다시 계산된다). `Oodle.cpp` 수정 시각만 바꿔 다시 빌드하니 해결. **ooz를 새로 넣은 팀원은 `Oodle.cpp`를 다시 빌드(또는 리빌드)해야 한다.**
+- 실패 0. BC7 해제 확인: 시트 PNG를 직접 열어 봄 (`circle_n`, `half_n`, `circle_swap_add`, `warningfloor_circle1000`). 블록 깨짐 없음. Animation 탭 [레이어 추가...]로 `circle_n.sprite.json`이 오류 없이 열림 (클립이 없어 그림은 PNG로 대신 확인).
+- `warningfloor_rectangle500`은 NPK 안에 같은 이름 IMG가 두 개 있다 (경로가 다름). 출력 이름이 같아 덮어쓰므로 목록의 첫 번째만 내보냈다.
+
+| IMG | 프레임 | 최대 프레임 (가로×세로) | 캔버스 | 정사각형 | 비고 |
+|---|---|---|---|---|---|
+| circle_n | 11 | 493×491 | 940×731 | 예 | 고리가 진해지다 마지막 프레임은 꽉 찬 원 |
+| circleattack_n1 | 11 | 593×570 | 1090×785 | 거의 | |
+| circleattack_n2 | 4 | 597×494 | 1090×785 | 아니오 | |
+| circle_swap_add | 9 | 525×505 | 833×710 | 거의 | 주황 소용돌이 (더하기 합성용, 검정 바탕) |
+| circle_line_add1 | 10 | 550×550 | 833×710 | 예 | |
+| ring_n_bg | 7 | 513×514 | 621×623 | 예 | |
+| ring_an | 2 | 447×447 | 621×623 | 예 | |
+| ring_wave_a | 13 | 669×645 | 764×773 | 거의 | 시트 2장 |
+| box_n1 | 19 | 257×658 | 623×735 | 아니오 (세로로 긺) | 내용 중심이 피벗보다 왼쪽 (x 276 / 311) |
+| box_n2 | 1 | 65×488 | 623×627 | 아니오 | |
+| box_a1 | 1 | 127×454 | 623×627 | 아니오 | |
+| attack_line_n1 | 7 | 325×889 | 870×1500 | 아니오 (세로 띠) | 직선은 세로 방향으로 그려져 있다 |
+| attack_line_n2 | 3 | 416×1123 | 870×1500 | 아니오 | |
+| attacklineout_n1 | 5 | 544×641 | 699×772 | 거의 | |
+| half_n | 10 | 286×491 | 956×776 | 아니오 (반원) | 오른쪽을 향한 반원. 내용 x 443~729, 피벗 x 478 |
+| half_swap_add | 5 | 302×550 | 754×672 | 아니오 | |
+| half_line_add1 | 8 | 280×545 | 404×672 | 아니오 | |
+| warningfloor_circle1000 | 13 | 1146×442 | 2000×800 | **아니오 (이미 눌림)** | 타원 약 1000×290 → 세로 비 약 0.29. `FLOOR_DEPTH_SCALE` 0.3과 거의 같다 |
+| warningfloor_rectangle500 | 13 | 783×202 | 800×599 | 아니오 | 같은 이름 2개 중 첫 번째 |
+| base_warning_sector | 4 | 953×389 | 1039×409 | 아니오 (이미 눌림) | |
+| warningfloor_thin_line | 8 | 480×91 | 600×200 | 아니오 | |
+
+- 보스 장판 텍스처(원·고리)는 정사각형이라 눌러 그려야 하고, 시스템 공용(`warningfloor_*`)은 처음부터 눌린 그림이다. 공용 원의 세로 비 0.29는 k 0.3의 근거로 쓸 수 있다 (확인 필요: 공용 그림이 원작에서 다시 눌리지 않는지).
+- **[임시] 바탕·채움 선택** (사용자 지시: 고를 때까지 기다리지 않고 이름 규칙으로 임시 선택, 2026-12-15). 규칙: `_n`(보통) = 바탕, `_swap_add`/`_a`(더하기) = 채움. 해당 이름이 없는 모양은 같은 묶음의 다음 번호.
+
+| 모양 | 바탕 | 채움 |
+|---|---|---|
+| 원 | circle_n | circle_swap_add |
+| 고리 | ring_n_bg | ring_wave_a |
+| 사각형 | box_n1 | box_a1 |
+| 직선 | attack_line_n1 | attack_line_n2 |
+| 반원(부채꼴) | half_n | half_swap_add |
+
+## 2단계: 미리보기 (바닥처럼 눌러 그리기)
+
+- 창 "장판" (Simulation 탭, 보스 창들과 같은 자리에 탭).
+- **테스트 프리셋**: 코드 안 기본값으로 `CHazardTable::Create`. 종류마다 하나씩 (Circle R 100, Ring 40~100, Box 반크기 100×50, Line 반폭 20, Sector R 100 반각 90). 경고 1000ms, 활성 0. 창에서 수치 편집 → "표 다시 만들기". 실패하면 오류 문자열 표시.
+- **배치**: 장면 클릭 = `vPos`. Line·Sector는 두 번째 점(`vTarget`)을 Shift+클릭으로. 모양은 SharedLib 함수로 만든다 (Circle·Ring·Box는 `HAZARD_GEOMETRY`를 직접 채우고, Line은 `Make_LineRect`, Sector는 `Make_Sector`).
+- **그리기 변환** (텍스처 한 프레임):
+  1. 프레임을 피벗(캔버스 가운데)이 원점에 오게 놓는다 (엔진 `CSpriteSheet::Get_FrameWorld`와 같은 프레임 배치, FORMAT.md 1절).
+  2. 크기 `s = 판정 크기 / 텍스처 크기`. 텍스처 크기는 비주얼마다 "텍스처 반지름(px)" 입력칸 (기본: 프레임 가로 ÷ 2). 원·고리·부채꼴은 반지름, 사각형·직선은 반길이·반폭 기준.
+  3. 정규화 공간에서 회전: `vAxis` 각도 (Circle·Ring은 0).
+  4. **세로 k배**: k는 창 슬라이더 (기본 `FLOOR_DEPTH_SCALE`).
+  5. `vCenter`로 옮긴다.
+  - 행렬 = 1 × 2 × 3 × 4 × 5 (DirectX 행 벡터 순서). 회전 뒤에 누르므로 기울어진 직선·부채꼴은 화면에서 평행사변형처럼 보인다. 이것이 원작 모양이다.
+- **진행도**: 재생/정지/한 틱(33ms). 경과 틱 → `Get_HazardPhase`. Warning이면 채움 프레임 = `경과 / iWarnTicks × (프레임 수 − 1)` 내림, Active면 마지막 프레임, Finished면 그리지 않는다. 바탕은 Warning·Active 동안 항상.
+- k 슬라이더는 **그리기에만** 쓴다. 판정은 SharedLib 상수(`FLOOR_DEPTH_SCALE`)를 쓰므로 슬라이더를 바꾸면 그림과 판정이 일부러 어긋난다. 이 어긋남으로 k를 맞춰 본다 (원작 스크린샷과 비교해 값을 정하면 사용자가 상수를 고친다). 창에 "그리기 k ≠ 판정 k"를 표시한다.
+
+## 3단계: 판정 겹쳐 보기
+
+- **판정 외곽선**: 모양 테두리를 정규화 공간에서 점으로 찍어(원 64점 등) 월드로 되돌려 선으로 그린다. 정규화 → 월드 변환은 SharedLib 함수를 쓴다 (아래 요청 1. 생기기 전에는 툴 파일 안에 `[임시]` 주석으로 한 줄 두고, 생기면 바꾼다).
+- **더미**: 기존 Simulation 더미 위치(또는 장면 끌기)를 `HAZARD_TARGET{바닥 위치, 반지름(입력, 기본 10), 높이(입력, 기본 0)}`으로.
+  - 겹침(`Is_OverlapHazard`)은 항상 표시 (더미 원 테두리 색: 겹침 빨강 / 아님 초록).
+  - 때림(`Is_HitByHazard`)은 그 틱에만 "HIT" 표시와 로그.
+- **대응표**: 비주얼마다 "텍스처 반지름(px)"을 조정해 그림 테두리와 판정 외곽선이 겹치는 값을 찾고, 아래 표에 기록한다. 이 값이 나중에 프리셋 `strVisualId`의 크기 기준이 된다.
+
+| 비주얼 (IMG) | 프레임 크기 | 텍스처 반지름(px) | 비고 |
+|---|---|---|---|
+| (3단계에서 채움) | | | |
+
+## 4단계: 방 연결 (C3·C4 이후, 2026-12-15 SharedLib `bj/feature/shared` 기준)
+
+**SharedLib 쪽 바뀐 것 (C3·C4)**
+- `ROOM_DESC::pHazards` (`const CHazardTable*`, 소유 X, nullptr 허용 → 장판 생성 요청 거부 + `LOG_EVENT`).
+- `CBoss::Create(tData, tRegistry, pHazards, iTickMs, vSpawnPos, pOutError)` — **세 번째에 표가 들어왔다.** 패턴에 장판 액션이 있는데 표가 nullptr이거나 프리셋이 없으면 실패 (`"... hazard preset not found. boss id: .. // pattern id: .. // index: .. // preset: .."`). **방과 보스에 같은 표 포인터를 넘긴다.**
+- 액션 `SPAWN_HAZARD_ACTION{strPresetId, tPos, tTarget, iVisibleMask}`. `tPos`·`tTarget`은 이동 액션과 같은 `MOVE_TARGET`. 앵커에 `Self`(보스 위치 + 오프셋)가 추가됨. `tTarget`은 Line 끝점·Sector 바라볼 곳에만 쓰인다.
+- 방 이벤트 `HAZARD_SPAWNED_EVENT{iId, strPresetId, tGeometry, iVisibleMask}`(시작 틱 = 이벤트 틱), `HAZARD_CANCELLED_EVENT{iId}`. 끝났다는 이벤트는 없다 (같은 표로 계산).
+- 방 공개 함수: `Spawn_Hazard(HAZARD_SPAWN_REQUEST) → optional<ID>`, `Cancel_HazardsByOwner(실행번호)`, `Get_Hazards()`(그리기·디버그용).
+- 패턴 실행 번호: 패턴 시작마다 1, 2, 3 …. 그 패턴의 장판은 `HAZARD_INSTANCE::iOwnerRunId`에 번호를 가진다. 패턴이 **끊기면**(정상 종료 아님) 그 번호의 장판이 취소된다. 지금은 Combat → Groggy 전환이 없어 끊김이 생기지 않는다 (확인 보류).
+
+**머지하면 컴파일 오류가 나는 곳 (정상)**: 툴의 `CBoss::Create` 호출(인자), 액션 설명 `visit`(`SPAWN_HAZARD_ACTION`), `Describe_RoomEvent`(`HAZARD_SPAWNED`, `HAZARD_CANCELLED`). 나머지를 받는 람다를 두지 않는다.
+
+**툴 구성**
+- 장판 표 하나를 툴이 만들고(2단계 테스트 프리셋 그대로), 방(`ROOM_DESC::pHazards`)과 보스(`CBoss::Create`)에 같은 포인터를 넘긴다. 표를 다시 만들면 방도 다시 만든다 (방이 표를 빌려 쓰므로 먼저 사라지면 안 된다).
+- 시간표 편집(보스 타임라인 창)에 액션 종류 "장판 생성": 프리셋 콤보(표의 ID), 위치·목표 앵커와 오프셋. 기본 `Self`.
+- 이동 예시처럼 "장판 예시 불러오기": `HZ_CIRCLE`(0ms 원 `Self`), `HZ_LINE`(0ms 직선 `Self` → `NearestPlayer`), `HZ_SECTOR`(0ms 반원 `Self` → `NearestPlayer`), `HZ_MULTI`(0·300·600ms 원 `NearestPlayer`).
+- 이벤트를 받아 그린다: `HAZARD_SPAWNED`면 툴 목록에 넣고 이벤트 틱부터 경과를 센다 (클라이언트와 같은 방식, D25). `HAZARD_CANCELLED`면 사라지는 표시(0.3초 흐려짐) 후 제거. 2·3단계의 그리기·외곽선·더미 판정을 그대로 쓴다.
+- 판정은 방의 `Get_Hazards()`가 아니라 **이벤트로 만든 툴 목록**으로 한다 (D14: 피격은 맞는 쪽이 판정 → 툴이 클라이언트 경로를 검증). `Get_Hazards()`는 "방 목록 수 / 툴 목록 수" 비교 표시에만 쓴다 (둘이 다르면 경고).
+- 이벤트 로그 문자열: `HazardSpawned #3 circle (300.0, 150.0)`, `HazardCancelled #3`.
+
+**확인 목록 추가**
+
+| # | 시나리오 | 기대 결과 | 결과 |
+|---|---|---|---|
+| 9 | 단일 패턴 모드 + HZ_CIRCLE, 슬롯 0 참가 | 패턴 시작 틱에 보스 발밑 원 장판, 31틱 뒤 HIT(더미가 안에 있으면) | |
+| 10 | HZ_LINE, 슬롯 0을 보스 오른쪽 위 | 보스 → 슬롯 0 방향 기울어진 띠 | |
+| 11 | HZ_LINE, 슬롯 0을 보스와 같은 위치 | `Log hazard skipped, invalid placement`, 그림 없음 | |
+| 12 | 표 없이(nullptr) 장판 패턴 보스 소환 | 생성 실패 메시지 표시 | |
+| 13 | HZ_MULTI 재생 중 방 목록 수 / 툴 목록 수 | 항상 같다 | |
+
+## SharedLib 요청 (사용자가 작성)
+
+1. (완료 2026-12-15) `FloorSpace.h`에 역변환: `inline VEC2 From_FloorSpace(VEC2 vFloorDiff) { return { vFloorDiff.fX, vFloorDiff.fY * FLOOR_DEPTH_SCALE }; }` — 툴이 판정 외곽선을 월드로 되돌릴 때 같은 k를 쓰게 한다.
+
+## 사용자 확인 목록
+
+| # | 시나리오 | 기대 결과 | 결과 |
+|---|---|---|---|
+| 1 | 1단계 표의 IMG 전부 내보내기 | 실패 없음. Animation 탭에서 프레임이 깨지지 않음 | |
+| 2 | Circle R 100, k = 상수 | 텍스처가 세로로 눌린 타원으로 보이고, 판정 외곽선과 텍스처 가장자리가 겹친다 (텍스처 반지름 조정 후) | |
+| 3 | 2번에서 더미를 중심에서 위로 (0, 30) → (0, 40) | k 0.3이면 정규화 100·133 → 더미 반지름 10에서 앞은 겹침, 뒤는 아님 | |
+| 4 | Line (0,0)→(200,100), 반폭 20 | 화면에서 기울어진 띠. 더미를 띠 옆 가장자리에 대면 외곽선에서 색이 바뀐다 | |
+| 5 | Sector 반각 90 (반원), 방향을 바꿔 가며 | `half_n` 그림과 외곽선이 같이 돈다 | |
+| 6 | Ring 40~100, 더미를 가운데 | 겹침 아님 (안전지대) | |
+| 7 | 경고 1000ms, 활성 0, 재생 | 31틱에 HIT 한 번, 32틱부터 그리지 않음 | |
+| 8 | k 슬라이더 0.5 | "그리기 k ≠ 판정 k" 표시, 그림과 외곽선이 어긋난다 | |

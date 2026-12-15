@@ -1,4 +1,4 @@
-# 작업: tool-npk
+﻿# 작업: tool-npk
 
 - 브랜치: `bj/feature/tool-npk` (`bj/develop`에서)
 - 목표: Packer 탭이 NPK 파일을 직접 열어 IMG를 고르고, 지금과 같은 `<이름>.sprite.json` + `<이름>_<장>.png`를 `Resource/Avatar/<클래스>/`에 바로 만든다. 외부 Rabi 단계를 없앤다.
@@ -253,7 +253,7 @@ Rabi의 옵션 구성을 따른다. 고친 파일: `CSpritePacker`, `CPackTool`.
 
 1. Packer에 원본 미리보기를 둘 것인가. 지금 규칙은 "결과 확인은 Animation 탭, 미리보기를 두 곳에 두지 않는다"(PACKER_TOOL.md 4절)다. 다만 NPK 안 수백 개 IMG 중 무엇을 고를지는 이름만으로 판단해야 한다. 이름이 원작 규칙(`ik_hair0000a`)이라 대부분 충분할 것으로 보고 5단계를 선택으로 뒀다.
 2. Rabi의 "닷지 제거"가 정확히 무엇을 하는지 확인하지 못했다 (가산 합성용 이미지를 알파로 바꾸는 처리로 추정). 이펙트 IMG를 다룰 때 다시 본다.
-3. (해결, 2단계 결과) 본 아바타 IMG는 Ver4였지만 프레임 압축에 Oodle이 섞여 있어 ooz가 사실상 필수다. Ver5 IMG는 아직 실제 파일로 풀어 보지 못했다.
+3. (해결, 2단계 결과) 본 아바타 IMG는 Ver4였지만 프레임 압축에 Oodle이 섞여 있어 ooz가 사실상 필수다. Ver5 IMG는 아직 실제 파일로 풀어 보지 못했다. → (2026-12-15 `tool-hazard` 1단계) Ver5·Oodle·BC7 IMG 21개를 NPK 입력으로 내보내 실패 0, 픽셀 깨짐 없음. ooz를 나중에 넣었으면 `Oodle.cpp`를 다시 빌드해야 한다 (`__has_include`).
 4. 출력 폴더를 `Resource/Avatar/<클래스>/`로 자동으로 잡을 것인가. 이름 접두사(`ik_`)와 클래스 폴더(`Imperialknight`)를 잇는 표가 필요해서 지금은 사용자가 고르게 뒀다.
 
 ## 결정 기록

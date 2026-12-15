@@ -430,6 +430,7 @@ Docs/ref/
 # Not redistributable: extracted game assets (keep local copies)
 Resource/Character/
 Resource/Avatar/
+Resource/Effect/
 Rabi_Resource/
 imperialknight_*.txt
 
