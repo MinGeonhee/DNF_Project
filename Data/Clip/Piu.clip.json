@@ -1,0 +1,87 @@
+{
+	"version": 1,
+	"clips": {
+		"piu_appear": {
+			"start": 0,
+			"end": 9,
+			"loop": false,
+			"frameMs": 100
+		},
+		"piu_idle": {
+			"start": 10,
+			"end": 17,
+			"loop": true,
+			"frameMs": 120
+		},
+		"piu_attack1": {
+			"start": 18,
+			"end": 24,
+			"loop": false,
+			"frameMs": 90
+		},
+		"piu_attack2": {
+			"start": 25,
+			"end": 34,
+			"loop": false,
+			"frameMs": 90
+		},
+		"piu_rush": {
+			"start": 37,
+			"end": 38,
+			"loop": true,
+			"frameMs": 100
+		},
+		"piu_grab": {
+			"start": 42,
+			"end": 45,
+			"loop": false,
+			"frameMs": 100
+		},
+		"piu_cast": {
+			"frames": [
+				46,
+				47,
+				48,
+				49,
+				48,
+				49,
+				48,
+				49,
+				50,
+				51
+			],
+			"loop": false,
+			"frameMs": 120
+		},
+		"piu_sweep": {
+			"start": 52,
+			"end": 63,
+			"loop": false,
+			"frameMs": 90
+		},
+		"piu_stab": {
+			"start": 64,
+			"end": 71,
+			"loop": false,
+			"frameMs": 100
+		},
+		"piu_bound": {
+			"start": 73,
+			"end": 76,
+			"loop": true,
+			"frameMs": 100
+		},
+		"piu_groggy": {
+			"start": 82,
+			"end": 85,
+			"loop": true,
+			"frameMs": 150
+		},
+		"piu_vanish": {
+			"start": 86,
+			"end": 92,
+			"loop": false,
+			"frameMs": 90
+		}
+	}
+}
