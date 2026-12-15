@@ -74,6 +74,14 @@ struct TOOL_HAZARD
 	Shared::HAZARD_GEOMETRY			tGeometry;
 	uint32							iStartTick{ 0 };		// 이벤트 틱 = 방의 시작 틱
 	float							fCancelFade{ -1.f };	// 0 이상이면 취소됨, 남은 흐려짐 시간 (초)
+
+	// 5단계 추적 (D36): 방 Step마다 대상 위치로 tGeometry.vCenter를 갱신하다 iTrackTicks에 고정 (SharedLib Update_TrackedCenter)
+	Shared::HAZARD_TRACK			eTrack{ Shared::HAZARD_TRACK::None };
+	uint8							iTrackSlot{ Shared::INVALID_SLOT };
+	Shared::HAZARD_TRACK_STATE		tTrackState;
+	// 연출 투사체(마름모) 출발점. 높이 0이면 그리지 않는다
+	Shared::VEC2					vSourcePos{};
+	float							fSourceHeight{ 0.f };
 };
 constexpr float	HAZARD_CANCEL_FADE_SEC = 0.3f;
 
@@ -141,7 +149,10 @@ public:
 	// ---- tool-hazard 3·4단계: 판정 대상(더미)과 방 장판 ----
 	// 판정 대상: 바닥 위치는 툴이 매 프레임 Simulation 더미 위치로 넣는다. 반지름은 정규화 공간 값
 	const Shared::HAZARD_TARGET&	Get_HazardDummy() const	{ return m_tHazardDummy; }
-	void		Set_HazardDummyPos(Shared::VEC2 vPos)	{ m_tHazardDummy.vFloorPos = vPos; }
+	// 슬롯 0을 더미에 붙여 두면 슬롯 0 플레이어 위치도 함께 바뀐다 (추적 장판 대상·피하기 확인용)
+	void		Set_HazardDummyPos(Shared::VEC2 vPos);
+	bool		Is_Slot0FollowsDummy() const	{ return m_bSlot0FollowsDummy; }
+	void		Set_Slot0FollowsDummy(bool bOn)	{ m_bSlot0FollowsDummy = bOn; }
 	void		Set_HazardDummyShape(float fRadius, float fHeight)	{ m_tHazardDummy.fRadius = fRadius; m_tHazardDummy.fHeight = fHeight; }
 	// 미리보기 때림 기록 (한 틱 진행마다 Is_HitByHazard)
 	uint32		Get_PreviewHitCount() const		{ return m_iPreviewHitCount; }
@@ -306,6 +317,8 @@ private:
 	// 방 한 틱 뒤: 툴 목록으로 때림 판정 → 로그, 끝난 장판 제거 (방의 Update_Hazards와 같은 경과)
 	void		Update_ToolHazardsAfterStep();
 	void		Update_ToolHazardFade(float fTimeDelta);
+	// 추적 장판의 이번 틱 대상 위치 (Player = 그 슬롯 플레이어, Boss = 보스, 없으면 지금 중심)
+	Shared::VEC2	Get_TrackTargetPos(const TOOL_HAZARD& tHazard) const;
 	uint32		Elapsed_Since(uint32 iStartTick) const;
 
 private:
@@ -355,6 +368,7 @@ private:
 	std::vector<TOOL_HAZARD>				m_vecToolHazards;
 	uint32									m_iLastRoomStepTick{ 0 };	// 마지막 Step의 틱 (경과 기준)
 	uint32									m_iRoomHitCount{ 0 };
+	bool									m_bSlot0FollowsDummy{ false };
 
 	// 3단계: 방
 	const Shared::CTileGrid*				m_pGrid{ nullptr };			// 빌린 것

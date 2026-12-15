@@ -86,7 +86,39 @@ namespace
 	// 장판 예시 시간표 (tool-hazard 4단계). 프리셋 ID는 테스트 프리셋 (circle·line·sector)
 	Shared::TIMELINE_ACTION Make_SpawnHazard(uint32 iTimeMs, const char* pPresetId, Shared::MOVE_ANCHOR ePos, Shared::MOVE_ANCHOR eTarget)
 	{
-		return { iTimeMs, Shared::SPAWN_HAZARD_ACTION{ pPresetId, Shared::MOVE_TARGET{ ePos, {} }, Shared::MOVE_TARGET{ eTarget, {} }, Shared::VISIBLE_ALL } };
+		Shared::SPAWN_HAZARD_ACTION tSpawn{};
+		tSpawn.strPresetId = pPresetId;
+		tSpawn.tPos = Shared::MOVE_TARGET{ ePos, {} };
+		tSpawn.tTarget = Shared::MOVE_TARGET{ eTarget, {} };
+		return { iTimeMs, tSpawn };
+	}
+
+	// 추적 장판 예시 (tool-hazard 5단계). 출발점은 보스(Self) + 오프셋, 높이 0이면 마름모 없음
+	Shared::TIMELINE_ACTION Make_TrackHazard(uint32 iTimeMs, const char* pPresetId, Shared::HAZARD_TRACK eTrack,
+		Shared::VEC2 vSourceOffset, float fSourceHeight)
+	{
+		Shared::SPAWN_HAZARD_ACTION tSpawn{};
+		tSpawn.strPresetId = pPresetId;
+		tSpawn.tPos = Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::Self, {} };
+		tSpawn.tTarget = Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::Self, {} };
+		tSpawn.eTrack = eTrack;
+		tSpawn.tSource = Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::Self, vSourceOffset };
+		tSpawn.fSourceHeight = fSourceHeight;
+		return { iTimeMs, tSpawn };
+	}
+
+	// HZ_DIAMOND6: 6발, 출발점을 보스 둘레(반지름 60, 위쪽 반원 쪽부터)에 고르게
+	Shared::PATTERN_DATA Make_Diamond6()
+	{
+		Shared::PATTERN_DATA tData{ "HZ_DIAMOND6", 3500, {} };
+		constexpr int32 SHOT_COUNT = 6;
+		for (int32 i = 0; i < SHOT_COUNT; ++i)
+		{
+			const float fAngle = 2.f * Shared::PI * static_cast<float>(i) / static_cast<float>(SHOT_COUNT) - 0.5f * Shared::PI;
+			const Shared::VEC2 vOffset{ cosf(fAngle) * 60.f, sinf(fAngle) * 60.f };
+			tData.vecActions.push_back(Make_TrackHazard(static_cast<uint32>(i) * 200, "track", Shared::HAZARD_TRACK::Player, vOffset, 120.f));
+		}
+		return tData;
 	}
 
 	struct TIMELINE_EXAMPLE
@@ -124,6 +156,15 @@ namespace
 				Make_SpawnHazard(300, "circle", Shared::MOVE_ANCHOR::NearestPlayer, Shared::MOVE_ANCHOR::NearestPlayer),
 				Make_SpawnHazard(600, "circle", Shared::MOVE_ANCHOR::NearestPlayer, Shared::MOVE_ANCHOR::NearestPlayer) } };
 		} },
+		{ "HZ_TRACK_PLAYER", [] {
+			return Shared::PATTERN_DATA{ "HZ_TRACK_PLAYER", 2500,
+				{ Make_TrackHazard(0, "track", Shared::HAZARD_TRACK::Player, Shared::VEC2{ 0.f, -60.f }, 120.f) } };
+		} },
+		{ "HZ_TRACK_BOSS", [] {
+			return Shared::PATTERN_DATA{ "HZ_TRACK_BOSS", 2500,
+				{ Make_TrackHazard(0, "track_big", Shared::HAZARD_TRACK::Boss, Shared::VEC2{}, 0.f) } };
+		} },
+		{ "HZ_DIAMOND6", [] { return Make_Diamond6(); } },
 	};
 
 	std::string Format_Vec2(const Shared::VEC2& vValue)
@@ -176,6 +217,19 @@ namespace
 		tSector.fRadius = 100.f;
 		tSector.fHalfAngleDeg = 30.f;	// [임시] 테스트 그림 base_warning_sector가 반각 약 30도 (눌림을 편 값)
 		vecPresets.push_back(tSector);
+
+		// 5단계 추적 원: 1초 따라가다 고정, 2초에 터짐 (작업 문서 HZ_TRACK_PLAYER)
+		Shared::HAZARD_PRESET tTrack = fnMake("track", Shared::HAZARD_KIND::Circle);
+		tTrack.fRadius = 100.f;
+		tTrack.iWarnMs = 2000;
+		tTrack.iTrackMs = 1000;
+		tTrack.strVisualId = "circle";
+		vecPresets.push_back(tTrack);
+
+		Shared::HAZARD_PRESET tTrackBig = tTrack;	// HZ_TRACK_BOSS용 큰 원
+		tTrackBig.strId = "track_big";
+		tTrackBig.fRadius = 200.f;
+		vecPresets.push_back(tTrackBig);
 		return vecPresets;
 	}
 
@@ -227,6 +281,28 @@ namespace
 				return "HazardSpawned #" + std::to_string(tEvent.iId) + " " + tEvent.strPresetId + " " + Format_Vec2(tEvent.tGeometry.vCenter);
 			},
 			[](const Shared::HAZARD_CANCELLED_EVENT& tEvent) -> std::string { return "HazardCancelled #" + std::to_string(tEvent.iId); },
+			[](const Shared::PICKUP_SPAWNED_EVENT& tEvent) -> std::string {
+				return "PickupSpawned #" + std::to_string(tEvent.iId) + " " + tEvent.strPresetId + " " + Format_Vec2(tEvent.vPos)
+					+ " from " + std::to_string(tEvent.iSourceSlot);
+			},
+			[](const Shared::PICKUP_TAKEN_EVENT& tEvent) -> std::string {
+				return "PickupTaken #" + std::to_string(tEvent.iId) + " by " + std::to_string(tEvent.iSlot);
+			},
+			[](const Shared::PICKUP_EXPIRED_EVENT& tEvent) -> std::string { return "PickupExpired #" + std::to_string(tEvent.iId); },
+			[](const Shared::PLAYER_DRAINED_EVENT& tEvent) -> std::string {
+				char szText[64]{};
+				sprintf_s(szText, "Drained %u %.0f%%", static_cast<uint32>(tEvent.iSlot), tEvent.fHpPercent);
+				return szText;
+			},
+			[](const Shared::GIMMICK_GAUGE_EVENT& tEvent) -> std::string {
+				return "Gauge " + tEvent.strGimmickId + " " + std::to_string(tEvent.iValue) + "/" + std::to_string(tEvent.iMax);
+			},
+			[](const Shared::PLAYER_DEBUFF_EVENT& tEvent) -> std::string {
+				char szText[128]{};
+				sprintf_s(szText, "Debuff mask %u slow %.1f %ums mash %u", static_cast<uint32>(tEvent.iSlotMask), tEvent.fSlowRatio,
+					tEvent.iDurationMs, tEvent.iMashCount);
+				return szText;
+			},
 		}, tData);
 	}
 }
@@ -589,7 +665,14 @@ void CBossSimState::Drain_RoomEvents()
 			const Shared::CHazardTable* pTable = Get_HazardTable();
 			const Shared::COMPILED_HAZARD* pHazard = pTable ? pTable->Find(pSpawned->strPresetId) : nullptr;
 			if (nullptr != pHazard)
-				m_vecToolHazards.push_back(TOOL_HAZARD{ pSpawned->iId, pHazard, pSpawned->tGeometry, tEvent.iTick });
+			{
+				TOOL_HAZARD tHazard{ pSpawned->iId, pHazard, pSpawned->tGeometry, tEvent.iTick };
+				tHazard.eTrack = pSpawned->eTrack;
+				tHazard.iTrackSlot = pSpawned->iTrackSlot;
+				tHazard.vSourcePos = pSpawned->vSourcePos;
+				tHazard.fSourceHeight = pSpawned->fSourceHeight;
+				m_vecToolHazards.push_back(tHazard);
+			}
 		}
 		else if (const Shared::HAZARD_CANCELLED_EVENT* pCancelled = std::get_if<Shared::HAZARD_CANCELLED_EVENT>(&tEvent.data))
 		{
@@ -737,7 +820,8 @@ bool CBossSimState::Spawn_Boss()
 	if (!Build_BossData(tData))
 		return false;
 
-	std::unique_ptr<Shared::CBoss> pBoss = Shared::CBoss::Create(tData, m_tRegistry, Get_HazardTable(), m_pRoom->Get_TickMs(), m_tBossDesc.vSpawnPos, &m_strBossError);
+	std::unique_ptr<Shared::CBoss> pBoss = Shared::CBoss::Create(tData, m_tRegistry, Get_HazardTable(), nullptr,
+		m_pRoom->Get_TickMs(), m_tBossDesc.vSpawnPos, &m_strBossError);
 	if (!pBoss)
 		return false;
 
@@ -956,13 +1040,41 @@ size_t CBossSimState::Get_ToolHazardLiveCount() const
 		[](const TOOL_HAZARD& tHazard) { return tHazard.fCancelFade < 0.f; }));
 }
 
+void CBossSimState::Set_HazardDummyPos(Shared::VEC2 vPos)
+{
+	m_tHazardDummy.vFloorPos = vPos;
+	if (m_bSlot0FollowsDummy)
+		Set_PlayerPos(0, vPos);
+}
+
+Shared::VEC2 CBossSimState::Get_TrackTargetPos(const TOOL_HAZARD& tHazard) const
+{
+	switch (tHazard.eTrack)
+	{
+	case Shared::HAZARD_TRACK::Player:
+		if (tHazard.iTrackSlot < Shared::MAX_PLAYERS && m_arrSlotJoined[tHazard.iTrackSlot])
+			return m_arrPlayerPos[tHazard.iTrackSlot];
+		break;
+	case Shared::HAZARD_TRACK::Boss:
+		if (const Shared::CBoss* pBoss = Get_Boss())
+			return pBoss->Get_Pos();
+		break;
+	default:
+		break;
+	}
+	return tHazard.tGeometry.vCenter;
+}
+
 void CBossSimState::Update_ToolHazardsAfterStep()
 {
-	for (const TOOL_HAZARD& tHazard : m_vecToolHazards)
+	for (TOOL_HAZARD& tHazard : m_vecToolHazards)
 	{
 		if (tHazard.fCancelFade >= 0.f)
 			continue;
 		const uint32 iElapsed = Get_ToolHazardElapsed(tHazard);
+		// 추적: 대상 위치로 중심을 옮기다 추적 틱에 고정 (고정 위치는 툴 = 이 클라 화면 기준, D36). 판정은 옮긴 모양으로
+		if (Shared::HAZARD_TRACK::None != tHazard.eTrack)
+			tHazard.tGeometry.vCenter = Shared::Update_TrackedCenter(*tHazard.pHazard, tHazard.tTrackState, iElapsed, Get_TrackTargetPos(tHazard));
 		if (Shared::Is_HitByHazard(*tHazard.pHazard, tHazard.tGeometry, iElapsed, m_tHazardDummy))
 		{
 			++m_iRoomHitCount;

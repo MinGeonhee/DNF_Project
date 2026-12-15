@@ -115,6 +115,17 @@ namespace
 	constexpr ImU32			COLOR_HAZARD_OUTLINE	= IM_COL32(80, 255, 255, 255);	// 판정 외곽선 (SharedLib 상수 k)
 	constexpr ImU32			COLOR_HAZARD_CENTER		= IM_COL32(80, 255, 255, 160);
 	constexpr ImU32			COLOR_HAZARD_PROGRESS	= IM_COL32(230, 30, 30, 120);	// 진행 채움 (원작처럼 붉게 차오름)
+	constexpr ImU32			COLOR_HAZARD_TRACK		= IM_COL32(255, 170, 40, 255);	// 추적 안쪽 원 테두리
+	constexpr ImU32			COLOR_HAZARD_TRACK_FILL	= IM_COL32(255, 170, 40, 70);
+	constexpr ImU32			COLOR_PROJECTILE		= IM_COL32(235, 60, 160, 255);	// 마름모
+	constexpr ImU32			COLOR_PROJECTILE_SHADOW	= IM_COL32(0, 0, 0, 110);
+
+	// 알파 곱 (흐려짐용)
+	ImU32 Scale_Alpha(ImU32 iColor, float fAlpha)
+	{
+		const float fBase = static_cast<float>((iColor & IM_COL32_A_MASK) >> IM_COL32_A_SHIFT);
+		return (iColor & ~IM_COL32_A_MASK) | (static_cast<ImU32>(fBase * std::clamp(fAlpha, 0.f, 1.f)) << IM_COL32_A_SHIFT);
+	}
 	constexpr ImU32			COLOR_HAZARD_DUMMY_HIT	= IM_COL32(255, 70, 70, 255);	// 더미가 장판과 겹침
 	constexpr ImU32			COLOR_HAZARD_DUMMY_SAFE	= IM_COL32(80, 230, 80, 255);
 
@@ -988,7 +999,11 @@ void CSimulationTool::Draw_HazardPreview(ImDrawList* pDrawList) const
 	for (const TOOL_HAZARD& tHazard : m_tBossState.Get_ToolHazards())
 	{
 		const float fAlpha = tHazard.fCancelFade >= 0.f ? tHazard.fCancelFade / HAZARD_CANCEL_FADE_SEC : 1.f;
-		Draw_HazardShape(pDrawList, tHazard.tGeometry, *tHazard.pHazard, m_tBossState.Get_ToolHazardElapsed(tHazard), fAlpha);
+		const uint32 iElapsed = m_tBossState.Get_ToolHazardElapsed(tHazard);
+		Draw_HazardShape(pDrawList, tHazard.tGeometry, *tHazard.pHazard, iElapsed, fAlpha);
+		if (Shared::HAZARD_TRACK::None != tHazard.eTrack
+			&& Shared::HAZARD_PHASE::Finished != Shared::Get_HazardPhase(*tHazard.pHazard, iElapsed))
+			Draw_HazardTrack(pDrawList, tHazard, iElapsed, fAlpha);
 		if (tHazard.fCancelFade < 0.f)
 			bOverlap |= Shared::Is_OverlapHazard(tHazard.tGeometry, tDummy.vFloorPos, tDummy.fRadius);
 	}
@@ -1234,6 +1249,66 @@ void CSimulationTool::Draw_HazardProgress(ImDrawList* pDrawList, const Shared::H
 	}
 
 	pDrawList->Flags = eOldFlags;
+}
+
+void CSimulationTool::Draw_HazardTrack(ImDrawList* pDrawList, const TOOL_HAZARD& tHazard, uint32 iElapsed, float fAlpha) const
+{
+	const Shared::COMPILED_HAZARD& tCompiled = *tHazard.pHazard;
+
+	// 안쪽 원: 추적 진행만큼 모양을 줄여 그린다 (고정되면 꽉 참). 바깥 경고 채움은 Draw_HazardShape가 그린다
+	if (tCompiled.iTrackTicks > 0)
+	{
+		const float fTrack = (std::min)(static_cast<float>(iElapsed) / static_cast<float>(tCompiled.iTrackTicks), 1.f);
+		Shared::HAZARD_GEOMETRY tInner = tHazard.tGeometry;
+		tInner.fRadius *= fTrack;
+		tInner.fInnerRadius = (std::min)(tInner.fInnerRadius, tInner.fRadius);
+		tInner.vHalfSize = tInner.vHalfSize * fTrack;
+		if (fTrack > 0.f)
+		{
+			Draw_HazardProgress(pDrawList, tInner, 1.f, Scale_Alpha(COLOR_HAZARD_TRACK_FILL, fAlpha));
+			Draw_HazardOutline(pDrawList, tInner, Scale_Alpha(COLOR_HAZARD_TRACK, fAlpha));
+		}
+	}
+
+	// 마름모 (판정 없음). 높이 0이면 연출 없음
+	if (tHazard.fSourceHeight <= 0.f)
+		return;
+	const Shared::PROJECTILE_POSE tPose = Shared::Get_ProjectilePose(tCompiled, tHazard.vSourcePos, tHazard.fSourceHeight,
+		tHazard.tGeometry.vCenter, iElapsed);
+	if (iElapsed > tCompiled.iWarnTicks)
+		return;	// 도착한 뒤에는 그리지 않는다
+
+	// 높이는 화면 y에서 뺀다 (FORMAT.md 1절 posY − posZ). 배율은 월드 1px을 화면으로 옮긴 길이
+	const ImVec2 vFloor = World_To_Screen(tPose.vFloorPos);
+	const float fPixelScale = World_To_Screen(Shared::VEC2{ tPose.vFloorPos.fX + 1.f, tPose.vFloorPos.fY }).x - vFloor.x;
+	const ImVec2 vBody(vFloor.x, vFloor.y - tPose.fHeight * fPixelScale);
+
+	// 바라봄: 바닥 방향 끝점을 화면으로 옮겨 화면 각도를 구한다
+	const ImVec2 vAhead = World_To_Screen(tPose.vFloorPos + tPose.vFacing * 10.f);
+	float fDX = vAhead.x - vFloor.x;
+	float fDY = vAhead.y - vFloor.y;
+	const float fLength = sqrtf(fDX * fDX + fDY * fDY);
+	if (fLength > 0.001f)
+	{
+		fDX /= fLength;
+		fDY /= fLength;
+	}
+	else
+	{
+		fDX = 1.f;
+		fDY = 0.f;
+	}
+
+	// 길쭉한 마름모: 앞 14px, 뒤 10px, 옆 6px
+	const ImVec2 vSide(-fDY, fDX);
+	const ImVec2 arrPoints[4] = {
+		ImVec2(vBody.x + fDX * 14.f, vBody.y + fDY * 14.f),
+		ImVec2(vBody.x + vSide.x * 6.f, vBody.y + vSide.y * 6.f),
+		ImVec2(vBody.x - fDX * 10.f, vBody.y - fDY * 10.f),
+		ImVec2(vBody.x - vSide.x * 6.f, vBody.y - vSide.y * 6.f) };
+	pDrawList->AddEllipseFilled(vFloor, ImVec2(7.f, 3.f), Scale_Alpha(COLOR_PROJECTILE_SHADOW, fAlpha));
+	pDrawList->AddConvexPolyFilled(arrPoints, 4, Scale_Alpha(COLOR_PROJECTILE, fAlpha));
+	pDrawList->AddPolyline(arrPoints, 4, Scale_Alpha(IM_COL32(255, 255, 255, 200), fAlpha), ImDrawFlags_Closed, 1.f);
 }
 
 void CSimulationTool::Free()

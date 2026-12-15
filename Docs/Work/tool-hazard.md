@@ -16,6 +16,8 @@
 | 2 | 미리보기: Simulation 탭 "장판" 창. 프리셋을 골라 텍스처를 바닥처럼 눌러 그리기 (회전, 세로 k배), 진행도에 따라 프레임 넘김 | 완료 (2026-12-15, Debug·Release 빌드). 판정 외곽선도 같이 넣음. 화면 확인은 사용자 (확인 목록 2·4·5·8) |
 | 3 | 판정 겹쳐 보기: 판정 외곽선, 더미 판정 색, 텍스처 크기 대응표 기록 | 외곽선(2단계)·더미 색(4단계) 완료. 대응표만 남음 (사용자가 화면에서 맞춘 값 필요) |
 | 4 | 방 연결: 장판 표를 방·보스에 넘기고, 시간표에 장판 생성 액션, 방 이벤트 `HAZARD_SPAWNED`/`HAZARD_CANCELLED`로 그리기·판정 | 완료 (2026-12-15, Debug·Release 빌드). 더미 판정 색 포함. 실행·화면 확인은 사용자 (확인 목록 3·6·7·9~13) |
+| 5 | 추적 장판 + 마름모 연출 (SharedLib D1): 추적 원이 대상을 따라가다 고정, 마름모가 충돌 틱에 도착 | 완료 (2026-12-15, Debug·Release 빌드). `bf71f96`(D1~D3)만 작업 브랜치에 머지. 확인 14~17 Claude 확인 |
+| 6 | 줍기 물체 + 피우 기믹 (SharedLib D2·D3): 구슬 그리기, 더미 줍기 신청, 게이지·둔화 이벤트 표시 | 대기 (SharedLib D 머지 후) |
 
 단계마다 멈추고 보고한다 (CLAUDE.md 5절).
 
@@ -209,6 +211,79 @@
 | 12 | 표 없이(nullptr) 장판 패턴 보스 소환 | 생성 실패 메시지 표시 | Claude 확인: line 반폭 0으로 표 생성 실패 → 소환 시 `CBoss::Create Failed, hazard preset not found ...` 표시 |
 | 13 | HZ_MULTI 재생 중 방 목록 수 / 툴 목록 수 | 항상 같다 | Claude 확인: 1/1 → 3/3 → 1/1 → 0/0 |
 
+## 5단계: 추적 장판 + 마름모 (SharedLib D1, 2026-12-15 `bj/feature/shared` 기준)
+
+선행 조건: SharedLib D(추적 장판, 줍기 물체, 피우 기믹)가 `bj/develop`에 머지된 뒤 `git merge bj/develop`. 머지는 사용자가 한다. 머지 전이면 멈추고 보고.
+
+**SharedLib 쪽 바뀐 것**
+- **`CBoss::Create(tData, tRegistry, pHazards, pPickups, iTickMs, vSpawnPos, pOutError)`** — 네 번째에 줍기 표가 들어왔다 (6단계). 장판만 쓰면 nullptr. **방(`ROOM_DESC::pPickups`)과 같은 포인터**.
+- `HAZARD_PRESET::iTrackMs` (0 = 고정, ≤ `iWarnMs`, Circle·Ring·Box만), `COMPILED_HAZARD::iTrackTicks`.
+- `SPAWN_HAZARD_ACTION`에 `eTrack`(`HAZARD_TRACK::None / Player / Boss`), `tSource`(마름모 출발점 `MOVE_TARGET`), `fSourceHeight`. `Player` = 가장 가까운 참가자, 참가자가 없으면 `LOG_EVENT "spawn hazard skipped, no track target"`.
+- `HAZARD_SPAWNED_EVENT`에 `eTrack`, `iTrackSlot`, `vSourcePos`, `fSourceHeight`.
+- 클라·툴용 함수 (`HazardData.h`):
+  - `HAZARD_TRACK_STATE` + `Update_TrackedCenter(장판, 상태, 경과, 대상 위치)` → 이번 틱 중심. 추적 틱에 고정되고 이후 고정 위치를 돌려준다.
+  - `Get_ProjectilePose(장판, 출발점, 출발 높이, 현재 중심, 경과)` → `{바닥 위치, 높이, 바라봄}`. 추적 중엔 출발점 공중, 고정 뒤엔 충돌 틱(`iWarnTicks`)에 정확히 도착.
+- 설계 근거: 결정 D36 (고정 위치는 각 클라가 자기 화면 기준. 서버가 정하면 핑만큼 튄다).
+
+**툴 구성**
+- 4단계 이벤트 목록의 장판마다 `HAZARD_TRACK_STATE`를 둔다. 매 틱: 대상 위치 = `eTrack`이 `Player`면 그 슬롯의 더미(툴 입력) 위치, `Boss`면 `CBoss::Get_Pos()`, `None`이면 생성 위치. `Update_TrackedCenter` 결과를 `tGeometry.vCenter`에 넣고 그리기·판정 (판정 함수는 그대로).
+- 바닥 원 두 개 표시: 안쪽 = 추적 진행(경과 / `iTrackTicks`), 바깥 = 경고 진행(기존 채움). 고정되면 안쪽은 꽉 찬 상태.
+- 마름모: `Get_ProjectilePose`로 그린다. 높이는 화면 y에서 빼서(FORMAT.md 1절 `posY − posZ`) 그리고, 바닥에 그림자 점. 그림은 미궁 피우 `attackprojectile` 계열이 있으면 쓰고, 없으면 마름모 도형. 회전은 `vFacing`을 화면으로 옮긴 각도.
+- 장판 예시 추가: `HZ_TRACK_PLAYER`(0ms 추적 원 `Player`, 출발 `Self`+(0,−60) 높이 120, 프리셋 추적 1000ms·경고 2000ms), `HZ_TRACK_BOSS`(0ms 큰 원 `Boss`), `HZ_DIAMOND6`(0·200·…·1000ms 6발, 출발 오프셋 6개를 보스 둘레에 고르게).
+
+**구현 메모 (2026-12-15)**
+- 툴 목록 장판(`TOOL_HAZARD`)에 `eTrack`·`iTrackSlot`·`HAZARD_TRACK_STATE`·출발점·높이를 둔다. 방 Step 뒤 판정 전에 `Update_TrackedCenter`로 중심을 옮긴다 (판정·그리기 모두 옮긴 모양).
+- 추적 대상 위치: `Player` = 그 슬롯 플레이어 위치(참가 중일 때), `Boss` = `CBoss::Get_Pos()`, 그 외 = 지금 중심.
+- 방 이벤트 창에 "슬롯 0 = Simulation 더미" 체크: 켜면 슬롯 0 위치가 더미를 따라간다 (추적 대상과 HIT 판정 대상이 같아진다).
+- 안쪽 원: 모양을 추적 진행만큼 줄여 주황 반투명 + 테두리. 바깥은 기존 붉은 진행 채움.
+- 마름모: 그림 대신 도형(길쭉한 마름모 + 바닥 그림자). **출발 높이 0이면 그리지 않는다** (HZ_TRACK_BOSS). 도착(경고 틱) 뒤에는 지운다.
+- 프리셋 추가: `track`(원 100, 경고 2000, 추적 1000), `track_big`(원 200). 프리셋 표에 "추적ms" 열 (원·고리·사각형만).
+- 시간표 장판 생성 액션에 추적 콤보(고정/플레이어/보스)·출발 앵커·높이.
+- `CBoss::Create`의 줍기 표 인자는 5단계에선 nullptr (6단계에서 연결).
+
+**확인 목록 추가**
+
+| # | 시나리오 | 기대 결과 | 결과 |
+|---|---|---|---|
+| 14 | HZ_TRACK_PLAYER, 더미(슬롯 0)를 움직이며 | 안쪽 원이 차는 동안 원이 더미를 따라오고, 다 차면(31틱) 그 자리에 멈춤 | Claude 확인: 추적 중 더미를 옮기자 원이 따라옴, 고정 뒤에는 그 자리 |
+| 15 | 14번 | 마름모가 31틱까지 보스 위 공중에서 원을 바라보다 날아가, 바깥 원이 다 차는 61틱에 원 중심에 도착 | Claude 확인: 공중 대기 → 비행 중 모습 확인. 도착 틱은 SharedLib `Get_ProjectilePose` 계산 (화면으로 틱 단위 확인은 안 함) |
+| 16 | 14번, 고정 뒤 더미가 원 밖으로 피함 | 61틱 HIT 없음 / 안 피하면 HIT | Claude 확인: 피한 #1은 HIT 없음, 가만히 있던 #2·#3은 `HIT (경과 61틱)` |
+| 17 | HZ_TRACK_BOSS | 원이 보스를 따라감 | Claude 확인: 보스가 움직여야 보이므로 시간표에 추적(Chase v300) 한 줄을 더해 확인. 큰 원이 보스를 따라감, 91틱 HIT (경과 61) |
+
+## 6단계: 줍기 물체 + 피우 기믹 (SharedLib D2·D3)
+
+**SharedLib 쪽 바뀐 것**
+- 줍기 프리셋 표 `CPickupTable::Create(vector<PICKUP_PRESET>, iTickMs, pErr)` (`PickupData.h`). `PICKUP_PRESET{strId, fRadius(정규화), iLifeMs(0 = 무제한), eEffect(None/HealPercent/Barrier), fEffectValue, fFloatHeight, strVisualId}`.
+- `ROOM_DESC::pPickups`(nullptr 허용 → 생성 요청 거부 + 로그), `ROOM_DESC::iClaimGraceMs`(기본 150).
+- **줍기는 신청 방식 (결정 D37)**: 감지는 클라(툴은 더미), 확정은 방.
+  - `PLAYER_INPUT::iPickupClaimId`(0 = 없음), `PLAYER_INPUT::iInputTick`(방 틱 단위, 툴은 `Get_Tick()`).
+  - 감지 함수: `Is_TouchingPickup(프리셋, 물체 위치, 더미 위치, 더미 반지름)`. 겹치면 그 ID를 신청에 넣는다. 서버 쪽 겹침 검사는 없다.
+  - 방: `Step` 맨 앞에서 참가자 신청을 슬롯 순서로 `Try_Pickup`. 같은 Step이면 낮은 슬롯이 가진다. 신청 틱이 수명 안이어야 승인 (도착이 늦어도 여유 시간 안이면 승인).
+  - `Spawn_Pickup(PICKUP_SPAWN_REQUEST)` 공개 (툴에서 직접 띄우기 가능), `Get_Pickups()`.
+- 이벤트: `PICKUP_SPAWNED{iId, strPresetId, vPos, iSourceSlot, iVisibleMask}`, `PICKUP_TAKEN{iId, iSlot}`, `PICKUP_EXPIRED{iId}`(수명 + 여유 시간 뒤), `PLAYER_DRAINED{iSlot, fHpPercent}`, `GIMMICK_GAUGE{strGimmickId, iValue, iMax}`, `PLAYER_DEBUFF{iSlotMask, fSlowRatio, iDurationMs, iMashCount}`.
+- 피우 기믹 (`BOSS_DATA::optPainGimmick`, `PAIN_GIMMICK_DATA`): 첫 흡수 `iFirstDelayMs` 뒤, 이후 `iIntervalMs`마다 참가자마다 `PLAYER_DRAINED` + 구슬(그 플레이어에서 정규화 거리 `fScatterMin~Max`, 막힌 칸 피함). 못 주운 구슬마다 게이지 +1(`GIMMICK_GAUGE "pain"`), `iMaxGauge`에 닿으면 `PLAYER_DEBUFF`(참가자 전원) 후 0. 표에 구슬 프리셋이 없으면 `CBoss::Create` 실패.
+- 설계 근거: D37(감지와 확정), D38(줍기 물체 3층, 방 → 보스 알림).
+
+**머지하면 컴파일 오류가 나는 곳 (정상)**: `CBoss::Create` 호출(인자 하나 추가), `Describe_RoomEvent`(이벤트 6개). 나머지를 받는 람다를 두지 않는다.
+
+**툴 구성**
+- 줍기 표: 툴 기본값 `blood_orb`(반지름 20, 수명 3000ms, HealPercent 10, 높이 40). 방과 보스에 같은 포인터.
+- 보스 창: "피우 기믹" 체크 + `PAIN_GIMMICK_DATA` 입력 (기본: 첫 1000ms, 주기 6000ms, 10%, `blood_orb`, 흩어짐 40~90, 게이지 3, 둔화 0.5, 5000ms, 연타 20).
+- 구슬 그리기: 이벤트로 툴 목록. 떨어진 자리 위 `fFloatHeight` 높이에 구슬, 바닥에 수명 원(받은 순간부터 내 시계로, 가운데부터 차오름). 생성 때 `iSourceSlot` 더미 위치에서 떨어진 자리까지 0.3초 포물선 (연출만).
+- 더미 줍기: 매 틱 `Is_TouchingPickup`으로 겹친 첫 구슬 ID를 그 슬롯 `PLAYER_INPUT::iPickupClaimId`에, `iInputTick = Get_Tick()`. 체크박스 "더미 자동 줍기"(끄면 피하기 확인용).
+- 표시: 슬롯별 HP(툴 가상값 100에서 `PLAYER_DRAINED`면 빼고 `PICKUP_TAKEN`이 내 슬롯이면 프리셋 효과만큼 더함), "스며드는 고통" 게이지(`GIMMICK_GAUGE`), 둔화 표시(`PLAYER_DEBUFF` 남은 시간). 연타는 표시만 (플레이어 상태는 팀원 영역).
+- 이벤트 로그 문자열: `PickupSpawned #2 blood_orb (530.0, 140.0) from 0`, `PickupTaken #2 by 0`, `PickupExpired #2`, `Drained 0 10%`, `Gauge pain 2/3`, `Debuff mask 3 slow 0.5 5000ms mash 20`.
+
+**확인 목록 추가**
+
+| # | 시나리오 | 기대 결과 | 결과 |
+|---|---|---|---|
+| 18 | 피우 기믹 켬, 슬롯 0·1 참가, 자동 줍기 끔 | 31틱에 `Drained 0`, `Drained 1`, 구슬 2개가 각 더미 둘레 40~90에 떨어짐 | |
+| 19 | 18번 그대로 | 구슬 수명 끝 + 여유(31 + 91 + 5틱)에 `PickupExpired` 2개 → 다음 틱 게이지 1, 2. 다음 주기에 3 → `Debuff mask 3` → 게이지 0 | |
+| 20 | 자동 줍기 켬 | `PickupTaken`, HP 회복, 게이지 안 오름 | |
+| 21 | 슬롯 0·1 더미를 같은 구슬 위에 | `PickupTaken by 0` 하나만 | |
+| 22 | 같은 시드로 두 번 | 구슬 떨어지는 자리가 같다 | |
+
 ## SharedLib 요청 (사용자가 작성)
 
 1. (완료 2026-12-15) `FloorSpace.h`에 역변환: `inline VEC2 From_FloorSpace(VEC2 vFloorDiff) { return { vFloorDiff.fX, vFloorDiff.fY * FLOOR_DEPTH_SCALE }; }` — 툴이 판정 외곽선을 월드로 되돌릴 때 같은 k를 쓰게 한다.
@@ -223,8 +298,8 @@
 | 1 | 1단계 표의 IMG 전부 내보내기 | 실패 없음. Animation 탭에서 프레임이 깨지지 않음 | |
 | 2 | Circle R 100, k = 상수 | 텍스처가 세로로 눌린 타원으로 보이고, 판정 외곽선과 텍스처 가장자리가 겹친다 (텍스처 반지름 조정 후) | Claude 확인(2026-12-15): 눌린 타원, 바탕 원판이 외곽선 안에 맞음 (임시 크기) |
 | 3 | 2번에서 더미를 중심에서 위로 (0, 30) → (0, 40) | k 0.3이면 정규화 100·133 → 더미 반지름 10에서 앞은 겹침, 뒤는 아님 | Claude 확인(2026-12-15): 30 겹침(빨강), 40 아님(초록) |
-| 4 | Line (0,0)→(200,100), 반폭 20 | 화면에서 기울어진 띠. 더미를 띠 옆 가장자리에 대면 외곽선에서 색이 바뀐다 | |
+| 4 | Line (0,0)→(200,100), 반폭 20 | 화면에서 기울어진 띠. 더미를 띠 옆 가장자리에 대면 외곽선에서 색이 바뀐다 | Claude 확인(2026-12-15, 가로 띠로): 더미 중심에서 띠 축까지 8 → 겹침, 12 → 아님 (경계 9 = (20+10)×0.3) |
 | 5 | Sector 반각 90 (반원), 방향을 바꿔 가며 | `half_n` 그림과 외곽선이 같이 돈다 | Claude 확인: `half_n`이 외곽선 반원 안에 맞음 |
 | 6 | Ring 40~100, 더미를 가운데 | 겹침 아님 (안전지대) | Claude 확인: 겹침 아님 |
 | 7 | 경고 1000ms, 활성 0, 재생 | 31틱에 HIT 한 번, 32틱부터 그리지 않음 | Claude 확인: HIT 1회 (마지막 31틱), 32틱 Finished |
-| 8 | k 슬라이더 0.5 | "그리기 k ≠ 판정 k" 표시, 그림과 외곽선이 어긋난다 | |
+| 8 | k 슬라이더 0.5 | "그리기 k ≠ 판정 k" 표시, 그림과 외곽선이 어긋난다 | Claude 확인: "그리기 k ≠ 판정 k (0.300): 그림과 외곽선이 일부러 어긋난다" 표시 |

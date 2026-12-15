@@ -363,8 +363,15 @@ namespace
 		case 2:		return Shared::CHASE_ACTION{ 300.f, 0.f, 0 };
 		case 3:		return Shared::MOVE_TO_ACTION{ Shared::MOVE_TARGET{}, 200.f, 0 };
 		case 4:		return Shared::STOP_MOVE_ACTION{};
-		case 5:		return Shared::SPAWN_HAZARD_ACTION{ "circle", Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::Self, {} },
-						Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::NearestPlayer, {} }, Shared::VISIBLE_ALL };
+		case 5:
+		{
+			Shared::SPAWN_HAZARD_ACTION tSpawn{};
+			tSpawn.strPresetId = "circle";
+			tSpawn.tPos = Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::Self, {} };
+			tSpawn.tTarget = Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::NearestPlayer, {} };
+			tSpawn.tSource = Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::Self, {} };
+			return tSpawn;
+		}
 		default:	return Shared::LOG_ACTION{ "새 액션" };
 		}
 	}
@@ -472,6 +479,24 @@ namespace
 				ImGui::PushID("Target");
 				bChanged |= Edit_MoveTarget(tAction.tTarget, fFont);
 				ImGui::PopID();
+
+				// 5단계 추적: 추적이면 위치 대신 대상 위치에서 시작한다. 출발점·높이는 마름모 연출 (높이 0 = 없음)
+				constexpr const char* TRACK_NAMES[] = { "고정", "플레이어", "보스" };
+				int32 iTrack = static_cast<int32>(tAction.eTrack);
+				ImGui::SetNextItemWidth(fFont * 5.f);
+				if (ImGui::Combo("추적##Track", &iTrack, TRACK_NAMES, static_cast<int32>(std::size(TRACK_NAMES))))
+				{
+					tAction.eTrack = static_cast<Shared::HAZARD_TRACK>(iTrack);
+					bChanged = true;
+				}
+				ImGui::SameLine();
+				ImGui::TextUnformatted("출발");
+				ImGui::SameLine();
+				ImGui::PushID("Source");
+				bChanged |= Edit_MoveTarget(tAction.tSource, fFont);
+				ImGui::PopID();
+				ImGui::SameLine();
+				bChanged |= Edit_Speed("높이##Source", tAction.fSourceHeight, fFont);
 				return bChanged;
 			}
 			else
@@ -846,6 +871,11 @@ namespace
 			ImGui::PopID();
 		}
 
+		bool bFollow = rState.Is_Slot0FollowsDummy();
+		if (ImGui::Checkbox("슬롯 0 = Simulation 더미", &bFollow))
+			rState.Set_Slot0FollowsDummy(bFollow);
+		ImGui::SetItemTooltip("켜면 슬롯 0 위치가 더미(DUMMY 모드 클릭·WASD)를 따라간다. 추적 장판 대상과 HIT 판정 대상이 같아진다");
+
 		if (ImGui::Button("한 틱##Room"))
 			rState.Step_Room();
 		ImGui::SameLine();
@@ -1044,7 +1074,7 @@ namespace
 		std::vector<Shared::HAZARD_PRESET> vecCopy = rState.Get_HazardPresets();
 		bool bChanged = false;
 		const ImGuiTableFlags eFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
-		if (ImGui::BeginTable("##HazardPresets", 6, eFlags))
+		if (ImGui::BeginTable("##HazardPresets", 7, eFlags))
 		{
 			ImGui::TableSetupColumn("보기");
 			ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed, fFont * 6.f);
@@ -1052,6 +1082,7 @@ namespace
 			ImGui::TableSetupColumn("크기 (정규화 공간)");
 			ImGui::TableSetupColumn("경고ms", ImGuiTableColumnFlags_WidthFixed, fFont * 4.f);
 			ImGui::TableSetupColumn("활성ms", ImGuiTableColumnFlags_WidthFixed, fFont * 4.f);
+			ImGui::TableSetupColumn("추적ms", ImGuiTableColumnFlags_WidthFixed, fFont * 4.f);
 			ImGui::TableHeadersRow();
 
 			for (size_t i = 0; i < vecCopy.size(); ++i)
@@ -1077,6 +1108,12 @@ namespace
 				bChanged |= Drag_Ms("##Warn", tPreset.iWarnMs, -FLT_MIN);
 				ImGui::TableNextColumn();
 				bChanged |= Drag_Ms("##Active", tPreset.iActiveMs, -FLT_MIN);
+				// 추적은 원·고리·사각형만 (값 검사는 표가 한다: 경고 이하)
+				ImGui::TableNextColumn();
+				if (Shared::HAZARD_KIND::Line == tPreset.eKind || Shared::HAZARD_KIND::Sector == tPreset.eKind)
+					ImGui::TextDisabled("-");
+				else
+					bChanged |= Drag_Ms("##Track", tPreset.iTrackMs, -FLT_MIN);
 
 				ImGui::PopID();
 			}
@@ -1204,6 +1241,14 @@ namespace
 			const uint32 iElapsed = rState.Get_ToolHazardElapsed(tHazard);
 			ImGui::BulletText("#%u %s  경과 %u틱  %s%s", tHazard.iId, tHazard.pHazard->tData.strId.c_str(), iElapsed,
 				Get_HazardPhaseName(Shared::Get_HazardPhase(*tHazard.pHazard, iElapsed)), tHazard.fCancelFade >= 0.f ? " (취소됨)" : "");
+			if (Shared::HAZARD_TRACK::None != tHazard.eTrack)
+			{
+				ImGui::SameLine();
+				ImGui::TextDisabled("추적 %s%s", Shared::HAZARD_TRACK::Player == tHazard.eTrack ? "플레이어 " : "보스",
+					Shared::HAZARD_TRACK::Player == tHazard.eTrack ? std::to_string(tHazard.iTrackSlot).c_str() : "");
+				ImGui::SameLine();
+				ImGui::TextDisabled(tHazard.tTrackState.vLockedCenter.has_value() ? "(고정)" : "(따라가는 중)");
+			}
 		}
 	}
 
