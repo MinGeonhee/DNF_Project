@@ -119,6 +119,9 @@ namespace
 	constexpr ImU32			COLOR_HAZARD_TRACK_FILL	= IM_COL32(255, 170, 40, 70);
 	constexpr ImU32			COLOR_PROJECTILE		= IM_COL32(235, 60, 160, 255);	// 마름모
 	constexpr ImU32			COLOR_PROJECTILE_SHADOW	= IM_COL32(0, 0, 0, 110);
+	constexpr ImU32			COLOR_PICKUP_ORB		= IM_COL32(200, 20, 50, 255);	// 피우 구슬
+	constexpr ImU32			COLOR_PICKUP_RANGE		= IM_COL32(255, 120, 140, 200);	// 줍는 거리 테두리
+	constexpr ImU32			COLOR_PICKUP_LIFE		= IM_COL32(200, 20, 50, 90);	// 수명 원 (가운데부터 차오름)
 
 	// 알파 곱 (흐려짐용)
 	ImU32 Scale_Alpha(ImU32 iColor, float fAlpha)
@@ -602,6 +605,8 @@ void CSimulationTool::Draw_BossRoom(ImDrawList* pDrawList) const
 		sprintf_s(szSlot, "%u", static_cast<uint32>(iSlot));
 		pDrawList->AddText(ImVec2(vPos.x + 8.f, vPos.y - 16.f), COLOR_SLOTS[iSlot], szSlot);
 	}
+
+	Draw_ToolPickups(pDrawList);
 
 	const Shared::CBoss* pBoss = m_tBossState.Get_Boss();
 	if (!pBoss)
@@ -1249,6 +1254,40 @@ void CSimulationTool::Draw_HazardProgress(ImDrawList* pDrawList, const Shared::H
 	}
 
 	pDrawList->Flags = eOldFlags;
+}
+
+void CSimulationTool::Draw_ToolPickups(ImDrawList* pDrawList) const
+{
+	for (const TOOL_PICKUP& tPickup : m_tBossState.Get_ToolPickups())
+	{
+		const Shared::PICKUP_PRESET& tPreset = tPickup.pPreset->tData;
+
+		// 바닥 판정 원: 장판 외곽선과 같은 정규화 공간 원
+		Shared::HAZARD_GEOMETRY tRange{};
+		tRange.eShape = Shared::HAZARD_SHAPE::Circle;
+		tRange.vCenter = tPickup.vPos;
+		tRange.fRadius = (std::max)(tPreset.fRadius, 1.f);
+		Draw_HazardOutline(pDrawList, tRange, COLOR_PICKUP_RANGE);
+		if (tPickup.pPreset->iLifeTicks > 0)
+		{
+			const float fLife = (std::min)(static_cast<float>(m_tBossState.Get_ToolPickupElapsed(tPickup))
+				/ static_cast<float>(tPickup.pPreset->iLifeTicks), 1.f);
+			Draw_HazardProgress(pDrawList, tRange, fLife, COLOR_PICKUP_LIFE);
+		}
+
+		// 구슬: 생성 직후엔 슬롯 위치 → 떨어진 자리 포물선 (연출만), 그 뒤엔 떨어진 자리 위 fFloatHeight
+		const float fT = PICKUP_FLIGHT_SEC > 0.f ? tPickup.fFlightSec / PICKUP_FLIGHT_SEC : 1.f;
+		const Shared::VEC2 vFloor = tPickup.vSourcePos + (tPickup.vPos - tPickup.vSourcePos) * fT;
+		const float fArc = 4.f * fT * (1.f - fT) * 60.f;	// 포물선 꼭대기 60
+		const float fHeight = tPreset.fFloatHeight * fT + fArc;
+
+		const ImVec2 vFloorScreen = World_To_Screen(vFloor);
+		const float fPixelScale = World_To_Screen(Shared::VEC2{ vFloor.fX + 1.f, vFloor.fY }).x - vFloorScreen.x;
+		const ImVec2 vOrb(vFloorScreen.x, vFloorScreen.y - fHeight * fPixelScale);
+		pDrawList->AddEllipseFilled(vFloorScreen, ImVec2(5.f, 2.f), COLOR_PROJECTILE_SHADOW);
+		pDrawList->AddCircleFilled(vOrb, 5.f, COLOR_PICKUP_ORB);
+		pDrawList->AddCircle(vOrb, 5.f, IM_COL32(255, 200, 210, 220), 0, 1.f);
+	}
 }
 
 void CSimulationTool::Draw_HazardTrack(ImDrawList* pDrawList, const TOOL_HAZARD& tHazard, uint32 iElapsed, float fAlpha) const

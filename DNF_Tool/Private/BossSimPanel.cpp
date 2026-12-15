@@ -983,6 +983,101 @@ namespace
 			rState.Set_BossHpRatio(fHpRatio);
 	}
 
+	// tool-hazard 6단계: 피우 기믹 입력(다음 소환에서 반영), 더미 자동 줍기, 슬롯별 HP·게이지·둔화 표시
+	void Draw_RoomPainSection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("줍기 물체 · 피우 기믹");
+		const float fFont = ImGui::GetFontSize();
+
+		if (!rState.Get_PickupTableError().empty())
+			ImGui::TextColored(ImColor(COLOR_ERROR_TEXT), "줍기 표 생성 실패: %s", rState.Get_PickupTableError().c_str());
+		else
+			ImGui::TextDisabled("줍기 표 [임시]: blood_orb (반지름 20, 수명 3000ms, 회복 10%%, 높이 40)");
+
+		bool bAuto = rState.Is_AutoPickup();
+		if (ImGui::Checkbox("더미 자동 줍기", &bAuto))
+			rState.Set_AutoPickup(bAuto);
+		ImGui::SetItemTooltip("켜면 매 틱 참가 슬롯 위치와 겹친 첫 구슬을 줍기 신청에 넣는다 (반지름 = 장판 창 판정 더미 반지름). 끄면 피하기 확인용");
+		ImGui::SameLine();
+		const size_t iRoomCount = rState.Get_RoomPickupCount();
+		const size_t iToolCount = rState.Get_ToolPickups().size();
+		ImGui::Text("방 목록 %zu / 툴 목록 %zu", iRoomCount, iToolCount);
+
+		bool bPain = rState.Is_PainGimmickOn();
+		if (ImGui::Checkbox("피우 기믹 (다음 소환부터)", &bPain))
+			rState.Set_PainGimmickOn(bPain);
+		if (bPain)
+		{
+			Shared::PAIN_GIMMICK_DATA tData = rState.Get_PainGimmick();
+			bool bChanged = false;
+			auto fnMs = [fFont](const char* pLabel, uint32& iMs)
+			{
+				int32 iValue = static_cast<int32>(iMs);
+				ImGui::SetNextItemWidth(fFont * 4.f);
+				if (!ImGui::DragInt(pLabel, &iValue, 10.f, 0, 600000))
+					return false;
+				iMs = static_cast<uint32>((std::max)(iValue, 0));
+				return true;
+			};
+			auto fnFloat = [fFont](const char* pLabel, float& fValue, const char* pFormat)
+			{
+				ImGui::SetNextItemWidth(fFont * 4.f);
+				return ImGui::DragFloat(pLabel, &fValue, 0.5f, 0.f, 0.f, pFormat);
+			};
+			ImGui::Indent(fFont);
+			bChanged |= fnMs("첫ms", tData.iFirstDelayMs);
+			ImGui::SameLine();
+			bChanged |= fnMs("주기ms", tData.iIntervalMs);
+			ImGui::SameLine();
+			bChanged |= fnFloat("흡수%", tData.fDrainPercent, "%.0f");
+			ImGui::SameLine();
+			bChanged |= Input_String("##Orb", tData.strOrbPresetId, fFont * 6.f);
+			bChanged |= fnFloat("흩어짐 최소", tData.fScatterMin, "%.0f");
+			ImGui::SameLine();
+			bChanged |= fnFloat("최대", tData.fScatterMax, "%.0f");
+			ImGui::SameLine();
+			int32 iGauge = static_cast<int32>(tData.iMaxGauge);
+			ImGui::SetNextItemWidth(fFont * 3.f);
+			if (ImGui::DragInt("게이지", &iGauge, 0.1f, 0, 100))
+			{
+				tData.iMaxGauge = static_cast<uint32>((std::max)(iGauge, 0));
+				bChanged = true;
+			}
+			bChanged |= fnFloat("둔화", tData.fSlowRatio, "%.2f");
+			ImGui::SameLine();
+			bChanged |= fnMs("둔화ms", tData.iDebuffMs);
+			ImGui::SameLine();
+			int32 iMash = static_cast<int32>(tData.iMashCount);
+			ImGui::SetNextItemWidth(fFont * 3.f);
+			if (ImGui::DragInt("연타", &iMash, 0.1f, 0, 1000))
+			{
+				tData.iMashCount = static_cast<uint32>((std::max)(iMash, 0));
+				bChanged = true;
+			}
+			ImGui::Unindent(fFont);
+			if (bChanged)
+				rState.Set_PainGimmick(tData);
+		}
+
+		// 표시 (툴 가상값. 실제 반영은 플레이어 쪽 = 팀원 영역)
+		const uint32 iNowTick = rState.Get_RoomTick();
+		for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+		{
+			if (!rState.Is_SlotJoined(iSlot))
+				continue;
+			const TOOL_SLOT_STATUS& tStatus = rState.Get_SlotStatus(iSlot);
+			ImGui::Text("슬롯 %u HP %.0f%%", static_cast<uint32>(iSlot), tStatus.fHpPercent);
+			if (tStatus.iDebuffEndTick > iNowTick)
+			{
+				ImGui::SameLine();
+				ImGui::TextColored(ImColor(COLOR_WARN_TEXT), "둔화 x%.2f 남은 %u틱 (연타 %u)", tStatus.fSlowRatio,
+					tStatus.iDebuffEndTick - iNowTick, tStatus.iMashCount);
+			}
+		}
+		if (rState.Get_PainGaugeMax() > 0)
+			ImGui::Text("스며드는 고통 %u / %u", rState.Get_PainGauge(), rState.Get_PainGaugeMax());
+	}
+
 	void Draw_RoomLogSection(CBossSimState& rState)
 	{
 		ImGui::SeparatorText("이벤트 (최근 것이 위)");
@@ -1367,6 +1462,7 @@ void Tool::Draw_RoomEventWindow(const char* pWindowName, CBossSimState& rState)
 		Draw_RoomCreateSection(rState);
 		Draw_RoomControlSection(rState);
 		Draw_RoomBossSection(rState);
+		Draw_RoomPainSection(rState);
 		Draw_RoomLogSection(rState);
 	}
 	ImGui::End();

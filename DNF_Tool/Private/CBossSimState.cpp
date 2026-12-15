@@ -233,6 +233,20 @@ namespace
 		return vecPresets;
 	}
 
+	// tool-hazard 6단계 [임시] 줍기 프리셋: 피우 구슬 하나 (작업 문서 6단계 툴 기본값)
+	std::vector<Shared::PICKUP_PRESET> Make_DefaultPickupPresets()
+	{
+		Shared::PICKUP_PRESET tOrb{};
+		tOrb.strId = "blood_orb";
+		tOrb.fRadius = 20.f;
+		tOrb.iLifeMs = 3000;
+		tOrb.eEffect = Shared::PICKUP_EFFECT::HealPercent;
+		tOrb.fEffectValue = 10.f;
+		tOrb.fFloatHeight = 40.f;
+		tOrb.strVisualId = "blood_orb";
+		return { tOrb };
+	}
+
 	// std::visit용: 람다 여러 개를 오버로드 하나로 묶는다
 	template<typename... Ts>
 	struct OVERLOADED : Ts... { using Ts::operator()...; };
@@ -554,6 +568,11 @@ bool CBossSimState::Create_Room()
 	m_vecToolHazards.clear();
 	m_iLastRoomStepTick = 0;
 	m_iRoomHitCount = 0;
+	m_vecToolPickups.clear();
+	m_arrPickupClaim.fill(0);
+	m_arrSlotStatus.fill(TOOL_SLOT_STATUS{});
+	m_iPainGauge = 0;
+	m_iPainGaugeMax = 0;
 	// 방이 보스를 들고 있으므로 방을 바꾸면 보스 관련 기록도 버린다
 	m_pBossForHp = nullptr;
 	m_strBossError.clear();
@@ -570,6 +589,7 @@ bool CBossSimState::Create_Room()
 	tDesc.iSeed = m_iRoomSeed;
 	tDesc.pGrid = m_pGrid;
 	tDesc.pHazards = Get_HazardTable();		// 없으면 방이 장판 요청을 거부한다
+	tDesc.pPickups = Get_PickupTable();		// 없으면 방이 줍기 물체 요청을 거부한다
 
 	m_strRoomError.clear();
 	m_pRoom = Shared::CRoom::Create(tDesc, &m_strRoomError);
@@ -597,6 +617,8 @@ void CBossSimState::Step_Room()
 {
 	if (!m_pRoom)
 		return;
+	// 줍기 신청은 입력이라 Step 전에 넣는다 (방이 Step 맨 앞에서 처리)
+	Claim_TouchingPickups();
 	m_pRoom->Step();
 	m_iLastRoomStepTick = m_pRoom->Get_Tick() - 1;	// Step은 끝에서 틱을 하나 올린다
 	Drain_RoomEvents();		// 순간이동은 여기서 궤적에 들어간다. 장판 생성·취소도 여기서 툴 목록에 반영
@@ -610,6 +632,7 @@ void CBossSimState::Step_Room()
 void CBossSimState::Update_Room(float fTimeDelta)
 {
 	Update_ToolHazardFade(fTimeDelta);	// 취소 흐려짐은 재생과 상관없이 실제 시간으로
+	Update_PickupFlight(fTimeDelta);
 
 	if (!m_bRoomPlaying || !m_pRoom || 0 == m_iRoomTickMs)
 		return;
@@ -680,6 +703,65 @@ void CBossSimState::Drain_RoomEvents()
 			{
 				if (tHazard.iId == pCancelled->iId)
 					tHazard.fCancelFade = HAZARD_CANCEL_FADE_SEC;
+			}
+		}
+		// 6단계 줍기 물체: 이벤트로 툴 목록 (수명 원은 받은 틱부터)
+		else if (const Shared::PICKUP_SPAWNED_EVENT* pPickup = std::get_if<Shared::PICKUP_SPAWNED_EVENT>(&tEvent.data))
+		{
+			const Shared::CPickupTable* pTable = Get_PickupTable();
+			const Shared::COMPILED_PICKUP* pPreset = pTable ? pTable->Find(pPickup->strPresetId) : nullptr;
+			if (nullptr != pPreset)
+			{
+				TOOL_PICKUP tPickup{ pPickup->iId, pPreset, pPickup->vPos, tEvent.iTick, pPickup->iSourceSlot };
+				tPickup.vSourcePos = pPickup->iSourceSlot < Shared::MAX_PLAYERS ? m_arrPlayerPos[pPickup->iSourceSlot] : pPickup->vPos;
+				m_vecToolPickups.push_back(tPickup);
+			}
+		}
+		else if (const Shared::PICKUP_TAKEN_EVENT* pTaken = std::get_if<Shared::PICKUP_TAKEN_EVENT>(&tEvent.data))
+		{
+			// 주운 슬롯의 클라가 효과를 자기 값에 반영한다 (툴은 슬롯마다 그 클라 역할)
+			auto itr = std::find_if(m_vecToolPickups.begin(), m_vecToolPickups.end(),
+				[pTaken](const TOOL_PICKUP& tPickup) { return tPickup.iId == pTaken->iId; });
+			if (itr != m_vecToolPickups.end())
+			{
+				const Shared::PICKUP_PRESET& tPreset = itr->pPreset->tData;
+				if (pTaken->iSlot < Shared::MAX_PLAYERS && Shared::PICKUP_EFFECT::HealPercent == tPreset.eEffect)
+				{
+					float& fHp = m_arrSlotStatus[pTaken->iSlot].fHpPercent;
+					fHp = (std::min)(fHp + tPreset.fEffectValue, 100.f);
+				}
+				m_vecToolPickups.erase(itr);
+			}
+		}
+		else if (const Shared::PICKUP_EXPIRED_EVENT* pExpired = std::get_if<Shared::PICKUP_EXPIRED_EVENT>(&tEvent.data))
+		{
+			std::erase_if(m_vecToolPickups, [pExpired](const TOOL_PICKUP& tPickup) { return tPickup.iId == pExpired->iId; });
+		}
+		else if (const Shared::PLAYER_DRAINED_EVENT* pDrained = std::get_if<Shared::PLAYER_DRAINED_EVENT>(&tEvent.data))
+		{
+			if (pDrained->iSlot < Shared::MAX_PLAYERS)
+			{
+				float& fHp = m_arrSlotStatus[pDrained->iSlot].fHpPercent;
+				fHp = (std::max)(fHp - pDrained->fHpPercent, 0.f);
+			}
+		}
+		else if (const Shared::GIMMICK_GAUGE_EVENT* pGauge = std::get_if<Shared::GIMMICK_GAUGE_EVENT>(&tEvent.data))
+		{
+			m_iPainGauge = pGauge->iValue;
+			m_iPainGaugeMax = pGauge->iMax;
+		}
+		else if (const Shared::PLAYER_DEBUFF_EVENT* pDebuff = std::get_if<Shared::PLAYER_DEBUFF_EVENT>(&tEvent.data))
+		{
+			const uint32 iTickMs = (std::max)(m_pRoom->Get_TickMs(), 1u);
+			const uint32 iTicks = (pDebuff->iDurationMs + iTickMs - 1) / iTickMs;
+			for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+			{
+				if (0 == (pDebuff->iSlotMask & (1u << iSlot)))
+					continue;
+				TOOL_SLOT_STATUS& tStatus = m_arrSlotStatus[iSlot];
+				tStatus.iDebuffEndTick = tEvent.iTick + iTicks;
+				tStatus.fSlowRatio = pDebuff->fSlowRatio;
+				tStatus.iMashCount = pDebuff->iMashCount;
 			}
 		}
 
@@ -789,6 +871,10 @@ bool CBossSimState::Build_BossData(Shared::BOSS_DATA& tOut)
 	if (m_optCompiledSource.has_value())
 		tOut.vecPatterns.push_back(*m_optCompiledSource);
 
+	// 6단계: 피우 기믹 (구슬 프리셋이 줍기 표에 없으면 CBoss::Create가 실패한다)
+	if (m_bPainGimmick)
+		tOut.optPainGimmick = m_tPainGimmick;
+
 	for (const Shared::PATTERN_ENTRY& tEntry : tOut.vecEntries)
 	{
 		const bool bHasPattern = std::any_of(tOut.vecPatterns.begin(), tOut.vecPatterns.end(),
@@ -820,7 +906,7 @@ bool CBossSimState::Spawn_Boss()
 	if (!Build_BossData(tData))
 		return false;
 
-	std::unique_ptr<Shared::CBoss> pBoss = Shared::CBoss::Create(tData, m_tRegistry, Get_HazardTable(), nullptr,
+	std::unique_ptr<Shared::CBoss> pBoss = Shared::CBoss::Create(tData, m_tRegistry, Get_HazardTable(), Get_PickupTable(),
 		m_pRoom->Get_TickMs(), m_tBossDesc.vSpawnPos, &m_strBossError);
 	if (!pBoss)
 		return false;
@@ -880,6 +966,8 @@ void CBossSimState::Apply_PlayerInput(uint8 iSlot)
 
 	Shared::PLAYER_INPUT tInput{};
 	tInput.vFloorPos = m_arrPlayerPos[iSlot];
+	tInput.iPickupClaimId = m_arrPickupClaim[iSlot];
+	tInput.iInputTick = m_pRoom->Get_Tick();		// 툴은 방 틱 (호스트는 프레임 패킷 틱을 바꿔 넣는다)
 	m_pRoom->Set_PlayerInput(iSlot, tInput);
 }
 
@@ -935,6 +1023,10 @@ void CBossSimState::Build_HazardTableOnly()
 	m_strHazardTableError.clear();
 	m_optHazardTable = Shared::CHazardTable::Create(m_vecHazardPresets, m_iRoomTickMs, &m_strHazardTableError);
 	m_iHazardTableTickMs = m_iRoomTickMs;
+	// 줍기 표도 같은 틱 길이로 (편집 UI 없음. 장판 표를 다시 만들 때 함께)
+	m_optPickupTable.reset();
+	m_strPickupTableError.clear();
+	m_optPickupTable = Shared::CPickupTable::Create(Make_DefaultPickupPresets(), m_iRoomTickMs, &m_strPickupTableError);
 	if (m_optHazardTable.has_value())
 		m_bHazardPresetsDirty = false;
 
@@ -1045,6 +1137,39 @@ void CBossSimState::Set_HazardDummyPos(Shared::VEC2 vPos)
 	m_tHazardDummy.vFloorPos = vPos;
 	if (m_bSlot0FollowsDummy)
 		Set_PlayerPos(0, vPos);
+}
+
+uint32 CBossSimState::Get_ToolPickupElapsed(const TOOL_PICKUP& tPickup) const
+{
+	return m_iLastRoomStepTick >= tPickup.iStartTick ? m_iLastRoomStepTick - tPickup.iStartTick : 0;
+}
+
+void CBossSimState::Update_PickupFlight(float fTimeDelta)
+{
+	for (TOOL_PICKUP& tPickup : m_vecToolPickups)
+		tPickup.fFlightSec = (std::min)(tPickup.fFlightSec + fTimeDelta, PICKUP_FLIGHT_SEC);
+}
+
+void CBossSimState::Claim_TouchingPickups()
+{
+	for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+	{
+		uint32 iClaim = 0;
+		if (m_bAutoPickup && m_arrSlotJoined[iSlot])
+		{
+			// 감지는 클라(툴) 몫: 내 위치와 겹친 첫 물체. 서버는 겹침을 다시 보지 않는다 (D37)
+			for (const TOOL_PICKUP& tPickup : m_vecToolPickups)
+			{
+				if (Shared::Is_TouchingPickup(*tPickup.pPreset, tPickup.vPos, m_arrPlayerPos[iSlot], m_tHazardDummy.fRadius))
+				{
+					iClaim = tPickup.iId;
+					break;
+				}
+			}
+		}
+		m_arrPickupClaim[iSlot] = iClaim;
+		Apply_PlayerInput(iSlot);
+	}
 }
 
 Shared::VEC2 CBossSimState::Get_TrackTargetPos(const TOOL_HAZARD& tHazard) const

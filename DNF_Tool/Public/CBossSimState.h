@@ -9,6 +9,8 @@
 #include "CTimelineRunner.h"
 #include "CRoom.h"
 #include "CHazardTable.h"
+#include "PickupData.h"
+#include "BossData.h"
 #pragma pop_macro("max")
 #include <array>
 #include <deque>
@@ -84,6 +86,28 @@ struct TOOL_HAZARD
 	float							fSourceHeight{ 0.f };
 };
 constexpr float	HAZARD_CANCEL_FADE_SEC = 0.3f;
+
+// tool-hazard 6단계: 방 이벤트(PICKUP_SPAWNED)로 만든 툴 쪽 줍기 물체 하나. 줍기 감지는 이 목록으로 한다 (D37: 감지는 클라)
+struct TOOL_PICKUP
+{
+	uint32							iId{ 0 };
+	const Shared::COMPILED_PICKUP*	pPreset{ nullptr };		// 줍기 표 안 (빌린 것)
+	Shared::VEC2					vPos{};					// 떨어진 자리
+	uint32							iStartTick{ 0 };		// 이벤트 틱. 수명 원은 여기부터 센다 (받은 순간부터 내 시계)
+	uint8							iSourceSlot{ Shared::INVALID_SLOT };
+	Shared::VEC2					vSourcePos{};			// 받은 순간의 그 슬롯 위치 (튀어나오는 연출 출발점)
+	float							fFlightSec{ 0.f };		// 튀어나온 뒤 지난 실제 시간 (연출만)
+};
+constexpr float	PICKUP_FLIGHT_SEC = 0.3f;
+
+// 6단계: 슬롯별 표시 값 (툴 가상값. 플레이어 상태는 팀원 영역이라 표시만)
+struct TOOL_SLOT_STATUS
+{
+	float			fHpPercent{ 100.f };	// PLAYER_DRAINED면 빼고, 내 슬롯 PICKUP_TAKEN이면 프리셋 효과만큼 더한다
+	uint32			iDebuffEndTick{ 0 };	// PLAYER_DEBUFF 끝 틱 (방 틱). 0 = 없음
+	float			fSlowRatio{ 1.f };
+	uint32			iMashCount{ 0 };
+};
 
 // 보스 상태 이름 (이벤트 문자열·창 표시 공용)
 const char*	Get_BossStateName(Shared::BOSS_STATE eState);
@@ -163,6 +187,27 @@ public:
 	size_t		Get_ToolHazardLiveCount() const;	// 취소 흐려짐 중인 것은 뺀다 (방 목록 수와 비교용)
 	size_t		Get_RoomHazardCount() const		{ return m_pRoom ? m_pRoom->Get_Hazards().size() : 0; }
 	uint32		Get_RoomHitCount() const		{ return m_iRoomHitCount; }
+
+	// ---- tool-hazard 6단계: 줍기 물체 + 피우 기믹 ----
+	const Shared::CPickupTable*	Get_PickupTable() const	{ return m_optPickupTable ? &*m_optPickupTable : nullptr; }
+	const std::string&	Get_PickupTableError() const	{ return m_strPickupTableError; }
+	const std::vector<TOOL_PICKUP>&	Get_ToolPickups() const	{ return m_vecToolPickups; }
+	uint32		Get_ToolPickupElapsed(const TOOL_PICKUP& tPickup) const;
+	size_t		Get_RoomPickupCount() const		{ return m_pRoom ? m_pRoom->Get_Pickups().size() : 0; }
+	// 더미 자동 줍기: 켜면 매 틱 참가 슬롯 위치로 Is_TouchingPickup → 겹친 첫 물체 ID를 그 슬롯 입력에 넣는다
+	bool		Is_AutoPickup() const			{ return m_bAutoPickup; }
+	void		Set_AutoPickup(bool bOn)		{ m_bAutoPickup = bOn; }
+	// 피우 기믹 (다음 소환에서 반영)
+	bool		Is_PainGimmickOn() const		{ return m_bPainGimmick; }
+	void		Set_PainGimmickOn(bool bOn)		{ m_bPainGimmick = bOn; }
+	const Shared::PAIN_GIMMICK_DATA&	Get_PainGimmick() const	{ return m_tPainGimmick; }
+	void		Set_PainGimmick(const Shared::PAIN_GIMMICK_DATA& tData)	{ m_tPainGimmick = tData; }
+	// 표시 값
+	const TOOL_SLOT_STATUS&	Get_SlotStatus(uint8 iSlot) const	{ return m_arrSlotStatus[(std::min)(iSlot, static_cast<uint8>(Shared::MAX_PLAYERS - 1))]; }
+	uint32		Get_PainGauge() const			{ return m_iPainGauge; }
+	uint32		Get_PainGaugeMax() const		{ return m_iPainGaugeMax; }
+	// 툴 가상 시계 연출 (구슬 튀어나옴)
+	void		Update_PickupFlight(float fTimeDelta);
 
 	// ---- 항목 편집 ----
 	// 편집본은 "다시 만들기" 전까지 선택기에 반영되지 않는다
@@ -317,6 +362,8 @@ private:
 	// 방 한 틱 뒤: 툴 목록으로 때림 판정 → 로그, 끝난 장판 제거 (방의 Update_Hazards와 같은 경과)
 	void		Update_ToolHazardsAfterStep();
 	void		Update_ToolHazardFade(float fTimeDelta);
+	// 6단계: 참가 슬롯마다 겹친 첫 물체를 줍기 신청에 넣는다 (방 Step 직전)
+	void		Claim_TouchingPickups();
 	// 추적 장판의 이번 틱 대상 위치 (Player = 그 슬롯 플레이어, Boss = 보스, 없으면 지금 중심)
 	Shared::VEC2	Get_TrackTargetPos(const TOOL_HAZARD& tHazard) const;
 	uint32		Elapsed_Since(uint32 iStartTick) const;
@@ -369,6 +416,18 @@ private:
 	uint32									m_iLastRoomStepTick{ 0 };	// 마지막 Step의 틱 (경과 기준)
 	uint32									m_iRoomHitCount{ 0 };
 	bool									m_bSlot0FollowsDummy{ false };
+
+	// 6단계: 줍기 표 ([임시] 툴 기본값 blood_orb 하나). 방·보스가 표 안을 빌려 쓰므로 m_pRoom보다 먼저 선언한다
+	std::optional<Shared::CPickupTable>		m_optPickupTable;
+	std::string								m_strPickupTableError;
+	std::vector<TOOL_PICKUP>				m_vecToolPickups;
+	std::array<uint32, Shared::MAX_PLAYERS>	m_arrPickupClaim{};			// 슬롯별 줍기 신청 ID (0 = 없음)
+	bool									m_bAutoPickup{ true };
+	bool									m_bPainGimmick{ false };
+	Shared::PAIN_GIMMICK_DATA				m_tPainGimmick{ 1000, 6000, 10.f, "blood_orb", 40.f, 90.f, 3, 0.5f, 5000, 20 };
+	std::array<TOOL_SLOT_STATUS, Shared::MAX_PLAYERS>	m_arrSlotStatus{};
+	uint32									m_iPainGauge{ 0 };
+	uint32									m_iPainGaugeMax{ 0 };
 
 	// 3단계: 방
 	const Shared::CTileGrid*				m_pGrid{ nullptr };			// 빌린 것
