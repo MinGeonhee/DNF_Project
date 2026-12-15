@@ -98,6 +98,7 @@ namespace
 			tSource.strFrameText = Make_FrameText(std::vector<int32_t>(tClip.vecFrames.begin(), tClip.vecFrames.end()));
 			tSource.iFrameCount = static_cast<int32_t>(tClip.vecFrames.size());
 			tSource.bLoop = tClip.isLoop;
+			tSource.iLoopFrom = static_cast<int32_t>(tClip.iLoopFrom);
 			tSource.iFrameMs = tClip.fFPS > 0.f ? static_cast<int32_t>(std::lround(1000.f / tClip.fFPS)) : CAnimDocument::DEFAULT_FRAME_MS;
 			tData.vecClips.push_back(std::move(tSource));
 		}
@@ -133,6 +134,7 @@ namespace
 			tClip.vecFrames.assign(vecFrames.begin(), vecFrames.end());
 			tClip.fFPS = 1000.f / static_cast<float>(tSource.iFrameMs);
 			tClip.isLoop = tSource.bLoop;
+			tClip.iLoopFrom = tSource.bLoop ? static_cast<uint32_t>(std::clamp(tSource.iLoopFrom, 0, static_cast<int32_t>(vecFrames.size()) - 1)) : 0u;
 			vecOutClips.push_back(std::move(tClip));
 		}
 		return true;
@@ -1135,15 +1137,10 @@ HRESULT CAnimTool::Save()
 
 	// 엔진 파일 함수가 아직 받지 못하는 값은 저장되지 않는다: 조용히 잃지 않게 알린다
 	size_t iEventCount = 0;
-	bool bHasLoopFrom = false;
 	for (const ANIM_ACTION_SOURCE& tAction : tData.vecActions)
 		iEventCount += tAction.vecEvents.size();
-	for (const ANIM_CLIP_SOURCE& tClip : tData.vecClips)
-		bHasLoopFrom |= tClip.bLoop && tClip.iLoopFrom > 0;
 
 	tUI.strAnimMessage = "Clip " + std::to_string(vecClips.size()) + "개, Action " + std::to_string(vecActions.size()) + "개를 저장했습니다";
-	if (bHasLoopFrom)
-		tUI.strAnimMessage += "\n반복 시작 칸은 저장되지 않았습니다 (엔진 Clip에 아직 없다)";
 	if (iEventCount > 0)
 		tUI.strAnimMessage += "\n이벤트 " + std::to_string(iEventCount) + "개는 저장되지 않았습니다 (엔진 Action에 아직 없다)";
 	return S_OK;

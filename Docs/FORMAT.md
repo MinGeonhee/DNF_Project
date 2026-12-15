@@ -152,6 +152,7 @@ dstY = (posY - posZ) + (origin.y - pivot.y)        // y: 깊이, z: 높이
 | `start`, `end` | 프레임 범위 (양끝 포함). `frames`가 있으면 무시 |
 | `frames` | 프레임 번호를 직접 나열 |
 | `loop` | 기본 `false` |
+| `loopFrom` | 반복할 때 되돌아갈 칸 번호 (0부터). 기본 0 = 처음부터. 앞부분은 한 번만 재생된다. 칸 수보다 작아야 하고, `loop`가 `false`면 무시. `Save`는 반복이고 0보다 클 때만 적는다 |
 | `frameMs` | 한 칸의 시간(ms). 없으면 `defaultFrameMs`, 그것도 없으면 100 |
 
 Action은 이 파일에 넣지 않는다 (Clip과 Action은 분리).

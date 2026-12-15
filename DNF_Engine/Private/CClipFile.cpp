@@ -70,6 +70,9 @@ bool CClipFile::Load(const wstring& wstrJsonPath, vector<CLIP_DATA>& vecOutClips
 
 			tData.fFPS		= 1000.f / fFrameMs;
 			tData.isLoop	= tClip.value("loop", false);
+			tData.iLoopFrom	= tClip.value("loopFrom", 0u);
+			if (tData.iLoopFrom >= tData.vecFrames.size())
+				return Fail(pOutError, "loopFrom 은 칸 수보다 작아야 합니다: " + tItem.key());
 
 			vecClips.push_back(std::move(tData));
 		}
@@ -99,6 +102,8 @@ bool CClipFile::Save(const wstring& wstrJsonPath, const vector<CLIP_DATA>& vecCl
 			return Fail(pOutError, "프레임이 비어 있습니다: " + strName);
 		if (tData.fFPS <= 0.f)
 			return Fail(pOutError, "FPS 는 0 보다 커야 합니다: " + strName);
+		if (tData.iLoopFrom >= tData.vecFrames.size())
+			return Fail(pOutError, "loopFrom 은 칸 수보다 작아야 합니다: " + strName);
 
 		/* 1씩 느는 한 구간인지 (0, 1, 2, 3 -> start 0, end 3) */
 		bool isRange = true;
@@ -120,6 +125,8 @@ bool CClipFile::Save(const wstring& wstrJsonPath, const vector<CLIP_DATA>& vecCl
 		else
 			tClip["frames"] = tData.vecFrames;
 		tClip["loop"]		= tData.isLoop;
+		if (tData.isLoop && tData.iLoopFrom > 0)
+			tClip["loopFrom"] = tData.iLoopFrom;
 		tClip["frameMs"]	= static_cast<int32>(std::lround(1000.f / tData.fFPS));
 
 		tClips[strName] = tClip;
