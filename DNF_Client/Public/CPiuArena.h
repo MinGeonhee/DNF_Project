@@ -61,6 +61,7 @@ private:
 		bool							isCancelled{ false };
 		float							fCancelAge{ 0.f };
 		bool							isImpactShown{ false };	/* 터질 때 이펙트(HAZARD_PRESET::strImpactEffectId)를 냈는지 */
+		bool							isSyncPlayed{ false };	/* 터지는 순간에 맞춘 보스 클립을 틀었는지 (PATTERN_LOOK::pSyncHazardId) */
 	};
 
 	/* 받은 줍기 물체 하나 */
@@ -178,6 +179,10 @@ private:
 	void				Update_BossMoveClip();		/* 걷기·돌진처럼 움직이는 동안의 클립 (PATTERN_LOOK::pMoveClip) */
 	bool				Is_BossSpriteReady() const	{ return nullptr != m_tBossBody.pSheet && !m_umapBossClips.empty(); }
 	uint32				Get_BossFrame() const;
+	Float2				Get_BossDrawPos() const;					/* 발밑 엔진 좌표 + 떠 있는 높이 (땅에 숨은 기둥이 위아래로 흔들림) */
+	float				Get_ClipSec(const wchar_t* pClip) const;	/* 클립 한 번 길이 (없으면 0) */
+	float				Get_ClipSecToFrame(const wchar_t* pClip, uint32 iFrame) const;	/* 클립 시작부터 그 그림 프레임이 처음 나올 때까지 (없으면 0) */
+	bool				Is_BossUntargetable() const;
 	static BOSS_CLIP	Make_BossClip(const Engine::Clip_Data& tClip, const Engine::Action_Data* pAction);	/* CClipFile.h, CActionFile.h */
 
 	void				Spawn_Effect(const wstring& wstrKind, const Shared::VEC2& vPos, float fHeight);

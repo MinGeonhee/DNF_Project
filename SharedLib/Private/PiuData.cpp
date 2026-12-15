@@ -102,6 +102,30 @@ namespace
 		return p;
 	}
 
+	// P8 땅에 숨기 (분석 8번, 영상 1:59~2:04): 사라짐 → 땅속 기둥 모습으로 천천히 플레이어를 쫓음 (피격 안 됨, 클라 판단)
+	// → 보스를 따라다니는 큰 원이 가운데부터 차오름 → 다 차기 조금 전에 멈춰 모습을 드러내고 휘두르기(sweep)와 함께 크게 터짐.
+	// 휘두르기를 터지는 순간에 맞추는 것은 클라 (CPiuArena PATTERN_LOOK 맞춤 클립)
+	PATTERN_DATA Make_P8()
+	{
+		constexpr uint32_t	HIDE_MS			= 1100;		// 사라짐(0.7초) + 기둥으로 솟음(0.4초)
+		constexpr uint32_t	CIRCLE_WARN_MS	= 4000;		// 영상: 원이 생겨 다 찰 때까지 약 4초
+		constexpr uint32_t	CHASE_LOCK_MS	= 3300;		// 원이 다 차기 0.7초 전에 추적을 멈추고 모습을 드러냄
+		constexpr float		CHASE_SPEED		= 70.f;		// 걷기(110)보다 느리게
+
+		PATTERN_DATA p{};
+		p.strID = "P8_Burrow";
+		p.vecActions.push_back({ 0, LOG_ACTION{ "P8 땅에 숨기" } });
+		p.vecActions.push_back({ HIDE_MS, CHASE_ACTION{ CHASE_SPEED, 0.f, CHASE_LOCK_MS } });
+
+		SPAWN_HAZARD_ACTION circle{};
+		circle.strPresetId = "piu_burrow_circle";
+		circle.eTrack = HAZARD_TRACK::Boss;
+		p.vecActions.push_back({ HIDE_MS, circle });
+		p.vecActions.push_back({ HIDE_MS + CHASE_LOCK_MS, STOP_MOVE_ACTION{} });
+		p.iLengthMs = HIDE_MS + CIRCLE_WARN_MS + 900;	// 터진 뒤 휘두르기가 끝날 때까지
+		return p;
+	}
+
 	// P9 회오리: 맵 중앙으로 순간이동 → 바깥에서 안쪽으로 나선을 따라 원 장판.
 	// 아르키메데스 나선 r = R0 - b·θ 위에서 이웃 중심 거리(현)가 SPACING이 되게 하나씩 놓는다. 한 바퀴에 SPACING만큼 안으로 들어오므로
 	// 바퀴 사이도, 이웃끼리도 원 지름(130) + 여유만큼 떨어져 겹치지 않는다. 반지름이 SPACING보다 작아지면 가운데 원 하나로 끝
@@ -266,6 +290,17 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	spike.strImpactEffectId = "bottomboom";        // [임시] 가시 그림 대신
 	vecPresets.push_back(spike);
 
+	HAZARD_PRESET burrow{};                 // P8: 보스를 따라다니는 큰 원. 추적을 멈춘 뒤 다 차면 크게 터짐
+	burrow.strId = "piu_burrow_circle";
+	burrow.eKind = HAZARD_KIND::Circle;
+	burrow.fRadius = 450.f;                 // 영상은 화면 거의 전체. 맵(1300)이 좁아 양 끝으로 피할 자리를 남김
+	burrow.iWarnMs = 4000;
+	burrow.iTrackMs = 3300;                 // Make_P8 CHASE_LOCK_MS 와 같게
+	burrow.fDamage = 150.f;
+	burrow.strVisualId = "circle";
+	burrow.strImpactEffectId = "bottomboom";
+	vecPresets.push_back(burrow);
+
 	HAZARD_PRESET spiral{};                 // P9: 나선
 	spiral.strId = "piu_spiral_circle";
 	spiral.eKind = HAZARD_KIND::Circle;
@@ -338,11 +373,12 @@ BOSS_DATA Make_PiuBossData()
 	tData.iRepositionMaxMs = 1000;
 	tData.vFootSize = VEC2{ 80.f, 30.f };
 
-	tData.vecPatterns = { Make_P1(), Make_P6(), Make_P7(), Make_P9(), Make_P10(), Make_P11() };
+	tData.vecPatterns = { Make_P1(), Make_P6(), Make_P7(), Make_P8(), Make_P9(), Make_P10(), Make_P11() };
 
-	// 큰 것(P1, P9, P10)과 중간(P6, P7, P11)이 번갈아 나오게 (같은 카테고리 연속 없음)
+	// 큰 것(P1, P8, P9, P10)과 중간(P6, P7, P11)이 번갈아 나오게 (같은 카테고리 연속 없음)
 	tData.vecEntries = {
 		Entry("P1_Wongiok",  PATTERN_CATEGORY::Strong),
+		Entry("P8_Burrow",   PATTERN_CATEGORY::Strong),
 		Entry("P9_Spiral",   PATTERN_CATEGORY::Strong),
 		Entry("P10_Dash",    PATTERN_CATEGORY::Strong),
 		Entry("P6_Teleport", PATTERN_CATEGORY::Medium),

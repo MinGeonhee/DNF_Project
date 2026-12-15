@@ -50,6 +50,11 @@ namespace
 	constexpr const wchar_t*	CLIP_VANISH		= L"piu_vanish";
 	constexpr const wchar_t*	CLIP_WALK		= L"piu_attack1";		/* 일반 이동이자 돌진 공격 */
 	constexpr const wchar_t*	CLIP_GROGGY		= L"piu_groggy";
+	constexpr const wchar_t*	CLIP_HOVER		= L"piu_hover";			/* 땅에 숨은 기둥 (89번 그림). 그리는 위치가 위아래로 흔들림 */
+
+	constexpr float		HOVER_HEIGHT		= 12.f;			/* 떠 있는 높이 (픽셀) */
+	constexpr float		HOVER_AMPLITUDE		= 6.f;			/* 위아래 흔들림 (픽셀) */
+	constexpr float		HOVER_HZ			= 0.9f;			/* 흔들림 빠르기 (1초에 몇 번) */
 
 	/* 패턴 -> 보스 클립 (PiuData Make_P*). 모든 패턴이 사라짐 -> 순간이동으로 시작하므로 나머지는 BOSS_TELEPORTED에서 이어서 */
 	/* vecTeleport 가 비면 순간이동해도 클립을 바꾸지 않음. pMoveClip 이 있으면 패턴 중 움직이는 동안 그 클립 (Update_BossMoveClip) */
@@ -61,6 +66,14 @@ namespace
 		vector<const wchar_t*>			vecEnd;
 		const wchar_t*					pMoveClip{ nullptr };
 		bool							isFaceCenter{ false };		/* 멈춰 있을 때 플레이어 대신 맵 가운데를 봄 (벽에서 앞으로 찌르기) */
+		bool							isUntargetable{ false };	/* 패턴 동안 평타가 닿지 않음 (땅에 숨기) */
+
+		/* 이 장판이 터지는 순간에 vecSync 의 pSyncClip 이 iSyncFrame 그림을 보이도록 미리 틀기 (휘두르기 + 큰 원) */
+		/* 앞에 걸리는 시간 = vecSync 에서 pSyncClip 앞 클립들 길이 + pSyncClip 시작부터 iSyncFrame 까지. 툴에서 칸 시간을 바꿔도 맞음 */
+		const char*						pSyncHazardId{ nullptr };
+		vector<const wchar_t*>			vecSync;
+		const wchar_t*					pSyncClip{ nullptr };
+		uint32							iSyncFrame{ 0 };
 	};
 
 	const vector<PATTERN_LOOK>& Get_PatternLooks()
@@ -72,6 +85,9 @@ namespace
 			{ "P9_Spiral",		{ CLIP_VANISH }, { CLIP_APPEAR2, L"piu_stab" },				{ L"piu_stab_end", CLIP_IDLE } },
 			{ "P10_Dash",		{ CLIP_VANISH }, { CLIP_APPEAR2, CLIP_IDLE },				{ CLIP_IDLE },	L"piu_dash" },
 			{ "P11_Stab",		{ CLIP_VANISH }, { CLIP_APPEAR2, L"piu_rush", CLIP_IDLE },	{ CLIP_IDLE },	nullptr, true },
+			/* 땅에 숨기 : 사라짐 -> 기둥으로 솟음 -> 기둥(89번 그림) 반복하며 흔들림. 큰 원이 터질 때 휘두르기 60번 그림(휘둘러 퍼지는 칸) */
+			{ "P8_Burrow",		{ CLIP_VANISH, L"piu_hover_start", CLIP_HOVER }, {},			{ CLIP_IDLE },	nullptr, false, true,
+				"piu_burrow_circle", { L"piu_hover_end", L"piu_sweep", CLIP_IDLE }, L"piu_sweep", 60 },
 		};
 		return s_vecLooks;
 	}
@@ -621,6 +637,40 @@ uint32 CPiuArena::Get_BossFrame() const
 	return tClip.vecFrames[iIndex];
 }
 
+Float2 CPiuArena::Get_BossDrawPos() const
+{
+	Float2 vPos = RoomView::To_Engine(m_vBossPos);
+	if (m_wstrBossClip == CLIP_HOVER)
+		vPos.y += HOVER_HEIGHT + std::sin(m_fBossClipTime * Shared::PI * 2.f * HOVER_HZ) * HOVER_AMPLITUDE;
+	return vPos;
+}
+
+float CPiuArena::Get_ClipSec(const wchar_t* pClip) const
+{
+	const auto iter = m_umapBossClips.find(pClip);
+	return iter == m_umapBossClips.end() ? 0.f : iter->second.Get_Length();
+}
+
+float CPiuArena::Get_ClipSecToFrame(const wchar_t* pClip, uint32 iFrame) const
+{
+	const auto iter = m_umapBossClips.find(pClip);
+	if (iter == m_umapBossClips.end()) return 0.f;
+
+	const BOSS_CLIP& tClip = iter->second;
+	for (size_t i = 0; i < tClip.vecFrames.size(); ++i)
+		if (tClip.vecFrames[i] == iFrame)
+			return i == 0 ? 0.f : tClip.vecEndSec[i - 1];
+	return 0.f;		/* 그 그림이 없으면 클립 시작에 맞춤 */
+}
+
+bool CPiuArena::Is_BossUntargetable() const
+{
+	/* 땅에 숨은 동안만 (사라짐 ~ 기둥). 모습을 드러낸 뒤 휘두르는 동안은 맞음 */
+	const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern);
+	if (nullptr == pLook || !pLook->isUntargetable) return false;
+	return m_wstrBossClip == CLIP_VANISH || m_wstrBossClip == L"piu_hover_start" || m_wstrBossClip == CLIP_HOVER;
+}
+
 CPiuArena::BOSS_CLIP CPiuArena::Make_BossClip(const CLIP_DATA& tClip, const ACTION_DATA* pAction)
 {
 	BOSS_CLIP tOut;
@@ -1057,6 +1107,26 @@ void CPiuArena::Update_Hazards(float DT)
 		}
 		tView.iLastTick = (std::max)(tView.iLastTick, iNowTick);
 
+		/* 터지는 순간에 맞춘 보스 클립 : 남은 시간이 앞에 걸리는 시간보다 짧아지면 틀기 */
+		if (!tView.isSyncPlayed)
+		{
+			const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern);
+			if (nullptr != pLook && nullptr != pLook->pSyncHazardId && tView.pHazard->tData.strId == pLook->pSyncHazardId)
+			{
+				float fLeadSec = Get_ClipSecToFrame(pLook->pSyncClip, pLook->iSyncFrame);
+				for (const wchar_t* pClip : pLook->vecSync)
+				{
+					if (0 == std::wcscmp(pClip, pLook->pSyncClip)) break;
+					fLeadSec += Get_ClipSec(pClip);
+				}
+				if (tView.fAge >= tView.pHazard->iWarnTicks * TICK_SEC - fLeadSec)
+				{
+					tView.isSyncPlayed = true;
+					Play_BossClips(pLook->vecSync);
+				}
+			}
+		}
+
 		/* 터지는 순간 (경고 끝 = 충돌 틱) 이펙트 (프리셋 데이터. 예: 마름모 충돌, 가시, 기둥) */
 		const std::string& strImpact = tView.pHazard->tData.strImpactEffectId;
 		if (!tView.isImpactShown && !strImpact.empty() && tView.fAge >= tView.pHazard->iWarnTicks * TICK_SEC)
@@ -1133,6 +1203,7 @@ void CPiuArena::Update_BossHit()
 
 	if (iAnim == UINT32_MAX || Proto::VarName::Anim_State(iAnim) != Cast_Uint(CHARACTER_STATE::Attack)) return;
 	if (!m_isBossShown || m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Dead)) return;
+	if (Is_BossUntargetable()) return;
 	if (Get_MySlot() == Shared::INVALID_SLOT) return;
 
 	const std::optional<PLAYER_VIEW> optMe = Get_LocalView();
@@ -1542,7 +1613,7 @@ HRESULT CPiuArena::Render_BossBody()
 	if (!m_isBossShown || !Is_BossSpriteReady()) return S_OK;
 
 	const float fAlpha = m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Dead) ? 0.5f : 1.f;
-	return Draw_Sprite(m_tBossBody, Get_BossFrame(), RoomView::To_Engine(m_vBossPos), RoomView::Depth_Z(m_vBossPos.fY), m_isBossFacingLeft, fAlpha, "SpriteSolid");
+	return Draw_Sprite(m_tBossBody, Get_BossFrame(), Get_BossDrawPos(), RoomView::Depth_Z(m_vBossPos.fY), m_isBossFacingLeft, fAlpha, "SpriteSolid");
 }
 
 HRESULT CPiuArena::Render_ObjectFx()
@@ -1550,7 +1621,7 @@ HRESULT CPiuArena::Render_ObjectFx()
 	/* 보스가 맞으면 같은 그림을 더하기로 한 번 더 그려 번쩍 (본체는 Render_BossBody) */
 	if (m_isBossShown && Is_BossSpriteReady() && m_fBossFlash > 0.f)
 	{
-		if (FAILED(Draw_Sprite(m_tBossBody, Get_BossFrame(), RoomView::To_Engine(m_vBossPos), RoomView::Depth_Z(m_vBossPos.fY) - 0.01f, m_isBossFacingLeft, 0.6f, "SpriteAdd")))
+		if (FAILED(Draw_Sprite(m_tBossBody, Get_BossFrame(), Get_BossDrawPos(), RoomView::Depth_Z(m_vBossPos.fY) - 0.01f, m_isBossFacingLeft, 0.6f, "SpriteAdd")))
 			return E_FAIL;
 	}
 
