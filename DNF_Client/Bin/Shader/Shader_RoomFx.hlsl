@@ -1,16 +1,17 @@
-﻿#include "../../../Shader/Default.hlsl"
+#include "../../../Shader/Default.hlsl"
 
-/* 보스방 연출 (CPiuArena). 사각형(CVIBuffer_Rect) 하나에 그림 또는 계산한 원을 그림                       */
-/*  - Sprite    : sprite.json 프레임 (장판 바탕 warning 그림). 색을 곱해 투명도를 조절 (사라질 때 흐려짐) */
-/*  - Disc      : 사각형 안에 꽉 차는 원 (월드 행렬로 세로를 누르면 바닥 타원). 가장자리 부드럽게, 테두리 밝게 */
-/*  - *Add      : 더하기 섞기 (빛나는 것 : 터짐, 구슬 빛, 마름모 빛)                                      */
-/* 바닥에 깔리는 것과 빛은 깊이를 쓰지 않음 : 앞의 캐릭터에는 가려지고, 바닥끼리는 서로 가리지 않음         */
+/* Boss room effects (Client::CPiuArena). One quad (CVIBuffer_Rect) draws either a sprite frame or a computed disc.  */
+/*  - Sprite    : sprite.json frame (hazard warning image) times a color. Color alpha fades it out                   */
+/*  - Disc      : a disc filling the quad (squash Y in the world matrix = floor ellipse). Soft edge, bright rim     */
+/*  - *Add      : additive (glows : burst, orb glow, diamond glow)                                                 */
+/* Floor layers and glows test depth but do not write it : hidden by characters in front, never hide each other.   */
+/* Keep this file ASCII without BOM : fxc rejects the UTF-8 BOM (X3000 Illegal character).                         */
 
 cbuffer g_FxBuffer
 {
-    float4 g_vFxUVRect = { 0.f, 0.f, 1.f, 1.f };   /* Sprite : 시트 안 영역 (u0, v0, u1, v1) */
-    float4 g_vFxColor = { 1.f, 1.f, 1.f, 1.f };    /* 곱할 색. a = 투명도 */
-    float4 g_vFxShape = { 0.f, 0.05f, 0.f, 1.f };  /* Disc : x = 안쪽 반지름 (0 = 꽉 찬 원, 0~1), y = 가장자리 번짐 폭, z = 테두리 밝기, w = 가운데 진하기 */
+    float4 g_vFxUVRect = { 0.f, 0.f, 1.f, 1.f };   /* Sprite : area in the sheet (u0, v0, u1, v1) */
+    float4 g_vFxColor = { 1.f, 1.f, 1.f, 1.f };    /* multiplied color. a = opacity */
+    float4 g_vFxShape = { 0.f, 0.05f, 0.f, 1.f };  /* Disc : x = inner radius (0 = full disc, 0~1), y = edge softness, z = rim brightness, w = center density */
 };
 
 sampler LinearClampSampler = sampler_state
@@ -61,7 +62,7 @@ float4 PS_SPRITE(VS_OUT In) : SV_Target
     return Color;
 }
 
-/* 사각형 가운데가 0, 네 변이 반지름 1 */
+/* quad center = 0, quad edges = radius 1 */
 float4 Disc_Color(float2 vTexcoord)
 {
     float  fR      = length(vTexcoord * 2.f - 1.f);
@@ -71,7 +72,7 @@ float4 Disc_Color(float2 vTexcoord)
     float  fInner  = g_vFxShape.x > 0.f ? smoothstep(g_vFxShape.x - fSoft, g_vFxShape.x, fR) : 1.f;
     float  fMask   = fOuter * fInner;
 
-    /* 가운데는 w만큼 연하고 바깥으로 갈수록 진해짐 + 테두리 근처를 밝게 (원작 경고 원처럼 가장자리가 또렷함) */
+    /* center is w times lighter and gets denser outward, plus a bright rim (like the original warning circle) */
     float  fBody   = lerp(g_vFxShape.w, 1.f, fR);
     float  fRim    = g_vFxShape.z * smoothstep(1.f - fSoft * 4.f, 1.f - fSoft, fR) * fOuter;
 
@@ -89,7 +90,7 @@ float4 PS_DISC(VS_OUT In) : SV_Target
     return Color;
 }
 
-/* 더하기 섞기 (One, One) : 투명도를 미리 곱해 내보냄 */
+/* additive (One, One) : output is premultiplied by alpha */
 float4 PS_DISC_ADD(VS_OUT In) : SV_Target
 {
     float4 Color = Disc_Color(In.vTexcoord);
@@ -133,7 +134,7 @@ technique11 DefaultTechnique
         SetPixelShader(CompileShader(ps_5_0, PS_DISC_ADD()));
     }
 
-    /* 서 있는 물체(구슬 몸통) : 깊이를 써서 캐릭터와 앞뒤를 가림 */
+    /* standing object (orb body) : writes depth so it sorts with characters */
     pass DiscSolid
     {
         SetRasterizerState(RS_NONCULL);
