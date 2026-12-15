@@ -13,9 +13,12 @@
 #include "RoomEvent.h"
 #include "RoomTypes.h"
 #include "CBossMover.h"
+#include "BossRequest.h"
 #include "SharedLib_Macro.h"
 
 NS_BEGIN(Shared)
+
+class CHazardTable;
 
 struct BOSS_RUNTIME                             // 보스의 몸. CBoss가 소유, 상태들이 공유
 {
@@ -28,6 +31,8 @@ struct BOSS_RUNTIME                             // 보스의 몸. CBoss가 소�
 	uint32_t                        iRepositionMinTicks{ 0 };   // BOSS_DATA의 ms를 Create에서 변환
 	uint32_t                        iRepositionMaxTicks{ 0 };
 	uint32_t						iTickMs{ 0 };				// Create채우기, 액션 시간 ms -> 틱변환용
+	uint32_t						iNextRunId{ 1 };			// 0 = 패턴 무관
+	uint32_t						iCurrentRunId{ 0 };			// 지금 실행 중인 패턴의 번호
 	float                           fMaxHp{ 0.f };
 	float                           fHp{ 0.f };
 	float							fWalkSpeed{ 0.f };
@@ -42,7 +47,8 @@ struct BOSS_CONTEXT                             // 상태가 볼 수 있는 전�
 	BOSS_RUNTIME& Runtime;
 	const BOSS_STEP_INPUT& Input;
 	std::mt19937& Rng;
-	std::vector<ROOM_EVENT_DATA>& vecOutEvents;
+	std::vector<ROOM_EVENT_DATA>&	vecOutEvents;
+	std::vector<BOSS_REQUEST>&		vecOutRequests;
 };
 
 class CCombatState;                             // Private/BossStates.h
@@ -55,10 +61,10 @@ private:
 public:
 	~CBoss();                                   // 상태 클래스가 불완전 타입이라 cpp에서 정의
 
-	static std::unique_ptr<CBoss> Create(const BOSS_DATA& tData, const CConditionRegistry& tRegistry,
+	static std::unique_ptr<CBoss> Create(const BOSS_DATA& tData, const CConditionRegistry& tRegistry, const CHazardTable* pHazrds,
 		uint32_t iTickMs, VEC2 vSpawnPos, std::string* pOutError = nullptr);
 
-	void    Step(const BOSS_STEP_INPUT& tInput, std::mt19937& Rng, std::vector<ROOM_EVENT_DATA>& vecOutEvents);
+	void    Step(const BOSS_STEP_INPUT& tInput, std::mt19937& Rng, std::vector<ROOM_EVENT_DATA>& vecOutEvents, std::vector<BOSS_REQUEST>& vecOutRequests);
 
 	std::optional<BOSS_STATE>   Get_State() const {
 		return m_StateMachine.Get_Current();
@@ -74,15 +80,6 @@ public:
 	// 툴 테스트용 (HP 구간 패턴 확인)
 	void                        Set_Hp(float fHp) {
 		m_tRuntime.fHp = std::clamp(fHp, 0.0f, m_tRuntime.fMaxHp);
-	}
-private:
-	static bool IsDuplicate(const PATTERN_DATA& pattern, const std::vector<COMPILED_PATTERN>& compilled) {
-		for (size_t i = 0; i < compilled.size(); ++i)
-		{
-			if (pattern.strID == compilled[i].strID)
-				return true;
-		}
-		return false;
 	}
 private:
 	BOSS_RUNTIME                                m_tRuntime;

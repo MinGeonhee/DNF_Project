@@ -14,7 +14,7 @@ namespace
 		return iNowTick + Ms_To_Ticks(iDurationMs, iTickMs);
 	}
 
-	std::optional<VEC2> Reslove_Target(MOVE_TARGET tTarget, BOSS_CONTEXT& tContext)
+	std::optional<VEC2> Resolve_Target(MOVE_TARGET tTarget, BOSS_CONTEXT& tContext)
 	{
 		const CTileGrid& grid = *tContext.Input.pGrid;
 		float fGridLeft = grid.Get_Origin().fX;
@@ -42,16 +42,19 @@ namespace
 			return vRight;
 		case MOVE_ANCHOR::MapRandomSide: {
 			bool left = std::uniform_int_distribution<int>(0, 1)(tContext.Rng);
-			if(left)
+			if (left)
 				return vLeft;
 			else
 				return vRight;
+		}
+		case MOVE_ANCHOR::Self: {
+			return tContext.Runtime.vPos + tTarget.vOffset;
 		}
 		default:
 			break;
 		}
 
-		assert(false && "reslove_Target, unknown state");
+		assert(false && "Resolve_Target, unknown state");
 		return std::nullopt;
 	}
 
@@ -63,7 +66,7 @@ namespace
 
 		void operator()(const LOG_ACTION& tLog) const { tContext.vecOutEvents.push_back(LOG_EVENT{ tLog.strText }); }
 		void operator()(const TELEPORT_ACTION& tTeleport) const {
-			std::optional<VEC2> result = Reslove_Target(tTeleport.tTarget, tContext);
+			std::optional<VEC2> result = Resolve_Target(tTeleport.tTarget, tContext);
 			if (result == std::nullopt)
 			{
 				tContext.vecOutEvents.push_back(LOG_EVENT{ "teleport skipped,  no target" });
@@ -93,7 +96,7 @@ namespace
 				Make_EndTick(tContext.Input.iTick, tChase.iDurationMs, tContext.Runtime.iTickMs) });
 		}
 		void operator()(const MOVE_TO_ACTION& tMoveTo) const {
-			std::optional<VEC2> result = Reslove_Target(tMoveTo.tTarget, tContext);
+			std::optional<VEC2> result = Resolve_Target(tMoveTo.tTarget, tContext);
 			if (result == std::nullopt)
 			{
 				tContext.vecOutEvents.push_back(LOG_EVENT{ "move to action skipped,  no target" });
@@ -107,6 +110,24 @@ namespace
 				Make_EndTick(tContext.Input.iTick, tMoveTo.iDurationMs, tContext.Runtime.iTickMs) });
 		}
 		void operator()(const STOP_MOVE_ACTION&) const { tContext.Runtime.Mover.Stop(); }
+		void operator()(const SPAWN_HAZARD_ACTION& tSpawn) const {
+			std::optional<VEC2> vPos = Resolve_Target(tSpawn.tPos, tContext);
+			if (vPos == std::nullopt)
+			{
+				tContext.vecOutEvents.push_back(LOG_EVENT{ "spawn hazard skipped, no position. preset: " + tSpawn.strPresetId });
+				return;
+			}
+			std::optional<VEC2> vTarget = Resolve_Target(tSpawn.tTarget, tContext);
+			if (vTarget == std::nullopt)
+				vTarget = vPos;
+			HAZARD_SPAWN_REQUEST request{};
+			request.strPresetId = tSpawn.strPresetId;
+			request.vPos = *vPos;
+			request.vTarget = *vTarget;
+			request.iVisibleMask = tSpawn.iVisibleMask;
+			request.iOwnerRunId = tContext.Runtime.iCurrentRunId;
+			tContext.vecOutRequests.push_back(request);
+		}
 	};
 }
 
@@ -140,6 +161,7 @@ std::optional<COMBAT_STATE> CRepositionState::Step(BOSS_CONTEXT& tCtx)
 	// pattern 번호
 	size_t index = tCtx.Runtime.vecEntryToPattern[*result];
 	const COMPILED_PATTERN &pattern = tCtx.Runtime.vecPatterns[index];
+	tCtx.Runtime.iCurrentRunId = tCtx.Runtime.iNextRunId++;
 	tCtx.Runtime.Runner.Start(&pattern, tCtx.Input.iTick);
 	tCtx.vecOutEvents.push_back(PATTERN_STARTED_EVENT{ pattern.strID });	
 	return COMBAT_STATE::Execute;
@@ -184,6 +206,13 @@ std::optional<COMBAT_STATE> CExecuteState::Step(BOSS_CONTEXT& tCtx)
 
 void CExecuteState::Exit(BOSS_CONTEXT& tCtx)
 {
+	if (tCtx.Runtime.Runner.Is_Finished(tCtx.Input.iTick) == false)
+	{
+		HAZARD_CANCEL_REQUEST reqeust{};
+		reqeust.iOwnerRunId = tCtx.Runtime.iCurrentRunId;
+		tCtx.vecOutRequests.push_back(reqeust);
+	}
+
 	tCtx.Runtime.Runner.Stop();
 	tCtx.Runtime.Mover.Stop();
 }

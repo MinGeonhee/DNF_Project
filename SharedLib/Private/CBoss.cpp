@@ -1,12 +1,39 @@
 ﻿#include "pch.h"
 #include "BossStates.h"
+#include "CHazardTable.h"
 #include "CBoss.h"
 
 NS_BEGIN(Shared)
 
 CBoss::~CBoss() = default;
 
-std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionRegistry& tRegistry, uint32_t iTickMs, VEC2 vSpawnPos, std::string* pOutError)
+namespace
+{
+	bool IsDuplicate(const PATTERN_DATA& pattern, const std::vector<COMPILED_PATTERN>& compilled) {
+		for (size_t i = 0; i < compilled.size(); ++i)
+		{
+			if (pattern.strID == compilled[i].strID)
+				return true;
+		}
+		return false;
+	}
+
+	std::optional<std::string> Check_HazardData(const CHazardTable* pHazrds, const std::vector<TIMELINE_ACTION>& actions)
+	{
+		for (size_t i = 0; i < actions.size(); ++i)
+		{
+			const SPAWN_HAZARD_ACTION* pAction = std::get_if<SPAWN_HAZARD_ACTION>(&actions[i].data);
+			if (pAction == nullptr)
+				continue;
+			if (pHazrds == nullptr || pHazrds->Find(pAction->strPresetId) == nullptr)
+				return " // index: " + std::to_string(i) + " // preset: " + pAction->strPresetId;
+		}
+
+		return std::nullopt;
+	}
+}
+
+std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionRegistry& tRegistry, const CHazardTable* pHazrds, uint32_t iTickMs, VEC2 vSpawnPos, std::string* pOutError)
 {
 	if (iTickMs == 0 || tData.fMaxHp <= 0.f || tData.iRepositionMinMs > tData.iRepositionMaxMs)
 	{
@@ -31,6 +58,16 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 	tRuntime.vecEntryToPattern.reserve(tData.vecPatterns.size());
 	for (const PATTERN_DATA& pattern : tData.vecPatterns)
 	{
+		std::optional<std::string> error = Check_HazardData(pHazrds, pattern.vecActions);
+		if (error != std::nullopt)
+		{
+			if (pOutError)
+				*pOutError = "CBoss::Create Failed, hazard preset not found. boss id: " + tData.strId
+				+ " // pattern id: " + pattern.strID + *error;
+
+			return nullptr;
+		}
+
 		if (pattern.strID.empty())
 		{
 			if (pOutError)
@@ -121,9 +158,9 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 	return pBoss;
 }
 
-void CBoss::Step(const BOSS_STEP_INPUT& tInput, std::mt19937& Rng, std::vector<ROOM_EVENT_DATA>& vecOutEvents)
+void CBoss::Step(const BOSS_STEP_INPUT& tInput, std::mt19937& Rng, std::vector<ROOM_EVENT_DATA>& vecOutEvents, std::vector<BOSS_REQUEST>& vecOutRequests)
 {
-	BOSS_CONTEXT context{ m_tRuntime, tInput, Rng, vecOutEvents };
+	BOSS_CONTEXT context{ m_tRuntime, tInput, Rng, vecOutEvents, vecOutRequests };
 
 	if (m_StateMachine.Get_Current().has_value() == false)
 		m_StateMachine.Start(BOSS_STATE::Combat, context);

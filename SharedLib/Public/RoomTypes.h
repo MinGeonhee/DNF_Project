@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cmath>
 #include <optional>
+#include <array>
 #include "SharedMath.h"
 
 NS_BEGIN(Shared)
@@ -10,9 +11,9 @@ NS_BEGIN(Shared)
 class CTileGrid;
 
 // 플레이어 늘어난다면 바꿔야함
-constexpr uint8_t MAX_PLAYERS = 2;
-constexpr uint8_t INVALID_SLOT = 0xFF;
-
+inline constexpr uint8_t MAX_PLAYERS = 2;
+inline constexpr uint8_t INVALID_SLOT = 0xFF;
+inline constexpr uint8_t VISIBLE_ALL = (1u << MAX_PLAYERS) - 1;
 // 호스트가 매 틱 넣어 주는 값
 struct PLAYER_INPUT
 {

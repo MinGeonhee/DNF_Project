@@ -141,15 +141,20 @@
   <ItemGroup>
     <ClInclude Include="..\Private\BossStates.h" />
     <ClInclude Include="..\public\BossData.h" />
+    <ClInclude Include="..\public\BossRequest.h" />
     <ClInclude Include="..\Public\BossTypes.h" />
     <ClInclude Include="..\public\CBoss.h" />
     <ClInclude Include="..\Public\CBossMover.h" />
+    <ClInclude Include="..\public\CHazardTable.h" />
     <ClInclude Include="..\Public\Collision.h" />
     <ClInclude Include="..\public\Conditions.h" />
     <ClInclude Include="..\public\CPatternSelector.h" />
     <ClInclude Include="..\public\CRoom.h" />
     <ClInclude Include="..\Public\CTileGrid.h" />
     <ClInclude Include="..\public\CTimelineRunner.h" />
+    <ClInclude Include="..\public\FloorSpace.h" />
+    <ClInclude Include="..\public\HazardData.h" />
+    <ClInclude Include="..\public\HazardShape.h" />
     <ClInclude Include="..\Public\IState.h" />
     <ClInclude Include="..\public\CStateMachine.h" />
     <ClInclude Include="..\Public\PatternData.h" />
@@ -165,6 +170,7 @@
     <ClCompile Include="..\private\BossStates.cpp" />
     <ClCompile Include="..\private\CBoss.cpp" />
     <ClCompile Include="..\private\CBossMover.cpp" />
+    <ClCompile Include="..\private\CHazardTable.cpp" />
     <ClCompile Include="..\Private\Collision.cpp" />
     <ClCompile Include="..\Private\Conditions.cpp" />
     <ClCompile Include="..\private\CPatternSelector.cpp" />
@@ -172,6 +178,8 @@
     <ClCompile Include="..\Private\CTileGrid.cpp" />
     <ClCompile Include="..\private\CTimelineRunner.cpp" />
     <ClCompile Include="..\private\CStateMachine.cpp" />
+    <ClCompile Include="..\private\HazardData.cpp" />
+    <ClCompile Include="..\private\HazardShape.cpp" />
     <ClCompile Include="..\Private\PatternData.cpp" />
     <ClCompile Include="..\Private\MapData.cpp" />
     <ClCompile Include="pch.cpp">
