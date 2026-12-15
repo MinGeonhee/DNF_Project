@@ -202,14 +202,27 @@ void CAnimDocument::Set_LoopFrom(int32_t iClip, int32_t iLoopFrom, const std::st
 
 void CAnimDocument::Set_ClipFrameMs(int32_t iClip, int32_t iMs, const std::string& strMergeKey)
 {
-	Modify_Clip(iClip, "칸 시간", [iMs](ANIM_CLIP_SOURCE& tSource)
-		{
-			const int32_t iValue = std::clamp(iMs, CAnimClip::MIN_FRAME_MS, CAnimClip::MAX_FRAME_MS);
-			if (tSource.iFrameMs == iValue)
-				return false;
-			tSource.iFrameMs = iValue;
-			return true;
-		}, strMergeKey);
+	if (!Is_ValidClip(iClip))
+		return;
+
+	const int32_t iValue = std::clamp(iMs, CAnimClip::MIN_FRAME_MS, CAnimClip::MAX_FRAME_MS);
+	ANIM_CLIP_SOURCE& tSource = m_tData.vecClips[static_cast<size_t>(iClip)];
+	if (tSource.iFrameMs == iValue)
+		return;
+
+	const ANIM_DOCUMENT_DATA tBefore = m_tData;
+	const int32_t iOldMs = tSource.iFrameMs;
+	tSource.iFrameMs = iValue;
+
+	// 일괄 칸 시간과 Action의 칸별 시간이 같은 값을 보게 한다: 이 Clip의 Action에서 아직 일괄 값(iOldMs)인 칸만 새 값으로.
+	// 구간 속도, 구간 ms로 고친 칸은 그대로 둔다 (우연히 일괄 값과 같은 칸은 같이 바뀐다)
+	for (ANIM_ACTION_SOURCE& tAction : m_tData.vecActions)
+	{
+		if (tAction.strPreviewClip == tSource.strName)
+			std::replace(tAction.vecFrameMs.begin(), tAction.vecFrameMs.end(), iOldMs, iValue);
+	}
+
+	Commit("칸 시간", tBefore, strMergeKey.empty() ? std::string() : "clip" + std::to_string(iClip) + ":" + strMergeKey);
 }
 
 int32_t CAnimDocument::Add_Action(const std::string& strName, int32_t iFromClip)
@@ -299,11 +312,20 @@ void CAnimDocument::Set_PreviewClip(int32_t iAction, const std::string& strClipN
 
 void CAnimDocument::Set_Steps(int32_t iAction, int32_t iSteps)
 {
-	Modify_Action(iAction, "기준 칸 수", [iSteps](ANIM_ACTION_SOURCE& tSource)
+	// 빈 칸은 딸린 Clip의 일괄 칸 시간으로 채운다 (고정 100ms로 채우면 일괄로 맞춘 속도가 풀린다)
+	int32_t iFillMs = DEFAULT_FRAME_MS;
+	if (Is_ValidAction(iAction))
+	{
+		const int32_t iClip = Find_Clip(Get_ActionSource(iAction).strPreviewClip);
+		if (iClip >= 0)
+			iFillMs = Get_ClipSource(iClip).iFrameMs;
+	}
+
+	Modify_Action(iAction, "기준 칸 수", [iSteps, iFillMs](ANIM_ACTION_SOURCE& tSource)
 		{
 			if (iSteps < 0 || iSteps == tSource.Get_Steps())
 				return false;
-			tSource.vecFrameMs = CAnimClip::Resize_FrameMs(tSource.vecFrameMs, iSteps, DEFAULT_FRAME_MS);
+			tSource.vecFrameMs = CAnimClip::Resize_FrameMs(tSource.vecFrameMs, iSteps, iFillMs);
 			return true;
 		});
 }
