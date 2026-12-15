@@ -5,6 +5,7 @@
 - 마감: 12/16 영상 녹화. 1단계(찾기)는 오늘 사용자 확인까지.
 - 관련 문서: `Docs/Work/tool-hazard.md` 1절(Packer로 NPK 뜯기 방식), `Docs/Tool/Packer/PACKER_TOOL.md`, `Docs/FORMAT.md` 1절(sprite.json), `SharedLib/Public/PiuData.h`(`Make_PiuTestGrid`, `Get_PiuSpawnPos`, `Get_PiuPlayerStartPos`)
 - 리소스 위치: 사용자 `C:\Users\PC\Desktop\DnFResource\ImagePacks2`. 이름 색인 `_NameIndex/npk_img_index.tsv`
+- 5단계 선행 조건: 맵 툴이 이 브랜치에 있어야 한다. 맵 툴은 `bj/feature/tool-map`(`de625f5`까지, `tool-map.md` 0~5단계 완료)에 있고 아직 `bj/develop`에 머지되지 않았다. **머지는 사용자가 한다** (`bj/feature/map-file` → `bj/feature/tool-map` 순서. tool-map이 map-file 위에서 시작함). 5단계를 시작할 때 `git merge bj/develop`부터 하고, Map 탭이 없으면 멈추고 보고한다.
 - 참고 그림 (원작 피우 방 스크린샷, 커밋하지 않음): `Resource/Map/_ref/`
   - `piu_room_ref_pdf2.jpg`: 기획서 1번 패턴 (왼쪽 촛대, 뒤쪽 돌 계단·기둥, 붉은 돌바닥)
   - `piu_room_ref_pdf10.jpg`: 기획서 6·7번 패턴 (바닥 전체가 보임)
@@ -18,6 +19,7 @@
 | 2 | 뜯기: 고른 던전의 `boss_background` / `boss_tile` / `boss_object` IMG를 sprite.json + PNG로 내보낸다 | 완료 (Animation 탭 열기는 사용자 확인) |
 | 3 | 합치기: 방 한 장 PNG (`room.png`)와 합친 방법 기록 | 완료 (1344×720) |
 | 4 | 재기: 걸을 수 있는 바닥 범위를 월드 픽셀로 보고 | 완료 (채팅 Claude에 넘길 수치 아래) |
+| 5 | 맵 만들기: Map 탭에서 `room.png`를 배경으로 열고, 4단계 결과대로 칸을 칠하고 스폰 3개를 찍어 `Data/Map/Piu.map.json`으로 저장 | 대기 (맵 툴 머지 후) |
 
 단계마다 멈추고 보고한다 (CLAUDE.md 5절). 특히 1단계는 **사용자가 고르기 전에 2단계로 넘어가지 않는다.**
 
@@ -192,6 +194,32 @@ room.png 크기: 1344 × 720
   - 계단 곡선을 눌린 원(타원)으로 맞춰 보려 했다. 중심에서 멀어질 때 y가 내려가는 정도가 타원(거리의 제곱에 가까움)이 아니라 거의 직선이라 맞지 않았다. 계단이 꺾인 직선 조각으로 그려진 것으로 보인다.
   - 바닥 무늬에도 크기를 아는 반복 모양이 없다.
 
+## 5단계: 맵 만들기 (Map 탭)
+
+- 왜: 서버·클라가 임시 격자(`Make_PiuTestGrid`) 대신 이 맵 파일을 `Load_Map`으로 읽게 한다 (2026-12-15 사용자 결정). 막힌 칸(계단)과 스폰이 데이터로 들어간다.
+- 맵 파일은 **Map 탭 저장(`Serialize_Map`)으로만** 만든다. JSON을 손이나 스크립트로 쓰지 않는다 (서버가 읽는 형식과 어긋나지 않게).
+- 좌표: **월드 = `room.png` 픽셀** (배경을 (0, 0)에, 배율 1). 그래서 4단계 수치를 그대로 쓴다.
+- 새 맵: 가로 **52**, 세로 **12**, 칸 **25**, origin **(22, 420)**.
+- 배경: `Resource/Map/Piu/room.png`, 위치 (0, 0), 배율 1.
+- 칠하기: 4단계 결과 표대로 위쪽 줄을 막는다 (67칸). 석상(열 49~51의 4번째 줄)도 막는다.
+- 스폰 (ID 고정. 서버·클라가 이 ID로 찾는다. 위치는 월드 = room.png 픽셀):
+
+| ID | 위치 | 쓰임 |
+|---|---|---|
+| `piu_boss` | (672, 570) | 보스 시작 (바닥 가운데) |
+| `player_0` | (347, 600) | 슬롯 0 시작 |
+| `player_1` | (467, 600) | 슬롯 1 시작 |
+
+  - 위치가 막힌 칸이면 저장이 실패한다 (`Parse_Map` 규칙). 그러면 가까운 이동 가능 칸으로 옮기고 보고한다.
+- 저장: `Data/Map/Piu.map.json` (배경 정보 `Piu.map.editor.json`이 옆에 같이 생긴다). `Data/Map/` 폴더가 없으면 만든다 (`Write_TextFile`은 폴더를 만들지 않는다). 맵 파일 둘은 우리 데이터라 커밋한다 (`room.png`는 커밋하지 않음).
+- 확인: 저장 → 툴 다시 열기 → Map 탭에서 열기 → 배경·칸·스폰이 그대로 (`Load_Map` 왕복).
+- 보고 (채팅 Claude가 서버·클라에 옮긴다):
+
+```
+Data/Map/Piu.map.json: 52 × 12, 칸 25, origin (22, 420), 막힌 칸 N개
+스폰: piu_boss (x, y), player_0 (x, y), player_1 (x, y)
+```
+
 ## 사용자 확인 목록
 
 | # | 시나리오 | 기대 결과 | 결과 |
@@ -200,13 +228,17 @@ room.png 크기: 1344 × 720
 | 2 | Animation 탭에서 2단계 sprite.json을 연다 | 깨짐 없이 열림 | |
 | 3 | `room.png`를 참고 그림과 나란히 본다 | 바닥·벽·촛대가 비슷한 배치 | |
 | 4 | 4단계 수치를 채팅 Claude에 넘긴다 | 격자와 시작 위치가 그림의 바닥 안에 들어간다 | |
+| 5 | Map 탭에서 `Data/Map/Piu.map.json`을 다시 연다 | 배경 위에 칠한 칸과 스폰 3개가 그대로 | |
+| 6 | 5단계 보고를 채팅 Claude에 넘긴 뒤 게임 실행 | 보스·플레이어가 그림의 바닥 위에서 시작하고 계단 위로 못 올라간다 | |
 
 ## 결정 기록
 
 - 2026-12-15: 피우 방은 미리보기로 찾는다 (사용자). 원작 맵 배치 파일이 없어 그림만 보고 합친다.
 - 2026-12-15: 피우 방 = **hushedtheater** (사용자 선택, 1단계).
+- 2026-12-15: 4단계 수치로 맵 툴에서 맵 파일을 만든다 (5단계, 사용자). 서버·클라가 임시 격자 대신 `Load_Map`으로 읽는다.
 - 2026-12-15: 모음 그림과 내보내기는 툴 코드를 바꾸지 않고, 툴의 NPK·Packer 코드를 저장소 밖 임시 콘솔에서 불러 했다. 1단계 모음 그림의 타일은 모든 프레임을 이어 붙여 보였다 (한 프레임만으로는 방을 알아볼 수 없음).
 
 ## 메모
 
+- 서버·클라 쪽 (채팅 Claude): `Make_PiuTestGrid`·`Get_PiuSpawnPos`·`Get_PiuPlayerStartPos`를 `Load_Map` + 스폰 ID 찾기로 바꾼다.
 - 클라이언트 쪽 (채팅 Claude): `room.png`를 z 60 이상에 깐다 (`CMainApp` 카메라 주석: 캐릭터 z 10~17, 바닥 장판 50). 엔진 좌표는 방 가운데가 원점(`DNF_Client/Public/RoomView.h`)이라 격자가 바뀌면 `RoomView`의 `ORIGIN_*`, `ROOM_*`도 같이 바뀐다.
