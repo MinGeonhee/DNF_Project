@@ -111,21 +111,45 @@ namespace
 		}
 		void operator()(const STOP_MOVE_ACTION&) const { tContext.Runtime.Mover.Stop(); }
 		void operator()(const SPAWN_HAZARD_ACTION& tSpawn) const {
-			std::optional<VEC2> vPos = Resolve_Target(tSpawn.tPos, tContext);
-			if (vPos == std::nullopt)
-			{
-				tContext.vecOutEvents.push_back(LOG_EVENT{ "spawn hazard skipped, no position. preset: " + tSpawn.strPresetId });
-				return;
-			}
-			std::optional<VEC2> vTarget = Resolve_Target(tSpawn.tTarget, tContext);
-			if (vTarget == std::nullopt)
-				vTarget = vPos;
 			HAZARD_SPAWN_REQUEST request{};
 			request.strPresetId = tSpawn.strPresetId;
-			request.vPos = *vPos;
-			request.vTarget = *vTarget;
 			request.iVisibleMask = tSpawn.iVisibleMask;
 			request.iOwnerRunId = tContext.Runtime.iCurrentRunId;
+			request.eTrack = tSpawn.eTrack;
+			request.fSourceHeight = tSpawn.fSourceHeight;
+
+			// 시작 위치: 추적이면 대상 위치, 아니면 tPos
+			switch (tSpawn.eTrack)
+			{
+			case HAZARD_TRACK::Player:
+			{
+				std::optional<NEAREST_PLAYER> tNearest = Find_NearestPlayer(tContext.Input, tContext.Runtime.vPos);
+				if (tNearest == std::nullopt)
+				{
+					tContext.vecOutEvents.push_back(LOG_EVENT{ "spawn hazard skipped, no track target. preset: " + tSpawn.strPresetId });
+					return;
+				}
+				request.iTrackSlot = tNearest->iSlot;
+				request.vPos = tNearest->vPos;
+			} break;
+			case HAZARD_TRACK::Boss:
+				request.vPos = tContext.Runtime.vPos;
+				break;
+			case HAZARD_TRACK::None:
+			{
+				std::optional<VEC2> vPos = Resolve_Target(tSpawn.tPos, tContext);
+				if (vPos == std::nullopt)
+				{
+					tContext.vecOutEvents.push_back(LOG_EVENT{ "spawn hazard skipped, no position. preset: " + tSpawn.strPresetId });
+					return;
+				}
+				request.vPos = *vPos;
+			} break;
+			}
+
+			// 목표가 없으면 위치로 대신. 모양을 아는 방이 판단한다 (Line은 거부, Sector는 오른쪽)
+			request.vTarget = Resolve_Target(tSpawn.tTarget, tContext).value_or(request.vPos);
+			request.vSourcePos = Resolve_Target(tSpawn.tSource, tContext).value_or(tContext.Runtime.vPos);
 			tContext.vecOutRequests.push_back(request);
 		}
 	};

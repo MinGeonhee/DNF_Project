@@ -4,6 +4,8 @@
 #include <cmath>
 #include <optional>
 #include <array>
+#include <variant>
+#include <vector>
 #include "SharedMath.h"
 
 NS_BEGIN(Shared)
@@ -19,7 +21,29 @@ struct PLAYER_INPUT
 {
 	VEC2 vFloorPos{};
 	float fHeight{ 0.f };
+
+	// 줍기 신청 (D37): 클라가 자기 위치로 겹침을 보고 넣는 줍기 물체 ID. 0 = 없음
+	//  - 변수라서 바뀔 때까지 같은 값이 계속 온다. 방은 이미 처리된 ID를 무시한다
+	uint32_t iPickupClaimId{ 0 };
+	// 이 입력을 만든 시각 (방 틱 단위). 호스트가 프레임 패킷 틱(D23)을 방 틱으로 바꿔 넣는다. 툴은 Get_Tick()
+	uint32_t iInputTick{ 0 };
 };
+
+// 방 → 보스 알림 (D38): 보스(기믹)가 만든 물체에 일어난 일. iTag는 요청에 넣은 값 그대로
+struct PICKUP_TAKEN_NOTICE
+{
+	uint32_t iTag{ 0 };
+	uint32_t iPickupId{ 0 };
+	uint8_t  iSlot{ INVALID_SLOT };
+};
+
+struct PICKUP_EXPIRED_NOTICE
+{
+	uint32_t iTag{ 0 };
+	uint32_t iPickupId{ 0 };
+};
+
+using BOSS_NOTICE = std::variant<PICKUP_TAKEN_NOTICE, PICKUP_EXPIRED_NOTICE>;
 
 // 방이 매 틱 넘겨주는 값
 struct BOSS_STEP_INPUT
@@ -28,6 +52,7 @@ struct BOSS_STEP_INPUT
 	const std::array<bool, MAX_PLAYERS>*			pJoined{ nullptr };
 	const std::array<PLAYER_INPUT, MAX_PLAYERS>*	pPlayers{ nullptr };
 	const CTileGrid*								pGrid{ nullptr };
+	const std::vector<BOSS_NOTICE>*					pNotices{ nullptr };	// 지난 Step 이후 보스 소유 물체의 결과
 };
 
 struct NEAREST_PLAYER
