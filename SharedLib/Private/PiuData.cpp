@@ -234,4 +234,38 @@ VEC2 Get_PiuPlayerStartPos(uint8_t iSlot)
 	return VEC2{ 300.f + 120.f * iSlot, GRID_HEIGHT * TILE * 0.5f };
 }
 
+std::optional<PIU_ROOM> Make_PiuRoom(MAP_DATA tMap, std::string* pOutError)
+{
+	auto Fail = [pOutError](const std::string& strId)
+	{
+		if (pOutError)
+			*pOutError = "Make_PiuRoom Failed, missing spawn. id: " + strId;
+		return std::nullopt;
+	};
+
+	const std::optional<VEC2> optBoss = Find_Spawn(tMap, PIU_SPAWN_BOSS);
+	if (!optBoss)
+		return Fail(PIU_SPAWN_BOSS);
+
+	std::array<VEC2, MAX_PLAYERS> arrStart{};
+	for (uint8_t i = 0; i < MAX_PLAYERS; ++i)
+	{
+		const std::string strId = std::string(PIU_SPAWN_PLAYER_PREFIX) + std::to_string(i);
+		const std::optional<VEC2> optStart = Find_Spawn(tMap, strId);
+		if (!optStart)
+			return Fail(strId);
+		arrStart[i] = *optStart;
+	}
+
+	return PIU_ROOM{ std::move(tMap), *optBoss, arrStart };
+}
+
+std::optional<PIU_ROOM> Load_PiuRoom(const std::filesystem::path& Path, std::string* pOutError)
+{
+	std::optional<MAP_DATA> optMap = Load_Map(Path, pOutError);
+	if (!optMap)
+		return std::nullopt;
+	return Make_PiuRoom(std::move(*optMap), pOutError);
+}
+
 NS_END

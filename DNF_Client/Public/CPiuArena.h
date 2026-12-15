@@ -4,6 +4,7 @@
 #include "CHazardTable.h"
 #include "PickupData.h"
 #include "RoomEvent.h"
+#include "PiuData.h"
 #include "NetVar.h"
 
 NS_BEGIN(Engine)
@@ -11,6 +12,7 @@ FD CCharacter;
 FD CShader;
 FD CVIBuffer_Rect;
 FD CSpriteSheet;
+FD CTexture;
 NS_END
 
 NS_BEGIN(Client)
@@ -95,6 +97,7 @@ private:
 	virtual HRESULT		Clone_Initialize(void* pArg) override;
 	HRESULT				Ready_Render();
 	void				Ready_WarnFrame();
+	HRESULT				Ready_Background();
 public:
 	virtual void		Update(float DT)							override;
 	virtual HRESULT		Add_RenderGroup()							override;
@@ -113,6 +116,7 @@ private:
 	void				Update_BossHit();
 	void				Update_Hp(float DT);
 	void				Publish_LocalVars(float DT);
+	void				Update_Camera();
 
 	void				On_Event(const Shared::ROOM_EVENT& tEvent);
 	void				Reset_Room();									/* 서버 방이 처음부터 다시 시작함 (R 키) */
@@ -146,6 +150,8 @@ private:
 	uint32								m_iSceneID{ 0 };
 	bool								m_isHandlerSet{ false };
 
+	std::optional<Shared::PIU_ROOM>		m_optRoom;				/* 맵 파일 (격자 + 스폰). 서버와 같은 파일 */
+	Shared::VEC2						m_vLastLocalPos{};		/* 내 캐릭터가 마지막으로 서 있던 이동 가능한 자리 */
 	std::optional<Shared::CHazardTable>	m_optHazardTable;
 	std::optional<Shared::CPickupTable>	m_optPickupTable;
 	vector<Shared::ROOM_EVENT>			m_vecPendingEvents;		/* 패킷 처리 함수가 넣고 Update가 꺼냄 */
@@ -203,6 +209,9 @@ private:
 	CShader*							m_pFxShader{ nullptr };		/* 원본을 AddRef 해서 가짐 */
 	CVIBuffer_Rect*						m_pFxBuffer{ nullptr };		/* 컴포넌트 (CGameObject가 놓음) */
 	CSpriteSheet*						m_pWarnCircle{ nullptr };	/* 장판 바탕 그림. 리소스가 없으면 nullptr */
+	CTexture*							m_pBackground{ nullptr };	/* 방 배경 그림 (맵 툴 배경 정보). 없으면 nullptr */
+	Shared::VEC2						m_vBackgroundPos{};			/* 배경 그림 왼쪽 위 (방 좌표) */
+	Float2								m_vBackgroundSize{};		/* 배경 그림 크기 (픽셀 = 방 좌표 단위) */
 	uint32								m_iWarnFrame{ 0 };			/* 바탕으로 쓸 프레임 (그림 영역이 가장 큰 것) */
 	Float2								m_vWarnCenter{};			/* 모든 프레임을 합친 그림 영역의 가운데 (캔버스 픽셀) */
 public:

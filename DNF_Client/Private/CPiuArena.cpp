@@ -15,6 +15,8 @@
 #include "CVIBuffer_Rect.h"
 #include "CSpriteSheet.h"
 #include "CTexture.h"
+#include "CTileGrid.h"
+#include <fstream>
 
 USING(Client)
 USING(Engine)
@@ -32,7 +34,6 @@ namespace
 	constexpr float		BOSS_FOLLOW_RATE	= 12.f;
 	constexpr float		BOSS_SNAP_DISTANCE	= 400.f;
 	constexpr float		HEAD_HEIGHT			= 140.f;		/* 머리 위 HP 막대 높이 */
-	constexpr float		ROOM_EDGE			= 10.f;			/* 방 가장자리에서 이만큼 안쪽까지만 움직임 */
 	constexpr float		NO_VALUE			= -1.e9f;
 	constexpr float		BURST_SEC			= 0.35f;		/* 장판이 터질 때 번쩍임이 사라지는 시간 */
 	constexpr float		TRACK_INNER_RATIO	= 0.45f;		/* 추적 장판의 안쪽 원 크기 (바깥 원 대비). 안쪽이 다 차면 위치 고정 */
@@ -260,6 +261,20 @@ HRESULT CPiuArena::Clone_Initialize(void* pArg)
 		return E_FAIL;
 	}
 
+	/* 맵 파일 : 서버(DNF_Server)와 같은 파일, 같은 함수. 실행 위치(DNF_Client/Default) 기준 경로 */
+	m_optRoom = Shared::Load_PiuRoom(Shared::PIU_MAP_PATH, &strError);
+	if (!m_optRoom)
+	{
+		OutputDebugStringA(("CPiuArena::Clone_Initialize Failed, map. reason: " + strError + "\n").c_str());
+		MSG_BOX("CPiuArena::Clone_Initialize Failed, map (Data/Map/Piu.map.json)");
+		return E_FAIL;
+	}
+	RoomView::Set_Room(m_optRoom->tMap.Grid);
+
+	/* 슬롯을 받기 전에도 이동 가능한 자리에 세워 둠 (기본 위치는 격자 가운데 = 보스 자리) */
+	m_vLastLocalPos = m_optRoom->arrPlayerStart[0];
+	Place_LocalPlayer(m_vLastLocalPos);
+
 	/* 내 동기화 변수. 바뀔 때만 서버로 감 */
 	m_varPosX		= m_pGameManager->Net_Register<float>(Proto::VarName::POS_X, 0.f);
 	m_varPosY		= m_pGameManager->Net_Register<float>(Proto::VarName::POS_Y, 0.f);
@@ -351,6 +366,52 @@ HRESULT CPiuArena::Ready_Render()
 	else
 		Ready_WarnFrame();
 
+	return Ready_Background();
+}
+
+HRESULT CPiuArena::Ready_Background()
+{
+	/* 맵 툴이 맵 파일 옆에 저장한 배경 정보 (<이름>.map.editor.json). 그림 경로는 이 파일이 있는 폴더 기준, 위치는 방 좌표 */
+	/* 원작 그림이라 커밋하지 않음 : 없으면 배경 없이(검은 바탕) 진행 */
+	const std::string			strMapPath		= Shared::PIU_MAP_PATH;
+	const std::filesystem::path	tEditorPath		= strMapPath.substr(0, strMapPath.size() - std::string(".json").size()) + ".editor.json";
+
+	std::ifstream tEditorFile(tEditorPath);
+	if (!tEditorFile.is_open())
+	{
+		OutputDebugStringA("CPiuArena::Ready_Background, 배경 정보 없음 (Data/Map/Piu.map.editor.json)\n");
+		return S_OK;
+	}
+
+	std::filesystem::path tImagePath;
+	try
+	{
+		const nlohmann::json tRoot		= nlohmann::json::parse(tEditorFile);
+		const nlohmann::json& tBack		= tRoot.at("background");
+		tImagePath						= tEditorPath.parent_path() / std::filesystem::path(tBack.at("image").get<std::string>());
+		m_vBackgroundPos				= Shared::VEC2{ tBack.at("x").get<float>(), tBack.at("y").get<float>() };
+	}
+	catch (const std::exception& e)
+	{
+		OutputDebugStringA((std::string("CPiuArena::Ready_Background Failed, editor json. reason: ") + e.what() + "\n").c_str());
+		return S_OK;
+	}
+
+	/* 그림 크기 : PNG 머리(IHDR)의 가로·세로 (16바이트부터, 빅 엔디언 4바이트씩) */
+	std::ifstream tImageFile(tImagePath, std::ios::binary);
+	unsigned char arrHeader[24]{};
+	if (!tImageFile.read(reinterpret_cast<char*>(arrHeader), sizeof(arrHeader)) || arrHeader[1] != 'P' || arrHeader[2] != 'N' || arrHeader[3] != 'G')
+	{
+		OutputDebugStringA(("CPiuArena::Ready_Background, 배경 그림 없음 (원작 리소스, 커밋 안 됨). path: " + tImagePath.string() + "\n").c_str());
+		return S_OK;
+	}
+	auto Read_BE32 = [&](size_t iAt) { return static_cast<float>((arrHeader[iAt] << 24) | (arrHeader[iAt + 1] << 16) | (arrHeader[iAt + 2] << 8) | arrHeader[iAt + 3]); };
+	m_vBackgroundSize = Float2(Read_BE32(16), Read_BE32(20));
+
+	m_pBackground = CTexture::Create(tImagePath.wstring(), 1, m_pDevice, m_pDeviceContext);
+	if (nullptr == m_pBackground)
+		OutputDebugStringA(("CPiuArena::Ready_Background Failed, texture. path: " + tImagePath.string() + "\n").c_str());
+
 	return S_OK;
 }
 
@@ -397,6 +458,7 @@ void CPiuArena::Update(float DT)
 	Update_BossHit();
 	Update_Hp(DT);
 	Publish_LocalVars(DT);
+	Update_Camera();
 
 	Super::Update(DT);
 }
@@ -416,22 +478,35 @@ void CPiuArena::Update_RoomTick()
 
 void CPiuArena::Update_LocalPlayer()
 {
-	/* 슬롯을 처음 받으면(또는 방이 다시 시작하면) 그 슬롯의 시작 위치로 */
+	/* 슬롯을 처음 받으면(또는 방이 다시 시작하면) 맵 파일의 그 슬롯 시작 위치(player_0, player_1)로 */
 	const uint8_t iSlot = Get_MySlot();
 	if (iSlot != Shared::INVALID_SLOT && iSlot != m_iPlacedSlot)
 	{
-		Place_LocalPlayer(Shared::Get_PiuPlayerStartPos(iSlot));
+		m_vLastLocalPos = m_optRoom->arrPlayerStart[iSlot];
+		Place_LocalPlayer(m_vLastLocalPos);
 		m_iPlacedSlot = iSlot;
 	}
 
-	/* 방 밖으로 못 나가게 막고, 깊이에 맞는 z를 줌 */
-	/* ponytail: 막힌 칸(CTileGrid)은 보지 않고 방 테두리만 막음. 피우 방은 전부 이동 가능이라 지금은 같음 */
-	CTransform*		pTransform	= m_pLocalPlayer->Get_Component<CTransform>();
-	const Float4	vPos		= pTransform->Get_State_ToStore(STATE::POSITION);
-	Shared::VEC2	vRoom		= RoomView::To_Room(vPos.x, vPos.y);
-	vRoom.fX = std::clamp(vRoom.fX, ROOM_EDGE, RoomView::ROOM_WIDTH - ROOM_EDGE);
-	vRoom.fY = std::clamp(vRoom.fY, ROOM_EDGE, RoomView::ROOM_HEIGHT - ROOM_EDGE);
-	Place_LocalPlayer(vRoom);
+	/* 막힌 칸(계단, 석상, 격자 밖)으로 못 들어가게. 발밑 한 점으로 봄 */
+	/* 막히면 x만 움직인 자리, y만 움직인 자리를 차례로 시도 (벽을 따라 미끄러짐), 둘 다 막히면 제자리 */
+	/* ponytail: 점 하나로 봄. 발밑 박스(Move_WithSlide)로 바꾸면 벽에 몸이 반쯤 들어가는 것도 막힘 */
+	const Shared::CTileGrid&	tGrid	= m_optRoom->tMap.Grid;
+	const Float4				vPos	= m_pLocalPlayer->Get_Component<CTransform>()->Get_State_ToStore(STATE::POSITION);
+	const Shared::VEC2			vNow	= RoomView::To_Room(vPos.x, vPos.y);
+
+	Shared::VEC2 vAllowed = vNow;
+	if (tGrid.Is_BlockedAt(vNow))
+	{
+		const Shared::VEC2 vOnlyX{ vNow.fX, m_vLastLocalPos.fY };
+		const Shared::VEC2 vOnlyY{ m_vLastLocalPos.fX, vNow.fY };
+		if (!tGrid.Is_BlockedAt(vOnlyX))		vAllowed = vOnlyX;
+		else if (!tGrid.Is_BlockedAt(vOnlyY))	vAllowed = vOnlyY;
+		else									vAllowed = m_vLastLocalPos;
+	}
+	m_vLastLocalPos = vAllowed;
+
+	/* 깊이에 맞는 z도 여기서 줌 */
+	Place_LocalPlayer(vAllowed);
 }
 
 void CPiuArena::Update_Remotes()
@@ -754,6 +829,30 @@ void CPiuArena::Publish_LocalVars(float DT)
 	m_varFlip	= m_pLocalPlayer->Get_Component<CTransform>()->Get_State_ToStore(STATE::RIGHT).x < 0.f;
 }
 
+void CPiuArena::Update_Camera()
+{
+	/* 카메라는 이 물체를 따라감 (CTitle_Scene::OnEnter). 이 물체의 위치 = 카메라가 볼 곳 */
+	/* 배경 그림 밖(검은 곳)이 화면에 나오지 않게 : 그림이 화면보다 크면 그 안에서 내 캐릭터를 따라가고, 작으면 그림 가운데 */
+	/* 피우 방 그림은 1344 × 720 이라 세로는 고정, 가로만 조금 따라감 (원작처럼) */
+	const Float4 vPlayer = m_pLocalPlayer->Get_Component<CTransform>()->Get_State_ToStore(STATE::POSITION);
+	float fX = vPlayer.x;
+	float fY = vPlayer.y;
+
+	if (nullptr != m_pBackground)
+	{
+		const Float2 vLeftBottom	= RoomView::To_Engine(Shared::VEC2{ m_vBackgroundPos.fX, m_vBackgroundPos.fY + m_vBackgroundSize.y });
+		const Float2 vRightTop		= RoomView::To_Engine(Shared::VEC2{ m_vBackgroundPos.fX + m_vBackgroundSize.x, m_vBackgroundPos.fY });
+		auto Keep_Inside = [](float fValue, float fMin, float fMax, float fHalfScreen)
+		{
+			return (fMax - fMin) <= fHalfScreen * 2.f ? (fMin + fMax) * 0.5f : std::clamp(fValue, fMin + fHalfScreen, fMax - fHalfScreen);
+		};
+		fX = Keep_Inside(fX, vLeftBottom.x, vRightTop.x, WINCX * 0.5f);
+		fY = Keep_Inside(fY, vLeftBottom.y, vRightTop.y, WINCY * 0.5f);
+	}
+
+	Get_Component<CTransform>()->Set_State(STATE::POSITION, XMVectorSet(fX, fY, 0.f, 1.f));
+}
+
 void CPiuArena::Reset_Room()
 {
 	m_vecHazards.clear();
@@ -953,6 +1052,16 @@ HRESULT CPiuArena::Draw_WarnSprite(const Shared::VEC2& vCenter, float fRadius, f
 
 HRESULT CPiuArena::Render_FloorFx()
 {
+	/* 방 배경 그림 (모든 것 뒤, BACKGROUND_Z) */
+	if (nullptr != m_pBackground)
+	{
+		const Shared::VEC2	vCenter{ m_vBackgroundPos.fX + m_vBackgroundSize.x * 0.5f, m_vBackgroundPos.fY + m_vBackgroundSize.y * 0.5f };
+		const Float2		vEngine	= RoomView::To_Engine(vCenter);
+		const XMMATRIX		matWorld = XMMatrixScaling(m_vBackgroundSize.x, m_vBackgroundSize.y, 1.f) * XMMatrixTranslation(vEngine.x, vEngine.y, RoomView::BACKGROUND_Z);
+		if (FAILED(Draw_Fx(matWorld, "Sprite", Float4(1.f, 1.f, 1.f, 1.f), Float4(0.f, 0.f, 0.f, 1.f), Float4(0.f, 0.f, 1.f, 1.f), m_pBackground->GetShaderResourceView(0))))
+			return E_FAIL;
+	}
+
 	/* 장판 : 원·고리만 셰이더로 (피우 장판은 전부 원). 사각형·부채꼴은 Render_Floor의 색 도형 */
 	for (const HAZARD_VIEW& tView : m_vecHazards)
 	{
@@ -1338,6 +1447,7 @@ void CPiuArena::Free()
 	m_pEffect.reset();
 	Safe_Release(m_pFxShader);
 	Safe_Release(m_pWarnCircle);
+	Safe_Release(m_pBackground);
 
 	__super::Free();
 }

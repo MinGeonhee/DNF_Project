@@ -54,7 +54,7 @@ namespace
 
 	struct ROOM_HOST
 	{
-		std::optional<Shared::CTileGrid>		Grid;		/* 방이 빌려 쓰므로 방보다 오래 산다 */
+		std::optional<Shared::PIU_ROOM>			Map;		/* 맵 파일 (격자 + 스폰). 방이 격자를 빌려 쓰므로 방보다 오래 산다 */
 		std::optional<Shared::CHazardTable>		Hazards;
 		std::optional<Shared::CPickupTable>		Pickups;
 		Shared::CConditionRegistry				Registry;
@@ -106,7 +106,7 @@ namespace
 	{
 		std::string strError;
 		std::unique_ptr<Shared::CBoss> pBoss = Shared::CBoss::Create(Shared::Make_PiuBossData(), g_Host.Registry,
-			&*g_Host.Hazards, &*g_Host.Pickups, Shared::PIU_TICK_MS, Shared::Get_PiuSpawnPos(), &strError);
+			&*g_Host.Hazards, &*g_Host.Pickups, Shared::PIU_TICK_MS, g_Host.Map->vBossSpawn, &strError);
 		if (pBoss == nullptr)
 		{
 			g_Host.strError = strError;
@@ -121,7 +121,7 @@ namespace
 		Shared::ROOM_DESC tDesc{};
 		tDesc.iTickMs = Shared::PIU_TICK_MS;
 		tDesc.iSeed = static_cast<uint32_t>(GetTickCount64());
-		tDesc.pGrid = &*g_Host.Grid;
+		tDesc.pGrid = &g_Host.Map->tMap.Grid;
 		tDesc.pHazards = &*g_Host.Hazards;
 		tDesc.pPickups = &*g_Host.Pickups;
 
@@ -152,12 +152,13 @@ namespace
 	bool Init_RoomHost()
 	{
 		std::string strError;
-		g_Host.Grid = Shared::Make_PiuTestGrid();
+		/* 맵 파일 : 실행 위치(DNF_Server/Default) 기준 경로. 툴 Map 탭으로 만든 파일 */
+		g_Host.Map = Shared::Load_PiuRoom(Shared::PIU_MAP_PATH, &strError);
+		if (!g_Host.Map) { printf("맵 실패 : %s\n", strError.c_str()); return false; }
 		g_Host.Hazards = Shared::CHazardTable::Create(Shared::Make_PiuHazardPresets(), Shared::PIU_TICK_MS, &strError);
 		if (!g_Host.Hazards) { printf("장판 표 실패 : %s\n", strError.c_str()); return false; }
 		g_Host.Pickups = Shared::CPickupTable::Create(Shared::Make_PiuPickupPresets(), Shared::PIU_TICK_MS, &strError);
 		if (!g_Host.Pickups) { printf("줍기 표 실패 : %s\n", strError.c_str()); return false; }
-		if (!g_Host.Grid) { printf("격자 실패\n"); return false; }
 		Shared::Register_DefaultConditions(g_Host.Registry);
 
 		Create_Room();
@@ -330,7 +331,7 @@ namespace
 			g_Host.arrInputs[iSlot] = Shared::PLAYER_INPUT{};
 			g_Host.arrRawDamage[iSlot] = 0;			/* 새 접속 클라는 누적을 0부터 보낸다 */
 			g_Host.arrDamageBase[iSlot] = 0;
-			g_Host.arrInputs[iSlot].vFloorPos = Shared::Get_PiuPlayerStartPos(iSlot);
+			g_Host.arrInputs[iSlot].vFloorPos = g_Host.Map->arrPlayerStart[iSlot];
 			g_Host.pRoom->Join_Player(iSlot);
 			g_Host.pRoom->Set_PlayerInput(iSlot, g_Host.arrInputs[iSlot]);
 			if (g_Host.isBossSpawned == false)

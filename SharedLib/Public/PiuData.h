@@ -5,6 +5,10 @@
 #include "HazardData.h"
 #include "PickupData.h"
 #include "CTileGrid.h"
+#include "MapData.h"
+#include "RoomTypes.h"
+#include <array>
+#include <filesystem>
 
 NS_BEGIN(Shared)
 
@@ -19,9 +23,28 @@ std::vector<HAZARD_PRESET>  Make_PiuHazardPresets();
 std::vector<PICKUP_PRESET>  Make_PiuPickupPresets();
 BOSS_DATA                   Make_PiuBossData();
 
-// [임시] 보스방 격자 (맵 파일이 생기면 Load_Map으로 바꾼다). 48 × 14칸, 칸 25 → 월드 1200 × 350, 전부 이동 가능
+// 보스방 = 맵 파일 (Data/Map/Piu.map.json, 툴 Map 탭으로 만듦). 서버·클라가 같은 파일을 읽는다
+//  - 월드 좌표 = 배경 그림(room.png) 픽셀. 격자 52 × 12칸, 칸 25, origin (22, 420)
+//  - 스폰 ID : PIU_SPAWN_BOSS, PIU_SPAWN_PLAYER_PREFIX + 슬롯 번호 ("player_0", "player_1")
+inline constexpr const char*	PIU_MAP_PATH			= "../../Data/Map/Piu.map.json";		// 실행 위치 <프로젝트>/Default 기준
+inline constexpr const char*	PIU_SPAWN_BOSS			= "piu_boss";
+inline constexpr const char*	PIU_SPAWN_PLAYER_PREFIX	= "player_";
+
+struct PIU_ROOM
+{
+	MAP_DATA						tMap;
+	VEC2							vBossSpawn;
+	std::array<VEC2, MAX_PLAYERS>	arrPlayerStart;
+};
+
+// 맵에서 피우 방에 필요한 스폰을 찾아 묶는다. 실패: 스폰 ID가 없음 (pOutError에 영어로 이유)
+std::optional<PIU_ROOM>		Make_PiuRoom(MAP_DATA tMap, std::string* pOutError = nullptr);
+// Load_Map + Make_PiuRoom
+std::optional<PIU_ROOM>		Load_PiuRoom(const std::filesystem::path& Path, std::string* pOutError = nullptr);
+
+// [테스트 전용] 맵 파일 없이 쓰는 격자 (g++ 테스트, 툴 시뮬레이션). 48 × 14칸, 칸 25 → 월드 1200 × 350, 전부 이동 가능
 std::optional<CTileGrid>    Make_PiuTestGrid();
-VEC2                        Get_PiuSpawnPos();          // 보스 시작 위치 (격자 가운데)
+VEC2                        Get_PiuSpawnPos();          // 테스트 격자의 보스 시작 위치 (격자 가운데)
 VEC2                        Get_PiuPlayerStartPos(uint8_t iSlot);
 
 NS_END

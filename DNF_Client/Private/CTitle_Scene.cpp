@@ -44,8 +44,8 @@ HRESULT CTitle_Scene::Initialize(const CreateScene_Desc& tCreateSceneDesc)
 	tArenaDesc.GameObect_Desc_strGameObjectName	= L"PiuArena";
 	tArenaDesc.pLocalPlayer						= pPlayer;
 	tArenaDesc.iSceneID							= Cast_Uint(SCENEID::TITLE);
-	if (nullptr == m_pGameManager->GameObjectManager_Add_GameObject_ByGlobalProto(CPiuArena::PROTO_TAG, L"Layer_Arena", &tArenaDesc, Cast_Uint(SCENEID::TITLE)))
-		return E_FAIL;
+	m_pArena = m_pGameManager->GameObjectManager_Add_GameObject_ByGlobalProto(CPiuArena::PROTO_TAG, L"Layer_Arena", &tArenaDesc, Cast_Uint(SCENEID::TITLE));
+	NULLPTR_RETURN_EFAIL(m_pArena);
 
 	return S_OK;
 }
@@ -54,9 +54,9 @@ void CTitle_Scene::OnEnter()
 {
 	__super::OnEnter();
 
-	/* CMainApp이 만든 MainCamera가 플레이어를 따라가게 함 */
+	/* CMainApp이 만든 MainCamera가 보스방(CPiuArena)을 따라가게 함. 보스방이 플레이어 위치를 배경 그림 안으로 잘라 카메라 자리를 정함 */
 	if (CDefaultCameraObject* pCamera = static_cast<CDefaultCameraObject*>(m_pGameManager->CameraManager_Get_Camera(L"MainCamera", UPDATE_MODE::DYNAMIC)))
-		pCamera->Set_CameraType(CAMERA_TYPE::THIRDPERSON, m_pPlayer);
+		pCamera->Set_CameraType(CAMERA_TYPE::THIRDPERSON, m_pArena ? m_pArena : m_pPlayer);
 }
 
 void CTitle_Scene::OnExit()
