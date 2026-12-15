@@ -144,7 +144,10 @@ public:
 		m_vecVertices.clear();
 	}
 private:
-	static constexpr size_t					FLUSH_COUNT = 3000;		/* 3의 배수. PrimitiveBatch 기본 최대 정점(4096)보다 작게 */
+	static constexpr size_t					FLUSH_COUNT = 3000;		/* 3의 배수. MAX_VERTICES 이하여야 함 (넘으면 Draw가 std::out_of_range) */
+public:
+	static constexpr size_t					MAX_VERTICES = 4096;	/* PrimitiveBatch를 만들 때 넘기는 최대 정점 수 (기본값은 2048) */
+private:
 	PrimitiveBatch<VertexPositionColor>*	m_pBatch{ nullptr };
 	vector<VertexPositionColor>				m_vecVertices;
 };
@@ -289,7 +292,8 @@ HRESULT CPiuArena::Ready_Render()
 		pShaderCode, iShaderCodeLength, m_pInputLayout.GetAddressOf())))
 		return E_FAIL;
 
-	m_pBatch = std::make_unique<PrimitiveBatch<VertexPositionColor>>(m_pDeviceContext.Get());
+	/* 최대 정점 수를 직접 넘김 : 기본값(2048)이면 CShapeDrawer가 한 번에 넘기는 양(FLUSH_COUNT)보다 작아 Draw가 예외를 던짐 */
+	m_pBatch = std::make_unique<PrimitiveBatch<VertexPositionColor>>(m_pDeviceContext.Get(), CShapeDrawer::MAX_VERTICES * 3, CShapeDrawer::MAX_VERTICES);
 
 	D3D11_BLEND_DESC tBlendDesc{};
 	tBlendDesc.RenderTarget[0].BlendEnable				= TRUE;
