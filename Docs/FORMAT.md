@@ -299,9 +299,9 @@ Data/Room/<보스>.room.json ──► Data/Map/<보스>.map.json      (맵, Map
 | `spawn` | `preset`, `pos`, `target`, `track`(`None` `Player` `Boss`), `source`, `sourceHeight`, `visibleMask` |
 | `fill` | `preset`, `gap`, `bandPreset` : 맵 전체에 육각 배치, 보스 깊이 띠(그 프리셋 반폭)는 비움 |
 | `ring` | `preset`, `center`, `count`, `startDeg`, `gap` : 이웃 거리가 지름 + gap 이 되는 둘레 |
-| `spiral` | `preset`, `center`, `startRadius`, `gap`, `stepMs`, `startDeg` : 바깥에서 안으로 |
+| `spiral` | `preset`, `center`, `startRadius`(가로 반지름), `gap`, `stepMs`, `startDeg`, `aspect`(세로/가로, 기본 1), `endRadius`(가운데 비울 반지름, 0 = 마지막에 가운데 하나) : 바깥에서 안으로. 앞서 놓은 장판과 지름 + gap 이상 떨어진 곳에만 |
 | `row` | `preset`, `altPreset`, `altEvery`, `anchor`, `startX`, `stepX`, `count`, `stepMs` |
-| `scatter` | `preset`, `areaRadius`, `gap`, `gapsMs [...]` : 보스 둘레 무작위, 최근 자리와 지름 + gap 떨어짐 |
+| `scatter` | `preset`, `anchor`(`SelfRandom` 보스 둘레 / `MapRandom` 맵 전체), `areaRadius`(SelfRandom 반지름 / MapRandom 격자 끝 여백), `gap`, `gapsMs [...]` 또는 `count`·`stepMs` : 무작위, 최근 자리와 지름(사각형은 긴 변) + gap 떨어짐 |
 | `repeat` | `spawn {spawn 액션 키}`, `count`, `stepMs`, `posStep`, `sourceStep`, `sourceHeights` |
 
 생성기(`fill` ~ `repeat`)는 `Build_Pattern` 이 여러 장판 생성으로 펼친다. 패턴 길이는 손으로 적지 않는다 : 액션 끝(장판 경고 + 활성, 이동 기간) 중 가장 늦은 때 + `tail`.

@@ -89,6 +89,44 @@ namespace
 				vecRecent.erase(vecRecent.begin());
 			return vBest;
 		}
+		case MOVE_ANCHOR::MapRandom: {
+			// 격자 안 (끝에서 vOffset.fX 여백) 고르게, 막힌 칸은 다시 뽑음. 최근 점과 vOffset.fY(정규화) 이상 떨어진 점이 나올 때까지,
+			// 끝내 없으면 가장 먼 점 (SelfRandom 과 같은 규칙, 같은 기록 vecRecentRandom)
+			constexpr int		TRY_COUNT		= 64;
+			constexpr size_t	RECENT_COUNT	= 8;		// 맵 전체에 빼곡히 흩뿌리는 패턴이라 SelfRandom 보다 길게 기억
+			const float fMargin = tTarget.vOffset.fX;
+			const float fGridBottom = fGridTop + grid.Get_Height() * grid.Get_TileSize();
+			std::uniform_real_distribution<float> distX(fGridLeft + fMargin, (std::max)(fGridLeft + fMargin, fGridRight - fMargin));
+			std::uniform_real_distribution<float> distY(fGridTop + fMargin * FLOOR_DEPTH_SCALE, (std::max)(fGridTop + fMargin * FLOOR_DEPTH_SCALE, fGridBottom - fMargin * FLOOR_DEPTH_SCALE));
+			std::vector<VEC2>& vecRecent = tContext.Runtime.vecRecentRandom;
+			std::optional<VEC2> optBest;
+			float fBestDist = -1.f;
+			for (int iTry = 0; iTry < TRY_COUNT; ++iTry)
+			{
+				const VEC2 vCandidate{ distX(tContext.Rng), distY(tContext.Rng) };
+				if (grid.Is_BlockedAt(vCandidate))
+					continue;
+				float fMinDist = FLT_MAX;
+				for (const VEC2& vOther : vecRecent)
+				{
+					const VEC2 vDiff = To_FloorSpace(vCandidate - vOther);
+					fMinDist = (std::min)(fMinDist, std::sqrt(vDiff.Dot(vDiff)));
+				}
+				if (fMinDist > fBestDist)
+				{
+					fBestDist = fMinDist;
+					optBest = vCandidate;
+				}
+				if (tTarget.vOffset.fY <= 0.f || fMinDist >= tTarget.vOffset.fY)
+					break;
+			}
+			if (!optBest)
+				return std::nullopt;		// 격자가 거의 다 막힘 : 이번 장판은 건너뜀 (로그)
+			vecRecent.push_back(*optBest);
+			if (vecRecent.size() > RECENT_COUNT)
+				vecRecent.erase(vecRecent.begin());
+			return optBest;
+		}
 		case MOVE_ANCHOR::SelfTowardCenter: {
 			const float fSign = tContext.Runtime.vPos.fX <= (fGridLeft + fGridRight) * 0.5f ? 1.f : -1.f;
 			return tContext.Runtime.vPos + VEC2{ tTarget.vOffset.fX * fSign, tTarget.vOffset.fY };

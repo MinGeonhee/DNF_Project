@@ -848,6 +848,7 @@ const char* Tool::Get_MoveAnchorName(Shared::MOVE_ANCHOR eAnchor)
 	case Shared::MOVE_ANCHOR::RandomSideAtPlayer:	return "RandomSideAtPlayer";
 	case Shared::MOVE_ANCHOR::NearestPlayerRandomSide:	return "NearestPlayerRandomSide";
 	case Shared::MOVE_ANCHOR::SelfAtPlayerDepth:	return "SelfAtPlayerDepth";
+	case Shared::MOVE_ANCHOR::MapRandom:			return "MapRandom";
 	default:									return "?";
 	}
 }

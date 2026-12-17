@@ -70,7 +70,8 @@ namespace
 		if (strType == "spawn")		return DOC_SPAWN{ Read_Spawn(j) };
 		if (strType == "fill")		return DOC_FILL{ j.at("preset").get<std::string>(), j.value("gap", 0.f), j.value("bandPreset", std::string()) };
 		if (strType == "ring")		return DOC_RING{ j.at("preset").get<std::string>(), Read_Target(j, "center"), j.value("count", 8u), j.value("startDeg", 0.f), j.value("gap", 0.f) };
-		if (strType == "spiral")	return DOC_SPIRAL{ j.at("preset").get<std::string>(), Read_Target(j, "center"), j.value("startRadius", 0.f), j.value("gap", 0.f), j.value("stepMs", 0u), j.value("startDeg", -90.f) };
+		if (strType == "spiral")	return DOC_SPIRAL{ j.at("preset").get<std::string>(), Read_Target(j, "center"), j.value("startRadius", 0.f), j.value("gap", 0.f), j.value("stepMs", 0u), j.value("startDeg", -90.f),
+										   j.value("aspect", 1.f), j.value("endRadius", 0.f) };
 		if (strType == "row")
 		{
 			DOC_ROW t{};
@@ -91,6 +92,11 @@ namespace
 			t.fAreaRadius	= j.value("areaRadius", 0.f);
 			t.fGap			= j.value("gap", 0.f);
 			t.vecGapsMs		= j.value("gapsMs", std::vector<uint32_t>{});
+			t.eAnchor		= Read_Enum(j, "anchor", MOVE_ANCHOR_NAMES, MOVE_ANCHOR::SelfRandom);
+			t.iCount		= j.value("count", 0u);
+			t.iStepMs		= j.value("stepMs", 0u);
+			if (t.eAnchor != MOVE_ANCHOR::SelfRandom && t.eAnchor != MOVE_ANCHOR::MapRandom)
+				throw DATA_ERROR{ "scatter anchor must be SelfRandom or MapRandom. preset: " + t.strPresetId };
 			return t;
 		}
 		if (strType == "repeat")
@@ -169,6 +175,8 @@ namespace
 		{
 			j["preset"] = t.strPresetId; j["center"] = Write_Target(t.tCenter); j["startRadius"] = t.fStartRadius;
 			j["gap"] = t.fGap; j["stepMs"] = t.iStepMs; j["startDeg"] = t.fStartDeg;
+			if (t.fAspect != 1.f)		j["aspect"] = t.fAspect;
+			if (t.fEndRadius > 0.f)		j["endRadius"] = t.fEndRadius;
 		}
 		void operator()(const DOC_ROW& t) const
 		{
@@ -177,7 +185,13 @@ namespace
 			j["anchor"] = Enum_To_Name(MOVE_ANCHOR_NAMES, t.eAnchor);
 			j["startX"] = t.fStartX; j["stepX"] = t.fStepX; j["count"] = t.iCount; j["stepMs"] = t.iStepMs;
 		}
-		void operator()(const DOC_SCATTER& t) const	{ j["preset"] = t.strPresetId; j["areaRadius"] = t.fAreaRadius; j["gap"] = t.fGap; j["gapsMs"] = t.vecGapsMs; }
+		void operator()(const DOC_SCATTER& t) const
+		{
+			j["preset"] = t.strPresetId; j["areaRadius"] = t.fAreaRadius; j["gap"] = t.fGap;
+			if (t.eAnchor != MOVE_ANCHOR::SelfRandom)	j["anchor"] = Enum_To_Name(MOVE_ANCHOR_NAMES, t.eAnchor);
+			if (!t.vecGapsMs.empty())					j["gapsMs"] = t.vecGapsMs;
+			else										{ j["count"] = t.iCount; j["stepMs"] = t.iStepMs; }
+		}
 		void operator()(const DOC_REPEAT& t) const
 		{
 			ORDERED_JSON tSpawn;
@@ -332,21 +346,53 @@ namespace
 			const float fSpacing = tPreset.fRadius * 2.f + t.fGap;
 			if (fSpacing <= 0.f)
 				throw DATA_ERROR{ "spiral spacing must be positive. preset: " + t.strPresetId };
-			const float fTurnGap = fSpacing / (PI * 2.f);
+			if (t.fAspect <= 0.f || t.fAspect > 1.f)
+				throw DATA_ERROR{ "spiral aspect must be in (0, 1]. preset: " + t.strPresetId };
+
+			// 타원 나선 (정규화 공간) : 가로 반지름 fRadiusX, 세로 fRadiusY (시작 = startRadius, startRadius × aspect).
+			// 한 바퀴에 두 반지름이 똑같이 (지름 + gap) × 1.05 만큼 줄어든다 (세로는 0 에서 멈춤 : 맵 깊이가 얕아 가운데 줄만 남음).
+			// 각도를 조금씩 늘리며, 앞서 놓은 모든 장판과 지름 + gap 이상 떨어지고 가운데에서 endRadius 이상 떨어진 곳에만 놓는다
+			// (겹치면 두 번 맞음). 가로 반지름이 endRadius 아래로 내려가면 끝
+			const float fShrinkPerRad	= fSpacing * 1.05f / (PI * 2.f);
+			const float fStopRadius		= t.fEndRadius > 0.f ? t.fEndRadius : fSpacing;
+			float fRadiusX = t.fStartRadius;
+			float fRadiusY = t.fStartRadius * t.fAspect;
 			float fAngle = Deg_To_Rad(t.fStartDeg);
-			float fRadius = t.fStartRadius;
 			uint32_t iTime = iMs;
-			while (fRadius > fSpacing)
+			std::vector<VEC2> vecPlaced;
+
+			auto Is_Free = [&](const VEC2& v)
 			{
-				MOVE_TARGET tPos = t.tCenter;
-				tPos.vOffset += Floor_Circle(fRadius, fAngle);
-				b.Push_Spawn(iTime, b.Spawn_At(t.strPresetId, tPos));
-				const float fStepAngle = 2.f * std::asin((std::min)(1.f, fSpacing / (2.f * fRadius)));
-				fAngle += fStepAngle;
-				fRadius -= fTurnGap * fStepAngle;
-				iTime += t.iStepMs;
+				if (t.fEndRadius > 0.f && v.Dot(v) < t.fEndRadius * t.fEndRadius)
+					return false;
+				for (const VEC2& vOther : vecPlaced)
+				{
+					const VEC2 vDiff = v - vOther;
+					if (vDiff.Dot(vDiff) < fSpacing * fSpacing)
+						return false;
+				}
+				return true;
+			};
+
+			constexpr float		DELTA		= 0.01f;
+			constexpr uint32_t	MAX_SPIRAL	= 512;		// 잘못된 값으로 끝없이 돌지 않게
+			while (fRadiusX > fStopRadius && vecPlaced.size() < MAX_SPIRAL)
+			{
+				const VEC2 vPoint{ std::cos(fAngle) * fRadiusX, std::sin(fAngle) * fRadiusY };
+				if (Is_Free(vPoint))
+				{
+					MOVE_TARGET tPos = t.tCenter;
+					tPos.vOffset += From_FloorSpace(vPoint);
+					b.Push_Spawn(iTime, b.Spawn_At(t.strPresetId, tPos));
+					iTime += t.iStepMs;
+					vecPlaced.push_back(vPoint);
+				}
+				fAngle += DELTA;
+				fRadiusX -= fShrinkPerRad * DELTA;
+				fRadiusY = (std::max)(0.f, fRadiusY - fShrinkPerRad * DELTA);
 			}
-			b.Push_Spawn(iTime, b.Spawn_At(t.strPresetId, t.tCenter));		// 마지막 가운데
+			if (t.fEndRadius <= 0.f)
+				b.Push_Spawn(iTime, b.Spawn_At(t.strPresetId, t.tCenter));		// 마지막 가운데 (endRadius 가 없을 때만)
 		}
 		void operator()(const DOC_ROW& t) const
 		{
@@ -360,13 +406,21 @@ namespace
 		void operator()(const DOC_SCATTER& t) const
 		{
 			const HAZARD_PRESET& tPreset = Need_Preset(b.tContext, t.strPresetId);
+			// 떨어질 거리 = 장판 지름 + gap (사각형은 긴 변)
+			const float fSize = tPreset.eKind == HAZARD_KIND::Box ? (std::max)(tPreset.vHalfSize.fX, tPreset.vHalfSize.fY) * 2.f : tPreset.fRadius * 2.f;
+			const MOVE_TARGET tPos{ t.eAnchor, VEC2{ t.fAreaRadius, fSize + t.fGap } };
 			uint32_t iTime = iMs;
-			for (uint32_t iGap : t.vecGapsMs)
+			if (!t.vecGapsMs.empty())
 			{
-				iTime += iGap;
-				const MOVE_TARGET tPos{ MOVE_ANCHOR::SelfRandom, VEC2{ t.fAreaRadius, tPreset.fRadius * 2.f + t.fGap } };
-				b.Push_Spawn(iTime, b.Spawn_At(t.strPresetId, tPos));
+				for (uint32_t iGap : t.vecGapsMs)
+				{
+					iTime += iGap;
+					b.Push_Spawn(iTime, b.Spawn_At(t.strPresetId, tPos));
+				}
+				return;
 			}
+			for (uint32_t i = 0; i < t.iCount; ++i)
+				b.Push_Spawn(iMs + t.iStepMs * i, b.Spawn_At(t.strPresetId, tPos));
 		}
 		void operator()(const DOC_REPEAT& t) const
 		{

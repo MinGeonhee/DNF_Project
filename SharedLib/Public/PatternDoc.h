@@ -43,13 +43,19 @@ struct DOC_SPAWN		{ SPAWN_HAZARD_ACTION tSpawn; };
 struct DOC_FILL			{ std::string strPresetId; float fGap{ 0.f }; std::string strBandPresetId; };
 // tCenter 둘레에 iCount 개. 둘레 반지름 = 이웃 중심 거리(현)가 지름 + fGap 이 되게 계산
 struct DOC_RING			{ std::string strPresetId; MOVE_TARGET tCenter; uint32_t iCount{ 8 }; float fStartDeg{ 0.f }; float fGap{ 0.f }; };
-// tCenter 기준 바깥 fStartRadius 에서 안으로 나선. 이웃·바퀴 간격 = 지름 + fGap. 마지막은 가운데 하나. iStepMs 간격으로 차례로
-struct DOC_SPIRAL		{ std::string strPresetId; MOVE_TARGET tCenter; float fStartRadius{ 0.f }; float fGap{ 0.f }; uint32_t iStepMs{ 0 }; float fStartDeg{ -90.f }; };
+// tCenter 기준 바깥 fStartRadius(가로 반지름) 에서 안으로 나선. 이웃·바퀴 간격 = 지름 + fGap 이상. iStepMs 간격으로 차례로
+//  fAspect    : 세로 반지름 / 가로 반지름 (정규화 바닥 공간). 1 = 원, 맵이 가로로 길면 1보다 작게 해 맵 전체를 덮는 타원
+//  fEndRadius : 세로 반지름이 이보다 작아지면 멈춤 (가운데 보스 자리는 비움). 0 = 끝까지 가고 마지막에 가운데 하나
+struct DOC_SPIRAL		{ std::string strPresetId; MOVE_TARGET tCenter; float fStartRadius{ 0.f }; float fGap{ 0.f }; uint32_t iStepMs{ 0 }; float fStartDeg{ -90.f };
+						  float fAspect{ 1.f }; float fEndRadius{ 0.f }; };
 // eAnchor 기준 (fStartX + fStepX × i, 0) 에 iCount 개, iStepMs 간격. iAltEvery 번째마다(0, n, 2n ...) strAltPresetId
 struct DOC_ROW			{ std::string strPresetId; std::string strAltPresetId; uint32_t iAltEvery{ 0 }; MOVE_ANCHOR eAnchor{ MOVE_ANCHOR::SelfTowardCenter };
 						  float fStartX{ 0.f }; float fStepX{ 0.f }; uint32_t iCount{ 0 }; uint32_t iStepMs{ 0 }; };
-// 보스 둘레 fAreaRadius 안 무작위 자리에 vecGapsMs 간격으로 하나씩. 최근 자리와 지름 + fGap 떨어지게 (SelfRandom)
-struct DOC_SCATTER		{ std::string strPresetId; float fAreaRadius{ 0.f }; float fGap{ 0.f }; std::vector<uint32_t> vecGapsMs; };
+// 무작위 자리에 하나씩. 최근 자리와 지름 + fGap 떨어지게
+//  eAnchor = SelfRandom : 보스 둘레 fAreaRadius(정규화) 안 / MapRandom : 맵 전체 (fAreaRadius = 격자 끝 여백, 월드)
+//  간격 : vecGapsMs 가 있으면 그 목록대로 (개수 = 목록 길이), 없으면 iCount 개를 iStepMs 마다
+struct DOC_SCATTER		{ std::string strPresetId; float fAreaRadius{ 0.f }; float fGap{ 0.f }; std::vector<uint32_t> vecGapsMs;
+						  MOVE_ANCHOR eAnchor{ MOVE_ANCHOR::SelfRandom }; uint32_t iCount{ 0 }; uint32_t iStepMs{ 0 }; };
 // tSpawn 을 iCount 번, iStepMs 간격. i 번째는 위치·출발점이 i × step 만큼 옮겨지고, 출발 높이는 vecSourceHeights 를 돌아가며
 struct DOC_REPEAT		{ SPAWN_HAZARD_ACTION tSpawn; uint32_t iCount{ 1 }; uint32_t iStepMs{ 0 }; VEC2 vPosStep{}; VEC2 vSourceStep{}; std::vector<float> vecSourceHeights; };
 

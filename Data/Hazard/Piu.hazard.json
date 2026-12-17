@@ -104,26 +104,18 @@
 			"impactEffect": "bottomboom"
 		},
 		{
-			"id": "piu_tentacle_lane",
-			"kind": "Line",
-			"halfWidth": 100.0,
-			"warnMs": 1500,
-			"damage": 0.0,
-			"fill": "Sweep",
-			"visual": "box"
-		},
-		{
 			"id": "piu_tentacle",
 			"kind": "Box",
 			"halfSize": [
 				125.0,
 				100.0
 			],
-			"warnMs": 300,
+			"warnMs": 250,
+			"activeMs": 150,
 			"damage": 50.0,
-			"fill": "InsideOut",
+			"fill": "None",
 			"visual": "none",
-			"impactEffect": "tentacle_attack"
+			"spawnEffect": "tentacle_attack"
 		}
 	]
 }

@@ -676,6 +676,12 @@ namespace
 				bChanged |= Drag_Ms("한 칸ms", a.iStepMs, fNum);
 				ImGui::SameLine();
 				bChanged |= Drag_Float("시작 각도", a.fStartDeg, fNum);
+				ImGui::SetNextItemWidth(fNum);
+				bChanged |= ImGui::DragFloat("세로/가로 비", &a.fAspect, 0.01f, 0.05f, 1.f, "%.2f");
+				ImGui::SetItemTooltip("1 = 원. 맵이 가로로 길면 줄여서 맵 전체를 덮는 타원으로 (정규화 바닥 공간)");
+				ImGui::SameLine();
+				bChanged |= Drag_Float("가운데 비울 반지름", a.fEndRadius, fNum);
+				ImGui::SetItemTooltip("가운데에서 이 거리 안에는 놓지 않고 거기서 끝 (보스 자리). 0 = 끝까지 가고 마지막에 가운데 하나");
 			}
 			else if constexpr (std::is_same_v<T, Shared::DOC_ROW>)
 			{
@@ -698,11 +704,25 @@ namespace
 			{
 				bChanged |= Combo_String("프리셋", a.strPresetId, vecHazardIds, false, fFont * 8.f);
 				ImGui::SameLine();
-				bChanged |= Drag_Float("영역 반지름", a.fAreaRadius, fNum);
+				bool bMap = a.eAnchor == Shared::MOVE_ANCHOR::MapRandom;
+				if (ImGui::Checkbox("맵 전체", &bMap))
+				{
+					a.eAnchor = bMap ? Shared::MOVE_ANCHOR::MapRandom : Shared::MOVE_ANCHOR::SelfRandom;
+					bChanged = true;
+				}
+				ImGui::SetItemTooltip("켜면 맵 전체에서 무작위 (MapRandom), 끄면 보스 둘레 (SelfRandom)");
+				ImGui::SameLine();
+				bChanged |= Drag_Float(bMap ? "격자 끝 여백" : "영역 반지름", a.fAreaRadius, fNum);
 				ImGui::SameLine();
 				bChanged |= Drag_Float("간격 여유", a.fGap, fNum);
 				bChanged |= Edit_NumberList("간격ms 목록 (쉼표)", a.vecGapsMs, fFont * 16.f);
-				ImGui::SetItemTooltip("하나씩 생기는 사이 시간. 개수 = 목록 길이");
+				ImGui::SetItemTooltip("하나씩 생기는 사이 시간. 개수 = 목록 길이. 비우면 아래 개수 × 간격");
+				if (a.vecGapsMs.empty())
+				{
+					bChanged |= Drag_Count("개수", a.iCount, fNum);
+					ImGui::SameLine();
+					bChanged |= Drag_Ms("간격ms", a.iStepMs, fNum);
+				}
 			}
 			else if constexpr (std::is_same_v<T, Shared::DOC_REPEAT>)
 			{

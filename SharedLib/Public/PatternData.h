@@ -36,6 +36,8 @@ enum class MOVE_ANCHOR : uint8_t
 	RandomSideAtPlayer,	// 왼쪽/오른쪽 벽 중 난수 하나 (벽 끝에서 vOffset.fX 안쪽), y = 가장 가까운 플레이어 y + vOffset.fY
 	NearestPlayerRandomSide,	// 가장 가까운 플레이어 + (±vOffset.fX 중 난수, vOffset.fY). 플레이어 옆으로 순간이동
 	SelfAtPlayerDepth,	// (보스 x + vOffset.fX, 가장 가까운 플레이어 y + vOffset.fY). 선 자리에서 깊이만 맞춤. 플레이어가 없으면 보스 y
+	MapRandom,			// 격자 안 막히지 않은 무작위 점. vOffset.fX = 격자 끝에서 띄울 여백 (월드). 방의 난수
+						// vOffset.fY > 0 이면 이 패턴에서 최근에 고른 점들과 이만큼(정규화) 떨어지게 다시 뽑음 (SelfRandom 과 같은 기록)
 	END
 };
 

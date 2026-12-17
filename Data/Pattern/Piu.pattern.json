@@ -104,9 +104,9 @@
 					},
 					"type": "teleport",
 					"target": {
-						"anchor": "RandomSideAtPlayer",
+						"anchor": "MapRandomSide",
 						"offset": [
-							150.0,
+							110.0,
 							0.0
 						]
 					}
@@ -119,69 +119,13 @@
 							"clip:piu_appear2"
 						]
 					},
-					"type": "spawn",
-					"preset": "piu_tentacle_lane",
-					"pos": {
-						"anchor": "Self"
-					},
-					"target": {
-						"anchor": "OppositeSide",
-						"offset": [
-							60.0,
-							0.0
-						]
-					}
-				},
-				{
-					"t": {
-						"ms": 0,
-						"add": [
-							"clip:piu_vanish",
-							"clip:piu_appear2",
-							"warn:piu_tentacle_lane"
-						]
-					},
-					"type": "row",
+					"type": "scatter",
 					"preset": "piu_tentacle",
-					"anchor": "SelfTowardCenter",
-					"startX": 130.0,
-					"stepX": 250.0,
-					"count": 5,
-					"stepMs": 120
-				},
-				{
-					"t": {
-						"ms": 900,
-						"add": [
-							"clip:piu_vanish",
-							"clip:piu_appear2",
-							"warn:piu_tentacle_lane"
-						]
-					},
-					"type": "row",
-					"preset": "piu_tentacle",
-					"anchor": "SelfTowardCenter",
-					"startX": 130.0,
-					"stepX": 250.0,
-					"count": 5,
-					"stepMs": 120
-				},
-				{
-					"t": {
-						"ms": 1800,
-						"add": [
-							"clip:piu_vanish",
-							"clip:piu_appear2",
-							"warn:piu_tentacle_lane"
-						]
-					},
-					"type": "row",
-					"preset": "piu_tentacle",
-					"anchor": "SelfTowardCenter",
-					"startX": 130.0,
-					"stepX": 250.0,
-					"count": 5,
-					"stepMs": 120
+					"anchor": "MapRandom",
+					"areaRadius": 60.0,
+					"gap": 20.0,
+					"count": 160,
+					"stepMs": 100
 				}
 			]
 		},
@@ -443,9 +387,10 @@
 				},
 				{
 					"t": {
-						"ms": 400,
+						"ms": 0,
 						"add": [
-							"clip:piu_vanish"
+							"clip:piu_vanish",
+							"clip:piu_appear2"
 						]
 					},
 					"type": "spiral",
@@ -453,10 +398,12 @@
 					"center": {
 						"anchor": "MapCenter"
 					},
-					"startRadius": 340.0,
+					"startRadius": 560.0,
 					"gap": 10.0,
-					"stepMs": 120,
-					"startDeg": -90.0
+					"stepMs": 150,
+					"startDeg": -90.0,
+					"aspect": 0.72,
+					"endRadius": 190.0
 				}
 			]
 		},

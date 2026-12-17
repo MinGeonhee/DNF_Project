@@ -38,6 +38,7 @@ inline constexpr ENUM_NAME<MOVE_ANCHOR> MOVE_ANCHOR_NAMES[] = {
 	{ MOVE_ANCHOR::Self, "Self" }, { MOVE_ANCHOR::SelfRandom, "SelfRandom" }, { MOVE_ANCHOR::SelfTowardCenter, "SelfTowardCenter" },
 	{ MOVE_ANCHOR::OppositeSide, "OppositeSide" }, { MOVE_ANCHOR::RandomSideAtPlayer, "RandomSideAtPlayer" },
 	{ MOVE_ANCHOR::NearestPlayerRandomSide, "NearestPlayerRandomSide" }, { MOVE_ANCHOR::SelfAtPlayerDepth, "SelfAtPlayerDepth" },
+	{ MOVE_ANCHOR::MapRandom, "MapRandom" },
 };
 static_assert(std::size(MOVE_ANCHOR_NAMES) == static_cast<size_t>(MOVE_ANCHOR::END), "MOVE_ANCHOR 이름표가 enum 과 다르다");
 
