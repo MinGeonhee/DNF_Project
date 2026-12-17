@@ -178,3 +178,146 @@ Action은 이 파일에 넣지 않는다 (Clip과 Action은 분리).
 | `frameMs` | 칸별 시간(ms). 없으면 Clip의 속도를 쓴다. 개수는 짝지을 Clip의 칸 수와 같아야 한다 (재생할 때 확인) |
 
 Action은 Clip을 모른다. Clip 이름과 Action 이름을 짝짓는 것은 쓰는 쪽(State, 스킬)이다.
+
+---
+
+# 보스 데이터 묶음 (6~10절)
+
+보스 하나 = 파일 다섯 개. 서버·클라·툴은 모두 SharedLib `Load_RoomBundle`(`SharedLib/Public/RoomFile.h`) 한 함수로 읽고, 서로 가리키는 ID 가 맞는지(`Validate_RoomBundle`) 확인한 뒤 실행용 `BOSS_DATA` 를 만든다(`Build_BossData`). 하나라도 틀리면 서버·클라는 시작하지 않는다.
+
+```
+Data/Room/<보스>.room.json ──► Data/Map/<보스>.map.json      (맵, Map 탭)
+          │
+          └──► Data/Boss/<보스>.boss.json ──► Data/Hazard/<보스>.hazard.json   (장판 프리셋)
+                                         ├──► Data/Pattern/<보스>.pattern.json (패턴 문서)
+                                         ├──► Data/Effect/<보스>.effect.json   (이펙트 표, Effect 탭)
+                                         ├──► Data/Clip/<보스>.clip.json       (클립, Animation 탭)
+                                         └──► Data/Action/<보스>.action.json   (Action, Animation 탭)
+```
+
+- 모든 상대 경로는 **그 경로를 적은 파일이 있는 폴더 기준**이다 (맵 `editor.json` 과 같은 규칙).
+- 장판·패턴·보스 파일은 툴 Simulation 탭 **보스 데이터** 창이 고치고 저장한다. 저장 전에 위 검사를 똑같이 돌리고, 실패하면 저장하지 않는다.
+- enum 이름(종류, 채움, 앵커, 카테고리 …)은 `SharedLib/Public/DataNames.h` 의 이름표 하나만 쓴다. 이름을 바꾸면 기존 파일을 못 읽는다.
+- 길이는 정규화 바닥 공간(판정 공간) 값, 시간은 ms 다. 틱으로 바꾸는 것은 표(`CHazardTable`, `Compile_Pattern`)가 한다.
+
+## 6. `<보스>.room.json` : 방
+
+```json
+{
+  "version": 1,
+  "map": "../Map/Piu.map.json",
+  "boss": "../Boss/Piu.boss.json",
+  "spawns": { "boss": "piu_boss", "playerPrefix": "player_" },
+  "player": { "radius": 20.0, "maxHp": 1000.0, "reviveSec": 2.0,
+              "hit": { "front": 150.0, "back": 30.0, "depth": 30.0, "maxHeight": 80.0, "damage": 500 } }
+}
+```
+
+| 키 | 내용 |
+|---|---|
+| `spawns.boss` | 맵 파일 스폰 ID. 보스 소환 자리 |
+| `spawns.playerPrefix` | `<prefix>0`, `<prefix>1` … 슬롯별 시작 자리 (슬롯 수만큼 있어야 한다) |
+| `player` | 플레이어 판정 수치 (`PLAYER_COMBAT_DATA`). 반지름, 최대 HP, 부활 초, 평타 범위(앞·뒤·깊이·최대 높이)와 대미지. 팀원 캐릭터 작업 전 임시 값 |
+
+## 7. `<보스>.hazard.json` : 장판 프리셋
+
+```json
+{ "version": 1, "presets": [
+  { "id": "piu_spike", "kind": "Circle", "radius": 90.0, "warnMs": 700, "damage": 50.0,
+    "fill": "InsideOut", "visual": "circle", "impactEffect": "bottomboom" } ] }
+```
+
+| 키 | 내용 |
+|---|---|
+| `kind` | `Circle` `Ring` `Box` `Line` `Sector` |
+| 크기 | 종류에 맞는 것만 : `radius`, `innerRadius`(Ring), `halfSize [x, y]`(Box), `halfWidth`(Line), `halfAngleDeg`(Sector) |
+| `warnMs` `activeMs` `rehitMs` | 경고, 활성(0 = 한 틱 폭발), 재타격(0 = 한 번만) |
+| `trackMs` | 0 = 고정. 그 시간 동안 대상(액션의 `track`)을 따라감. `warnMs` 이하 |
+| `damage` `hitHeight` | 대미지, 이보다 높이 뜬 플레이어는 안 맞음 (없으면 무제한) |
+| `fill` | 그리기 : `None` `InsideOut` `OutsideIn` `Sweep` `Steady` |
+| `visual` | 경고 그림. `none` = 경고 없이 터짐 (이펙트만) |
+| `spawnEffect` `impactEffect` | 생길 때·터질 때 이펙트 (10절 이펙트 표 ID) |
+
+## 8. `<보스>.effect.json` : 이펙트 표 (툴 Effect 탭)
+
+```json
+{ "version": 1, "imageDir": "../../Resource/Monster/Piu/Effect/",
+  "effects": [ { "id": "dashcrack", "normal": "dashcrack", "add": "dashcrack_d", "layer": "Floor",
+                 "pivot": "Sheet", "fps": 20.0, "scale": 1.0, "loop": false, "flipWithBoss": true } ] }
+```
+
+| 키 | 내용 |
+|---|---|
+| `imageDir` | 그림 폴더 (이 파일 기준). 그림 이름은 `<imageDir>/<이름>.sprite.json` |
+| `normal` `add` | 일반 섞기 그림, 더하기 섞기 그림(`_d`, 검은 바탕). 하나는 있어야 한다 |
+| `layer` | `Floor` = 바닥에 붙음, `Object` = 캐릭터와 깊이로 앞뒤 |
+| `pivot` | `Sheet` = sprite.json 피벗, `Bottom` = 모든 프레임 그림 아래 끝을 바닥 점에 |
+| `fps` `scale` | 프레임 = 경과초 × fps. 크기 배율 |
+| `loop` | 반복 (지우는 쪽이 따로 있음). 아니면 마지막 프레임 뒤에 사라짐 |
+| `flipWithBoss` | 생길 때 보스가 왼쪽을 보면 좌우로 뒤집음 |
+
+서버는 이 파일을 읽지 않는다 (그리기 전용).
+
+## 9. `<보스>.pattern.json` : 패턴 문서
+
+```json
+{ "version": 1, "patterns": [
+  { "id": "P6_Teleport", "tail": 300, "actions": [
+    { "t": 0, "type": "log", "text": "P6 순간이동" },
+    { "t": { "ms": 0, "add": ["clip:piu_vanish"] }, "type": "ring", "preset": "piu_ring_burst",
+      "center": { "anchor": "NearestPlayer" }, "count": 8, "gap": 10.0 },
+    { "t": { "ms": 200, "add": ["clip:piu_vanish", "warn:piu_ring_burst"] }, "type": "teleport",
+      "target": { "anchor": "NearestPlayer", "offset": [140.0, 0.0] } } ] } ] }
+```
+
+**시간** (`t`, `tail`, `duration`) : 숫자(ms) 또는 `{ "ms", "add": [...], "sub": [...] }`. 값 = ms + add 합 − sub 합.
+
+| 참조 | 값 |
+|---|---|
+| `clip:<클립>` | 클립 한 번 길이 (clip.json 칸 시간 + action.json `speedRate`·`frameMs`) |
+| `clip:<클립>@<그림>` | 클립 시작부터 그 그림 프레임이 처음 보일 때까지 |
+| `warn:<프리셋>` `active:<프리셋>` | 장판 경고·활성 시간 |
+
+클립·프리셋 시간을 고치면 패턴 시간이 따라오므로, 서버 시간표와 클라 동작이 어긋나지 않는다.
+
+**액션** (`type`) :
+
+| type | 키 |
+|---|---|
+| `log` | `text` |
+| `teleport` | `target {anchor, offset}`, `ignoreGrid` |
+| `chase` | `speed`, `stopDist`, `duration`(0 = 패턴 끝까지) |
+| `moveTo` | `target`, `speed`, `duration`, `ignoreGrid` |
+| `stop` | - |
+| `wait` | `minMs`, `maxMs` : 뒤 액션 전체를 난수만큼 늦춤 |
+| `spawn` | `preset`, `pos`, `target`, `track`(`None` `Player` `Boss`), `source`, `sourceHeight`, `visibleMask` |
+| `fill` | `preset`, `gap`, `bandPreset` : 맵 전체에 육각 배치, 보스 깊이 띠(그 프리셋 반폭)는 비움 |
+| `ring` | `preset`, `center`, `count`, `startDeg`, `gap` : 이웃 거리가 지름 + gap 이 되는 둘레 |
+| `spiral` | `preset`, `center`, `startRadius`, `gap`, `stepMs`, `startDeg` : 바깥에서 안으로 |
+| `row` | `preset`, `altPreset`, `altEvery`, `anchor`, `startX`, `stepX`, `count`, `stepMs` |
+| `scatter` | `preset`, `areaRadius`, `gap`, `gapsMs [...]` : 보스 둘레 무작위, 최근 자리와 지름 + gap 떨어짐 |
+| `repeat` | `spawn {spawn 액션 키}`, `count`, `stepMs`, `posStep`, `sourceStep`, `sourceHeights` |
+
+생성기(`fill` ~ `repeat`)는 `Build_Pattern` 이 여러 장판 생성으로 펼친다. 패턴 길이는 손으로 적지 않는다 : 액션 끝(장판 경고 + 활성, 이동 기간) 중 가장 늦은 때 + `tail`.
+
+## 10. `<보스>.boss.json` : 보스
+
+| 키 | 내용 |
+|---|---|
+| `id` `maxHp` `walkSpeed` `approachDist` `footSize` | 수치 |
+| `repositionMs [최소, 최대]` | 패턴 사이 걷기 시간 |
+| `recoverMs` | 패턴이 끝나고 걷기 전까지 서 있는 시간 (끝 동작 클립 길이에 맞춤) |
+| `files` | `hazard` `pattern` `effect` `clip` `action` (이 파일 기준) |
+| `entries[]` | 선택 항목 : `pattern`, `category`(`Strong` `Medium` `Weak`), `weight`, `priority`, `once`, `requires [{name, param}]`, `trigger {name, param}` |
+| `painGimmick` | 흡수 기믹 : `firstDelayMs` `intervalMs` `drainPercent` `orbPickup` `scatter [최소, 최대]` `maxGauge` `slowRatio` `debuffMs` `mashCount` |
+| `pickups[]` | 줍기 프리셋 : `id` `radius` `lifeMs` `effect`(`None` `HealPercent` `Barrier`) `value` `floatHeight` `visual`(떠 있는 동안 이펙트) `endEffect`(사라질 때 이펙트) |
+| `look` | 클라 보스 동작 (서버는 읽기만). 아래 |
+
+`look` :
+
+| 키 | 내용 |
+|---|---|
+| `body` | 본체 sprite.json (확장자 없이, 이 파일 기준) |
+| `idle` `appearFirst` `appear` `vanish` `walk` `groggy` | 클립 이름. `vanish` 가 끝나고 이어 틀 클립이 없으면 숨는다 |
+| `hover {clip, height, amplitude, hz}` | 이 클립 동안 그리는 위치를 띄우고 흔든다 |
+| `patterns[]` | 패턴마다 : `pattern`, `start[]`, `teleport[]`(맵 안 순간이동 직후), `end[]`(비면 대기), `move`(움직이는 동안), `faceCenter`, `untargetable[]`(평타가 닿지 않는 클립), `sync {hazard, clips[], clip, frame}` (그 장판이 터지는 순간 `clip` 의 `frame` 그림이 보이게 `clips` 를 미리 틂) |

@@ -345,8 +345,37 @@ void CBossSimState::Initialize(const Shared::CTileGrid* pGrid)
 	Compile_Timeline();
 
 	// 표를 만들고 방을 만든다 (방이 표를 빌려 쓴다)
+	m_vecPickupPresets = Make_DefaultPickupPresets();
 	Restore_DefaultHazardPresets();
 	Rebuild_HazardTable();
+}
+
+void CBossSimState::Apply_BossData(const std::vector<Shared::HAZARD_PRESET>& vecHazards, const std::vector<Shared::PICKUP_PRESET>& vecPickups,
+								   const Shared::BOSS_DATA& tBoss)
+{
+	m_vecHazardPresets = vecHazards;
+	m_vecPickupPresets = vecPickups;
+	m_iHazardPreset = 0;
+	m_vecDataPatterns = tBoss.vecPatterns;
+
+	m_vecEditEntries = tBoss.vecEntries;
+	m_bEditDirty = true;
+
+	m_bPainGimmick = tBoss.optPainGimmick.has_value();
+	if (m_bPainGimmick)
+		m_tPainGimmick = *tBoss.optPainGimmick;
+
+	m_tBossDesc.fMaxHp = tBoss.fMaxHp;
+	m_tBossDesc.iRepositionMinMs = tBoss.iRepositionMinMs;
+	m_tBossDesc.iRepositionMaxMs = tBoss.iRepositionMaxMs;
+	m_tBossDesc.fWalkSpeed = tBoss.fWalkSpeed;
+	m_tBossDesc.fApproachDist = tBoss.fApproachDist;
+	m_tBossDesc.vFootSize = tBoss.vFootSize;
+	m_tBossDesc.iRecoverMs = tBoss.iRecoverMs;
+
+	// 표(장판·줍기) → 방 순서 (방이 표를 빌려 쓴다), 그다음 선택기
+	Rebuild_HazardTable();
+	Rebuild_Selector();
 }
 
 void CBossSimState::Modify_EditEntries(const std::function<void(std::vector<Shared::PATTERN_ENTRY>&)>& fnModify)
@@ -857,6 +886,7 @@ bool CBossSimState::Build_BossData(Shared::BOSS_DATA& tOut)
 	tOut.fWalkSpeed = m_tBossDesc.fWalkSpeed;
 	tOut.fApproachDist = m_tBossDesc.fApproachDist;
 	tOut.vFootSize = m_tBossDesc.vFootSize;
+	tOut.iRecoverMs = m_tBossDesc.iRecoverMs;
 
 	if (m_bSinglePatternMode)
 	{
@@ -882,10 +912,16 @@ bool CBossSimState::Build_BossData(Shared::BOSS_DATA& tOut)
 		tOut.vecEntries = m_vecBuiltEntries;
 	}
 
-	// 시간표: 2단계에서 변환한 것 + 나머지 항목 ID는 [임시]
+	// 시간표: 2단계에서 변환한 것 + 보스 데이터 파일 패턴(같은 ID 는 변환한 것이 우선) + 나머지 항목 ID는 [임시]
 	m_vecPlaceholderIDs.clear();
 	if (m_optCompiledSource.has_value())
 		tOut.vecPatterns.push_back(*m_optCompiledSource);
+	for (const Shared::PATTERN_DATA& tPattern : m_vecDataPatterns)
+	{
+		if (m_optCompiledSource.has_value() && m_optCompiledSource->strID == tPattern.strID)
+			continue;
+		tOut.vecPatterns.push_back(tPattern);
+	}
 
 	// 6단계: 피우 기믹 (구슬 프리셋이 줍기 표에 없으면 CBoss::Create가 실패한다)
 	if (m_bPainGimmick)
@@ -1042,7 +1078,7 @@ void CBossSimState::Build_HazardTableOnly()
 	// 줍기 표도 같은 틱 길이로 (편집 UI 없음. 장판 표를 다시 만들 때 함께)
 	m_optPickupTable.reset();
 	m_strPickupTableError.clear();
-	m_optPickupTable = Shared::CPickupTable::Create(Make_DefaultPickupPresets(), m_iRoomTickMs, &m_strPickupTableError);
+	m_optPickupTable = Shared::CPickupTable::Create(m_vecPickupPresets, m_iRoomTickMs, &m_strPickupTableError);
 	if (m_optHazardTable.has_value())
 		m_bHazardPresetsDirty = false;
 

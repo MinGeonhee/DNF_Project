@@ -140,12 +140,10 @@ namespace
 		return bChanged;
 	}
 
-	void Draw_EntrySection(CBossSimState& rState)
+	// 항목 표 (보스 검사 창·보스 데이터 창 공용). 표 안에서 고치고 지운다. 바뀌면 true
+	bool Edit_EntryTable(std::vector<Shared::PATTERN_ENTRY>& vecEntries)
 	{
-		ImGui::SeparatorText("항목");
-		ImGui::TextDisabled("조건 이름: HpBelow, HpAbove (값 = HP 비율), Near, Far (값 = 거리) [임시]");
-
-		const std::vector<Shared::PATTERN_ENTRY>& vecEntries = rState.Get_EditEntries();
+		bool bChanged = false;
 		std::optional<size_t> optDelete;
 
 		constexpr ImGuiTableFlags eFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
@@ -165,22 +163,32 @@ namespace
 			{
 				ImGui::TableNextRow();
 				ImGui::PushID(static_cast<int32>(i));
-
-				// 사본을 편집하고, 바뀌었을 때만 상태의 메서드로 넘긴다
-				Shared::PATTERN_ENTRY tRow = vecEntries[i];
 				bool bDelete = false;
-				if (Edit_EntryRow(tRow, bDelete))
-					rState.Modify_EditEntries([i, &tRow](std::vector<Shared::PATTERN_ENTRY>& vecEdit) { vecEdit[i] = tRow; });
+				bChanged |= Edit_EntryRow(vecEntries[i], bDelete);
 				if (bDelete)
 					optDelete = i;
-
 				ImGui::PopID();
 			}
 			ImGui::EndTable();
 		}
 
 		if (optDelete.has_value())
-			rState.Modify_EditEntries([iIndex = *optDelete](std::vector<Shared::PATTERN_ENTRY>& vecEdit) { vecEdit.erase(vecEdit.begin() + iIndex); });
+		{
+			vecEntries.erase(vecEntries.begin() + static_cast<ptrdiff_t>(*optDelete));
+			bChanged = true;
+		}
+		return bChanged;
+	}
+
+	void Draw_EntrySection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("항목");
+		ImGui::TextDisabled("조건 이름: HpBelow, HpAbove (값 = HP 비율), Near, Far (값 = 거리) [임시]");
+
+		// 사본을 편집하고, 바뀌었을 때만 상태의 메서드로 넘긴다
+		std::vector<Shared::PATTERN_ENTRY> vecCopy = rState.Get_EditEntries();
+		if (Edit_EntryTable(vecCopy))
+			rState.Modify_EditEntries([&vecCopy](std::vector<Shared::PATTERN_ENTRY>& vecEdit) { vecEdit = std::move(vecCopy); });
 
 		if (ImGui::Button("항목 추가"))
 		{
@@ -964,6 +972,15 @@ namespace
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(fFont * 8.f);
 		bDescChanged |= ImGui::DragFloat2("발밑 크기", &tDesc.vFootSize.fX, 1.f, 0.f, 0.f, "%.0f");
+		ImGui::SameLine();
+		int32 iRecover = static_cast<int32>(tDesc.iRecoverMs);
+		ImGui::SetNextItemWidth(fFont * 4.f);
+		if (ImGui::DragInt("끝 동작 대기(ms)", &iRecover, 10.f, 0, 600000))
+		{
+			tDesc.iRecoverMs = static_cast<uint32>((std::max)(iRecover, 0));
+			bDescChanged = true;
+		}
+		ImGui::SetItemTooltip("패턴이 끝나고 걷기 전까지 서 있는 시간 (보스 파일 recoverMs)");
 		if (bDescChanged)
 			rState.Set_BossDesc(tDesc);
 
@@ -1521,4 +1538,24 @@ void Tool::Draw_HazardWindow(const char* pWindowName, CBossSimState& rState, HAZ
 		Draw_HazardDrawSection(rState, tUI);
 	}
 	ImGui::End();
+}
+
+bool Tool::Edit_PatternEntryTable(std::vector<Shared::PATTERN_ENTRY>& vecEntries)
+{
+	return Edit_EntryTable(vecEntries);
+}
+
+bool Tool::Edit_MoveTargetField(Shared::MOVE_TARGET& tTarget, float fFont)
+{
+	return Edit_MoveTarget(tTarget, fFont);
+}
+
+bool Tool::Edit_SpawnHazardArgs(Shared::SPAWN_HAZARD_ACTION& tSpawn, float fFont, const std::vector<Shared::HAZARD_PRESET>& vecPresets)
+{
+	// 시간표 창의 장판 생성 칸을 그대로 쓴다 (같은 위젯, 같은 기본값)
+	Shared::ACTION_DATA tData = tSpawn;
+	if (!Edit_ActionArgs(tData, fFont, vecPresets))
+		return false;
+	tSpawn = std::get<Shared::SPAWN_HAZARD_ACTION>(tData);
+	return true;
 }

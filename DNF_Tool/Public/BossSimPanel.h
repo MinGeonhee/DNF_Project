@@ -53,6 +53,11 @@ void	Draw_BossTimelineWindow(const char* pWindowName, CBossSimState& rState);
 // 4단계: 보스 소환·상태·HP, 플레이어 위치
 void	Draw_RoomEventWindow(const char* pWindowName, CBossSimState& rState);
 
+// 보스 데이터 창(BossDataPanel)이 같은 위젯을 쓰도록 내놓는 편집 칸들. 바뀌면 true
+bool	Edit_PatternEntryTable(std::vector<Shared::PATTERN_ENTRY>& vecEntries);			// 선택 항목 표 (고치기·지우기)
+bool	Edit_MoveTargetField(Shared::MOVE_TARGET& tTarget, float fFont);					// 앵커 콤보 + 오프셋
+bool	Edit_SpawnHazardArgs(Shared::SPAWN_HAZARD_ACTION& tSpawn, float fFont, const std::vector<Shared::HAZARD_PRESET>& vecPresets);
+
 // Simulation 탭 "장판" 창 (tool-hazard 2단계): 테스트 프리셋 편집 → 표 다시 만들기, 배치, 진행, 그리기 설정
 void	Draw_HazardWindow(const char* pWindowName, CBossSimState& rState, HAZARD_DRAW_UI& tUI);
 

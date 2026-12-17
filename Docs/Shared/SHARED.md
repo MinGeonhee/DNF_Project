@@ -4,7 +4,7 @@
 Server·Client·Tool이 같은 함수를 쓴다. 서버가 실행·판단하고, 툴·클라는 같은 결과를 보여 준다.
 
 - 이 문서는 확정된 규칙만 둔다. 함수별 세부 약속은 헤더 주석이 원본이다 (`SharedLib/Public/*.h`).
-- 보스·방(Room, Pattern, Timeline, StateMachine)은 작성 중이라 아직 이 문서에 없다.
+- 보스·방 실행부(Room, Pattern, Timeline, StateMachine)의 세부는 헤더 주석이 원본이다. 데이터 파일 규칙은 6절.
 
 ## 1. 경계
 
@@ -129,3 +129,12 @@ Server·Client·Tool이 같은 함수를 쓴다. 서버가 실행·판단하고,
 - `version`은 항상 `MAP_FORMAT_VERSION` (`MAP_DATA::iVersion`이 아님. 그 버전의 형식으로만 쓴다).
 - float는 가장 짧은 10진 표현으로 쓴다 (`0.1f` → `0.1`. 다시 읽으면 같은 float).
 - 빈 문자열(쓸 수 없음): 칸 플래그 > 0x0F, `tileSize`·`origin`·스폰 위치가 inf/NaN (JSON에 없는 값), 스폰 ID가 올바른 UTF-8이 아님.
+
+## 6. 보스 데이터 파일 (`RoomFile.h` 외)
+
+- 보스 수치·패턴·장판·이펙트·클라 보스 동작은 **코드에 적지 않는다.** `Data/{Room,Boss,Hazard,Pattern,Effect}/<보스>.*.json` 에 두고, 서버·클라·툴이 `Load_RoomBundle` 한 함수로 읽는다. 형식은 FORMAT.md 6~10절.
+- 파일별 읽기·쓰기는 한 곳 : `HazardFile`, `PatternDoc`, `EffectData`, `BossFile`, `RoomFile`, `ClipTiming`(clip·action 시간표, 엔진 `CClipFile`·`CActionFile` 과 같은 규칙을 엔진 없이). JSON 도구는 `Private/JsonCommon.h` (헤더 밖으로 json 이 퍼지지 않게).
+- 오류 문자열 : 영어, `"<함수> Failed, <이유>. <키>: <값>"`. 서버·클라는 이 문자열을 그대로 디버그 출력에 쓴다.
+- `Validate_RoomBundle` : 항목 → 패턴, 장판·줍기 → 이펙트, 기믹 → 줍기, 보기 → 클립·장판·프레임. 툴은 저장 전에 같은 함수를 부르고 실패하면 저장하지 않는다.
+- 패턴 시간은 참조(`clip:` `warn:` `active:`)로 적어 클립·프리셋을 고쳐도 서버 시간표와 클라 동작이 같이 움직인다. 패턴 길이는 `Build_Pattern` 이 계산한다.
+- `PiuData.h` 에는 틱 길이(`PIU_TICK_MS`)와 방 파일 경로(`PIU_ROOM_PATH`)만 남는다.

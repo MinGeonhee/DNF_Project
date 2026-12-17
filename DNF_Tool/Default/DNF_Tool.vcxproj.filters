@@ -22,6 +22,9 @@
     <Filter Include="12. Map">
       <UniqueIdentifier>{94d608ec-6e78-4d0c-a35f-b575c47b3530}</UniqueIdentifier>
     </Filter>
+    <Filter Include="13. Effect">
+      <UniqueIdentifier>{7ebe8423-78a0-4372-89e6-47153fdeda4c}</UniqueIdentifier>
+    </Filter>
     <Filter Include="14. Simulation">
       <UniqueIdentifier>{c2feb59f-c90c-4331-a520-c319ff57a20c}</UniqueIdentifier>
     </Filter>
@@ -135,8 +138,17 @@
     <ClInclude Include="..\Public\CBossSimState.h">
       <Filter>14. Simulation</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\BossDataPanel.h">
+      <Filter>14. Simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CBossDataState.h">
+      <Filter>14. Simulation</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\BossSimPanel.h">
       <Filter>14. Simulation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\CEffectTool.h">
+      <Filter>13. Effect</Filter>
     </ClInclude>
     <ClInclude Include="..\Public\CMapTool.h">
       <Filter>12. Map</Filter>
@@ -233,8 +245,17 @@
     <ClCompile Include="..\Private\CBossSimState.cpp">
       <Filter>14. Simulation</Filter>
     </ClCompile>
+    <ClCompile Include="..\Private\BossDataPanel.cpp">
+      <Filter>14. Simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CBossDataState.cpp">
+      <Filter>14. Simulation</Filter>
+    </ClCompile>
     <ClCompile Include="..\Private\BossSimPanel.cpp">
       <Filter>14. Simulation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\CEffectTool.cpp">
+      <Filter>13. Effect</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\CMapTool.cpp">
       <Filter>12. Map</Filter>

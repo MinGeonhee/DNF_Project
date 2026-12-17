@@ -59,6 +59,7 @@ struct BOSS_SPAWN_DESC
 	float			fWalkSpeed{ 100.f };		// 재정비 중 걷는 속도 (초당 월드 픽셀)
 	float			fApproachDist{ 80.f };		// 이만큼 가까우면 멈춘다
 	Shared::VEC2	vFootSize{ 50.f, 25.f };	// 발밑 박스 크기
+	uint32			iRecoverMs{ 0 };			// 패턴이 끝나고 걷기 전까지 서 있는 시간
 };
 
 // 보스 위치 기록 한 점 (장면의 궤적용). bTeleported = 직전 점에서 이 점까지가 순간이동
@@ -208,6 +209,13 @@ public:
 	uint32		Get_PainGaugeMax() const		{ return m_iPainGaugeMax; }
 	// 툴 가상 시계 연출 (구슬 튀어나옴)
 	void		Update_PickupFlight(float fTimeDelta);
+
+	// ---- 보스 데이터 파일 적용 (보스 데이터 창) ----
+	// 데이터 파일 묶음(장판·줍기 프리셋, 선택 항목, 실행용 패턴, 기믹, 수치)을 시뮬레이션 편집본에 넣고 표·선택기·방을 다시 만든다.
+	// 소환하면 2단계에서 변환한 시간표가 같은 ID 의 패턴을 덮어쓰고, 나머지는 이 패턴들을 쓴다 ([임시] 시간표 대신)
+	void		Apply_BossData(const std::vector<Shared::HAZARD_PRESET>& vecHazards, const std::vector<Shared::PICKUP_PRESET>& vecPickups,
+							   const Shared::BOSS_DATA& tBoss);
+	size_t		Get_DataPatternCount() const	{ return m_vecDataPatterns.size(); }
 
 	// ---- 항목 편집 ----
 	// 편집본은 "다시 만들기" 전까지 선택기에 반영되지 않는다
@@ -417,7 +425,8 @@ private:
 	uint32									m_iRoomHitCount{ 0 };
 	bool									m_bSlot0FollowsDummy{ false };
 
-	// 6단계: 줍기 표 ([임시] 툴 기본값 blood_orb 하나). 방·보스가 표 안을 빌려 쓰므로 m_pRoom보다 먼저 선언한다
+	// 6단계: 줍기 표 (툴 기본값 blood_orb 하나, 보스 데이터를 적용하면 그 프리셋). 방·보스가 표 안을 빌려 쓰므로 m_pRoom보다 먼저 선언한다
+	std::vector<Shared::PICKUP_PRESET>		m_vecPickupPresets;
 	std::optional<Shared::CPickupTable>		m_optPickupTable;
 	std::string								m_strPickupTableError;
 	std::vector<TOOL_PICKUP>				m_vecToolPickups;
@@ -449,6 +458,7 @@ private:
 	Shared::CBoss*							m_pBossForHp{ nullptr };
 	std::string								m_strBossError;
 	std::vector<std::string>				m_vecPlaceholderIDs;
+	std::vector<Shared::PATTERN_DATA>		m_vecDataPatterns;			// 보스 데이터 파일에서 만든 실행용 패턴 (Apply_BossData)
 	std::array<Shared::VEC2, Shared::MAX_PLAYERS>	m_arrPlayerPos{ Shared::VEC2{ 450.f, 150.f }, Shared::VEC2{ 700.f, 150.f } };
 	std::optional<std::string>				m_optCurrentPattern;
 	uint32									m_iPatternStartTick{ 0 };

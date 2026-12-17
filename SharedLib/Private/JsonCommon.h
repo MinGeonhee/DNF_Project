@@ -5,6 +5,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <cstdio>
+#include <cstdlib>
 #include "json.hpp"
 #include "SharedMath.h"
 #include "DataNames.h"
@@ -64,8 +66,35 @@ namespace JsonCommon
 		}
 	}
 
-	inline bool Write_File(const std::filesystem::path& Path, const ORDERED_JSON& tRoot, const char* pWho, std::string* pOutError)
+	// 데이터의 실수는 모두 float 이다. double 로 그대로 쓰면 0.9f 가 0.8999999761581421 로 적히므로,
+	// float 를 되살리는 가장 짧은 십진수(유효 숫자 9자리 이하 중 가장 짧은 것)로 바꿔 쓴다 (다시 읽으면 같은 float)
+	inline void Round_FloatsForWrite(ORDERED_JSON& j)
 	{
+		if (j.is_number_float())
+		{
+			const float fValue = static_cast<float>(j.get<double>());
+			for (int iDigits = 1; iDigits <= 9; ++iDigits)
+			{
+				char szBuffer[32]{};
+				std::snprintf(szBuffer, sizeof(szBuffer), "%.*g", iDigits, static_cast<double>(fValue));
+				const double dShort = std::strtod(szBuffer, nullptr);
+				if (static_cast<float>(dShort) == fValue)
+				{
+					j = dShort;
+					return;
+				}
+			}
+			return;
+		}
+		if (j.is_structured())
+			for (ORDERED_JSON& tChild : j)
+				Round_FloatsForWrite(tChild);
+	}
+
+	inline bool Write_File(const std::filesystem::path& Path, const ORDERED_JSON& tSource, const char* pWho, std::string* pOutError)
+	{
+		ORDERED_JSON tRoot = tSource;
+		Round_FloatsForWrite(tRoot);
 		std::error_code tError;
 		std::filesystem::create_directories(Path.parent_path(), tError);
 		std::ofstream tFile(Path, std::ios::binary | std::ios::trunc);

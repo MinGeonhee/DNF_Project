@@ -2,6 +2,7 @@
 #include "CSimulationTool.h"
 #include "CToolViewport.h"
 #include "BossSimPanel.h"
+#include "BossDataPanel.h"
 #include "CAnimSpriteSet.h"
 #include "imgui_impl_dx11.h"	// 그리기 콜백의 ImGui_ImplDX11_RenderState
 
@@ -18,6 +19,7 @@ namespace
 	constexpr const char*	WINDOW_TIMELINE	= "보스 타임라인##Simulation";
 	constexpr const char*	WINDOW_ROOM		= "방 이벤트##Simulation";
 	constexpr const char*	WINDOW_HAZARD	= "장판##Simulation";
+	constexpr const char*	WINDOW_BOSS_DATA	= "보스 데이터##Simulation";
 
 	// 장판 텍스처 폴더 (실행 위치 Default 기준. 원작 리소스라 커밋하지 않는다)
 	constexpr const wchar_t*	HAZARD_RESOURCE_DIR = L"../../Resource/Effect/Hazard/";
@@ -299,6 +301,7 @@ void CSimulationTool::Draw_Windows()
 	Draw_BossTimelineWindow(WINDOW_TIMELINE, m_tBossState);
 	Draw_RoomEventWindow(WINDOW_ROOM, m_tBossState);
 	Draw_HazardWindow(WINDOW_HAZARD, m_tBossState, m_tHazardUI);
+	Draw_BossDataWindow(WINDOW_BOSS_DATA, m_tBossData, m_tBossState);
 	Reload_HazardVisuals();		// 창에서 누른 "다시 읽기"는 다음 프레임 그리기부터 반영
 }
 
@@ -866,6 +869,7 @@ void CSimulationTool::Build_DefaultLayout(ImGuiID iDockspaceID)
 	ImGui::DockBuilderDockWindow(WINDOW_TIMELINE, iBottomID);
 	ImGui::DockBuilderDockWindow(WINDOW_ROOM, iBottomID);
 	ImGui::DockBuilderDockWindow(WINDOW_HAZARD, iBottomID);
+	ImGui::DockBuilderDockWindow(WINDOW_BOSS_DATA, iBottomID);
 	ImGui::DockBuilderDockWindow(WINDOW_PANEL, iRightID);
 }
 

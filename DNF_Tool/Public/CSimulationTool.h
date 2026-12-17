@@ -4,6 +4,7 @@
 #include "CSimulationState.h"
 #include "CBossSimState.h"
 #include "BossSimPanel.h"	// HAZARD_DRAW_UI
+#include "CBossDataState.h"
 
 NS_BEGIN(Tool)
 FD CToolViewport;
@@ -50,6 +51,9 @@ public:
 	virtual void			Update_World(float fTimeDelta) override;
 	virtual void			Draw_Windows() override;
 	virtual void			Build_DefaultLayout(ImGuiID iDockspaceID) override;
+	// 저장하는 것은 보스 데이터 창의 파일 묶음뿐 (나머지 창은 검사용 편집본)
+	virtual bool			Has_Unsaved() const override { return m_tBossData.Is_Loaded() && m_tBossData.Is_Dirty(); }
+	virtual HRESULT			Save() override { return m_tBossData.Save() ? S_OK : E_FAIL; }
 
 private:
 	// 격자 전체가 화면에 들어오게 보기를 맞춘다. 격자가 없으면 배율 1, 원점 (0, 0)
@@ -100,6 +104,7 @@ private:
 	CToolViewport*			m_pViewport{ nullptr };			// 셸 소유, 빌려 씀
 	CSimulationState		m_tState;
 	CBossSimState			m_tBossState;					// 보스 로직 검사 (충돌 검사와 책임이 달라 따로)
+	CBossDataState			m_tBossData;					// 보스 데이터 파일 묶음 편집 (보스 데이터 창. 적용하면 m_tBossState 로)
 	SIMULATION_VIEW			m_tView;
 	int32					m_iDragButton{ -1 };			// Scene에서 누르기 시작한 마우스 버튼 (없으면 -1)
 
