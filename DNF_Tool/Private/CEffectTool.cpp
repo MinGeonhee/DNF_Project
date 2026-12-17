@@ -30,10 +30,10 @@ namespace
 	constexpr const wchar_t*	DEFAULT_EFFECT_FILE	= L"../../Data/Effect/Piu.effect.json";
 
 	constexpr ImU32			COLOR_ERROR_TEXT	= IM_COL32(255, 110, 110, 255);
-	constexpr ImU32			COLOR_BACKGROUND	= IM_COL32(40, 42, 48, 255);
-	constexpr ImU32			COLOR_GROUND		= IM_COL32(120, 120, 130, 255);
-	constexpr ImU32			COLOR_PIVOT			= IM_COL32(255, 80, 80, 255);
-	constexpr ImU32			COLOR_CANVAS		= IM_COL32(90, 90, 100, 255);
+	// 이름에 COLOR_ 를 붙이지 않는다 : Windows 헤더(winuser.h)가 COLOR_BACKGROUND 같은 매크로를 정의한다
+	constexpr ImU32			PREVIEW_BACKGROUND	= IM_COL32(40, 42, 48, 255);
+	constexpr ImU32			PREVIEW_GROUND		= IM_COL32(120, 120, 130, 255);
+	constexpr ImU32			PREVIEW_PIVOT		= IM_COL32(255, 80, 80, 255);
 	constexpr float			PIVOT_CROSS_SIZE	= 10.f;
 	constexpr float			MIN_ZOOM			= 0.25f;
 	constexpr float			MAX_ZOOM			= 4.f;
@@ -594,9 +594,9 @@ void CEffectTool::Draw_PreviewWindow()
 
 	ImDrawList* pDrawList = ImGui::GetWindowDrawList();
 	pDrawList->PushClipRect(vMin, vMax, true);
-	pDrawList->AddRectFilled(vMin, vMax, COLOR_BACKGROUND);
+	pDrawList->AddRectFilled(vMin, vMax, PREVIEW_BACKGROUND);
 	const ImVec2 vOrigin = ImVec2(vMin.x + vSize.x * 0.5f, vMin.y + vSize.y * 0.7f);
-	pDrawList->AddLine(ImVec2(vMin.x, vOrigin.y), ImVec2(vMax.x, vOrigin.y), COLOR_GROUND);
+	pDrawList->AddLine(ImVec2(vMin.x, vOrigin.y), ImVec2(vMax.x, vOrigin.y), PREVIEW_GROUND);
 
 	if (nullptr != pDesc && iFrame >= 0)
 	{
@@ -632,8 +632,8 @@ void CEffectTool::Draw_PreviewWindow()
 	}
 
 	// 바닥 점 (보스 발밑, 장판 중심)
-	pDrawList->AddLine(ImVec2(vOrigin.x - PIVOT_CROSS_SIZE, vOrigin.y), ImVec2(vOrigin.x + PIVOT_CROSS_SIZE, vOrigin.y), COLOR_PIVOT, 2.f);
-	pDrawList->AddLine(ImVec2(vOrigin.x, vOrigin.y - PIVOT_CROSS_SIZE), ImVec2(vOrigin.x, vOrigin.y + PIVOT_CROSS_SIZE), COLOR_PIVOT, 2.f);
+	pDrawList->AddLine(ImVec2(vOrigin.x - PIVOT_CROSS_SIZE, vOrigin.y), ImVec2(vOrigin.x + PIVOT_CROSS_SIZE, vOrigin.y), PREVIEW_PIVOT, 2.f);
+	pDrawList->AddLine(ImVec2(vOrigin.x, vOrigin.y - PIVOT_CROSS_SIZE), ImVec2(vOrigin.x, vOrigin.y + PIVOT_CROSS_SIZE), PREVIEW_PIVOT, 2.f);
 	pDrawList->PopClipRect();
 
 	ImGui::End();
