@@ -79,7 +79,8 @@
 			"effect": "HealPercent",
 			"value": 10.0,
 			"floatHeight": 45.0,
-			"visual": "bloodball_loop"
+			"visual": "bloodball_loop",
+			"endEffect": "bloodball_end"
 		}
 	],
 	"look": {
