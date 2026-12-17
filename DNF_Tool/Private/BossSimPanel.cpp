@@ -359,7 +359,7 @@ namespace
 	constexpr ImU32			COLOR_TL_CURSOR		= IM_COL32(230, 80, 70, 255);	// 지금 경과 틱
 
 	// 액션 종류 이름 (ACTION_DATA의 variant 순서)
-	constexpr const char*	ACTION_TYPE_NAMES[]	= { "로그", "순간이동", "추적", "지점 이동", "이동 정지", "장판 생성", "난수 대기", "장판 채우기" };
+	constexpr const char*	ACTION_TYPE_NAMES[]	= { "로그", "순간이동", "추적", "지점 이동", "이동 정지", "장판 생성", "난수 대기", "장판 채우기", "기믹 신호" };
 	static_assert(std::size(ACTION_TYPE_NAMES) == std::variant_size_v<Shared::ACTION_DATA>, "액션 종류 이름 수가 ACTION_DATA와 다르다");
 
 	// 종류를 바꾸면 그 종류의 기본값으로 바꾼다 (속도 0은 변환에서 거부되므로 쓸 수 있는 값으로)
@@ -382,6 +382,7 @@ namespace
 		}
 		case 6:		return Shared::WAIT_RANDOM_ACTION{ 500, 2000 };
 		case 7:		return Shared::FILL_HAZARD_ACTION{ "circle", 200.f, 100.f };
+		case 8:		return Shared::SIGNAL_ACTION{ "tether" };
 		default:	return Shared::LOG_ACTION{ "새 액션" };
 		}
 	}
@@ -549,6 +550,8 @@ namespace
 				ImGui::PopID();
 				return bChanged;
 			}
+			else if constexpr (std::is_same_v<T, Shared::SIGNAL_ACTION>)
+				return Input_String("신호##Signal", tAction.strSignal, fFont * 8.f);
 			else
 				static_assert(sizeof(T) == 0, "처리하지 않은 액션 종류");
 		}, tData);

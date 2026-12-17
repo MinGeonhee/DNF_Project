@@ -54,12 +54,21 @@ private:
 	CStateMachine<BOSS_CONTEXT, COMBAT_STATE>   m_Inner;
 };
 
+// 그로기 : BOSS_RUNTIME::iGroggyTicks 동안 (0 이면 밖에서 바꿀 때까지) 아무것도 하지 않고 전투로 돌아감
 class CGroggyState final : public BOSS_STATE_BASE
 {
 public:
-	void                        Enter(BOSS_CONTEXT& tCtx) override {}
-	std::optional<BOSS_STATE>	Step(BOSS_CONTEXT& tCtx) override { return std::nullopt; }
-	void                        Exit(BOSS_CONTEXT& tCtx) override {}
+	void                        Enter(BOSS_CONTEXT& tCtx) override {
+		m_iEndTick = tCtx.Runtime.iGroggyTicks > 0 ? tCtx.Input.iTick + tCtx.Runtime.iGroggyTicks : 0;
+	}
+	std::optional<BOSS_STATE>	Step(BOSS_CONTEXT& tCtx) override {
+		if (m_iEndTick > 0 && tCtx.Input.iTick >= m_iEndTick)
+			return BOSS_STATE::Combat;
+		return std::nullopt;
+	}
+	void                        Exit(BOSS_CONTEXT& tCtx) override { tCtx.Runtime.iGroggyTicks = 0; }
+private:
+	uint32_t					m_iEndTick{ 0 };
 };
 class CDeadState   final : public BOSS_STATE_BASE
 {

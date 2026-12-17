@@ -17,6 +17,9 @@ namespace
 		void operator()(const PICKUP_SPAWN_REQUEST& tSpawn) {
 			room.Spawn_Pickup(tSpawn, true);
 		}
+		void operator()(const PICKUP_CANCEL_REQUEST& tCancel) {
+			room.Cancel_PickupsByTag(tCancel.iTagMin, tCancel.iTagMax);
+		}
 	};
 }
 std::unique_ptr<CRoom> CRoom::Create(const ROOM_DESC& tDesc, std::string* pOutError)
@@ -260,6 +263,17 @@ void CRoom::Process_PickupClaims()
 		if (tInput.iPickupClaimId != 0)
 			Try_Pickup(iSlot, tInput.iPickupClaimId, tInput.iInputTick);
 	}
+}
+
+void CRoom::Cancel_PickupsByTag(uint32_t iTagMin, uint32_t iTagMax)
+{
+	std::erase_if(m_vecPickups, [&](const PICKUP_INSTANCE& tPickup)
+		{
+			if (tPickup.bFromBoss == false || tPickup.iTag < iTagMin || tPickup.iTag > iTagMax)
+				return false;
+			Push_Event(PICKUP_EXPIRED_EVENT{ tPickup.iId });
+			return true;
+		});
 }
 
 void CRoom::Update_Pickups()

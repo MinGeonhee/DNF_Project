@@ -121,6 +121,8 @@ public:
 	// 줍기 확정 (D37). 참가 중, 물체가 있음, 보이는 대상, 신청 틱이 수명 안이면 승인 → PICKUP_TAKEN
 	//  - 같은 Step 안에서는 슬롯 순서로 처리하므로 낮은 슬롯이 먼저 가진다
 	bool                                 Try_Pickup(uint8_t iSlot, uint32_t iPickupId, uint32_t iClaimTick);
+	// 보스가 만든 것 중 표시가 [iTagMin, iTagMax] 인 것을 치움 → PICKUP_EXPIRED (보스 알림 없음)
+	void                                 Cancel_PickupsByTag(uint32_t iTagMin, uint32_t iTagMax);
 	const std::vector<PICKUP_INSTANCE>& Get_Pickups() const { return m_vecPickups; }          // 툴 그리기용
 private:
 	void    Process_PickupClaims();     // 입력 단계: 참가자의 iPickupClaimId → Try_Pickup

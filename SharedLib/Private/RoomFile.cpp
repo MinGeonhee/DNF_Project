@@ -90,6 +90,7 @@ std::optional<BOSS_DATA> Build_BossData(const BOSS_FILE& tFile, const std::vecto
 	t.vecEntries		= tFile.vecEntries;
 	t.optPainGimmick	= tFile.optPainGimmick;
 	t.vecAmbientSpawns	= tFile.vecAmbientSpawns;
+	t.optTetherTrial	= tFile.optTetherTrial;
 	for (const PATTERN_DOC& tDoc : vecDocs)
 	{
 		std::optional<PATTERN_DATA> optPattern = Build_Pattern(tDoc, tContext, pOutError);
@@ -135,12 +136,27 @@ bool Validate_RoomBundle(const ROOM_BUNDLE& b, std::string* pOutError)
 	for (const AMBIENT_SPAWN_DATA& a : b.tBossFile.vecAmbientSpawns)
 		if (!Has_Hazard(a.tSpawn.strPresetId))
 			return Fail("ambient spawn hazard not found. preset: " + a.tSpawn.strPresetId);
+	auto Has_Pickup = [&](const std::string& strId)
+	{
+		return std::any_of(b.tBossFile.vecPickups.begin(), b.tBossFile.vecPickups.end(), [&](const PICKUP_PRESET& p) { return p.strId == strId; });
+	};
 	if (b.tBossFile.optPainGimmick)
 	{
 		const std::string& strOrb = b.tBossFile.optPainGimmick->strOrbPresetId;
-		if (std::none_of(b.tBossFile.vecPickups.begin(), b.tBossFile.vecPickups.end(), [&](const PICKUP_PRESET& p) { return p.strId == strOrb; }))
+		if (!Has_Pickup(strOrb))
 			return Fail("pain gimmick orb pickup not found. pickup: " + strOrb);
 	}
+	if (b.tBossFile.optTetherTrial)
+	{
+		const TETHER_TRIAL_DATA& d = *b.tBossFile.optTetherTrial;
+		if (!Has_Pickup(d.strPillarPickup))	return Fail("tether trial pillar pickup not found. pickup: " + d.strPillarPickup);
+		if (!Has_Pickup(d.strShieldPickup))	return Fail("tether trial shield pickup not found. pickup: " + d.strShieldPickup);
+		for (const std::string* pEffect : { &d.strLineEffect, &d.strTetherEffect, &d.strShieldEffect })
+			if (!Has_Effect(*pEffect))
+				return Fail("tether trial effect not found. effect: " + *pEffect);
+	}
+	if (!Has_Effect(b.tBossFile.tLook.strGroggyEffect))
+		return Fail("look groggy effect not found. effect: " + b.tBossFile.tLook.strGroggyEffect);
 
 	const BOSS_LOOK& l = b.tBossFile.tLook;
 	for (const std::string* pClip : { &l.strIdle, &l.strAppearFirst, &l.strAppear, &l.strVanish, &l.strWalk, &l.strGroggy, &l.strHover })

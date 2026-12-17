@@ -207,4 +207,208 @@ void CAmbientSpawner::Step(BOSS_CONTEXT& tCtx, bool bActive)
 	std::erase_if(m_vecPending, [&tCtx](const auto& tPair) { return tPair.first <= tCtx.Input.iTick; });
 }
 
+CTetherTrialGimmick::CTetherTrialGimmick(const TETHER_TRIAL_DATA& tData, uint32_t iTickMs)
+	: m_tData(tData)
+	, m_iCycleTicks(Ms_To_Ticks(tData.iCycleMs, iTickMs))
+	, m_iJudgeTicks(Ms_To_Ticks(tData.iJudgeMs, iTickMs))
+	, m_iGroggyTicks(Ms_To_Ticks(tData.iGroggyMs, iTickMs))
+{
+}
+
+void CTetherTrialGimmick::On_PatternSignal(BOSS_CONTEXT& tCtx, const std::string& strSignal)
+{
+	if (strSignal != m_tData.strSignal || m_isRunning)
+		return;
+
+	m_isRunning	= true;
+	m_iCycle	= 0;
+	m_vOrigin	= Get_TetherOrigin(m_tData, tCtx.Runtime.vPos);
+	m_iLineMask	= static_cast<uint8_t>((1u << m_tData.vecLines.size()) - 1u);
+	m_iAnchor	= 0xFF;
+	Start_Cycle(tCtx);
+}
+
+void CTetherTrialGimmick::On_PatternEnded(BOSS_CONTEXT& tCtx)
+{
+	Finish(tCtx);
+}
+
+void CTetherTrialGimmick::Step(BOSS_CONTEXT& tCtx, bool bActive)
+{
+	if (m_isRunning == false)
+		return;
+	if (bActive == false)		// 사망 등 : 패턴이 끊겼으니 물체를 치움
+	{
+		Finish(tCtx);
+		return;
+	}
+
+	Handle_Notices(tCtx);
+
+	const uint32_t iNow = tCtx.Input.iTick;
+	if (m_isJudged == false && iNow >= m_iCycleStartTick + m_iJudgeTicks)
+	{
+		Judge(tCtx);
+		if (m_iLineMask == 0)
+		{
+			// 다 끊김 : 그로기 (패턴은 상태가 바뀌며 끊김)
+			tCtx.vecOutEvents.push_back(LOG_EVENT{ "tether trial cleared, groggy" });
+			tCtx.Runtime.iGroggyRequestTicks = (std::max)(m_iGroggyTicks, 1u);
+			Finish(tCtx);
+			return;
+		}
+		if (m_iCycle + 1 >= m_tData.iCycles)
+		{
+			tCtx.vecOutEvents.push_back(LOG_EVENT{ "tether trial failed, no groggy" });
+			Finish(tCtx);
+			return;
+		}
+	}
+
+	if (m_isJudged && iNow >= m_iCycleStartTick + m_iCycleTicks)
+	{
+		++m_iCycle;
+		Start_Cycle(tCtx);
+	}
+}
+
+void CTetherTrialGimmick::Start_Cycle(BOSS_CONTEXT& tCtx)
+{
+	m_iCycleStartTick	= tCtx.Input.iTick;
+	m_isJudged			= false;
+	m_iBrokenMask		= 0;
+	m_iTetherMask		= 0;
+	m_iShieldMask		= 0;
+
+	// 고정점 : 첫 회차는 방의 난수, 그다음은 차례로 (원작은 왼쪽 위 ↔ 오른쪽 위를 번갈음)
+	const size_t iAnchors = m_tData.vecAnchors.size();
+	m_iAnchor = (m_iAnchor == 0xFF)
+		? static_cast<uint8_t>(std::uniform_int_distribution<size_t>(0, iAnchors - 1)(tCtx.Rng))
+		: static_cast<uint8_t>((m_iAnchor + 1) % iAnchors);
+
+	for (size_t i = 0; i < m_tData.vecPillars.size(); ++i)
+	{
+		PICKUP_SPAWN_REQUEST request{};
+		request.strPresetId		= m_tData.strPillarPickup;
+		request.vPos			= m_tData.vecPillars[i];
+		request.iVisibleMask	= VISIBLE_ALL;		// 공유 : 누가 깨도 깨짐
+		request.iTag			= TAG_PILLAR + static_cast<uint32_t>(i);
+		tCtx.vecOutRequests.push_back(request);
+	}
+	tCtx.vecOutEvents.push_back(LOG_EVENT{ "tether cycle " + std::to_string(m_iCycle + 1) + " anchor " + std::to_string(m_iAnchor) });
+	Push_State(tCtx);
+}
+
+void CTetherTrialGimmick::Handle_Notices(BOSS_CONTEXT& tCtx)
+{
+	if (tCtx.Input.pNotices == nullptr || m_isJudged)
+		return;
+
+	bool isChanged = false;
+	for (const BOSS_NOTICE& notice : *tCtx.Input.pNotices)
+	{
+		const PICKUP_TAKEN_NOTICE* pTaken = std::get_if<PICKUP_TAKEN_NOTICE>(&notice);
+		if (pTaken == nullptr)
+			continue;
+
+		if (pTaken->iTag == TAG_SHIELD)
+		{
+			m_iShieldMask = Get_JoinedMask(tCtx);	// 누가 주워도 모두
+			isChanged = true;
+			continue;
+		}
+		if (pTaken->iTag < TAG_PILLAR || pTaken->iTag >= TAG_PILLAR + m_tData.vecPillars.size())
+			continue;
+
+		const uint32_t iPillar = pTaken->iTag - TAG_PILLAR;
+		m_iBrokenMask |= 1u << iPillar;
+		isChanged = true;
+
+		// 다 깸 : 마지막 기둥 자리에 쉴드 구슬, 플레이어마다 줄기
+		if (m_iBrokenMask == (1ull << m_tData.vecPillars.size()) - 1ull)
+		{
+			PICKUP_SPAWN_REQUEST request{};
+			request.strPresetId		= m_tData.strShieldPickup;
+			request.vPos			= m_tData.vecPillars[iPillar];
+			request.iVisibleMask	= VISIBLE_ALL;
+			request.iTag			= TAG_SHIELD;
+			tCtx.vecOutRequests.push_back(request);
+			m_iTetherMask = Get_JoinedMask(tCtx);
+		}
+	}
+	if (isChanged)
+		Push_State(tCtx);
+}
+
+void CTetherTrialGimmick::Judge(BOSS_CONTEXT& tCtx)
+{
+	m_isJudged = true;
+	const uint8_t	iJoined		= Get_JoinedMask(tCtx);
+	const uint8_t	iKilled		= static_cast<uint8_t>(iJoined & ~m_iShieldMask);
+	const VEC2		vAnchor		= m_tData.vecAnchors[m_iAnchor];
+
+	// 판정 순간 줄기가 X 안을 지나는 보스 줄기가 끊김. 즉사한 플레이어의 줄기는 끊지 못함
+	uint8_t iCut = 0;
+	for (size_t iLine = 0; iLine < m_tData.vecLines.size(); ++iLine)
+	{
+		if ((m_iLineMask & (1u << iLine)) == 0)
+			continue;
+		const VEC2 vMark = Get_TetherMark(m_tData, m_vOrigin, iLine);
+		for (uint8_t iSlot = 0; iSlot < MAX_PLAYERS; ++iSlot)
+		{
+			const uint8_t iBit = static_cast<uint8_t>(1u << iSlot);
+			if ((m_iTetherMask & iJoined & ~iKilled & iBit) == 0)
+				continue;
+			const PLAYER_INPUT& tPlayer = (*tCtx.Input.pPlayers)[iSlot];
+			if (Is_TetherTouchingMark(vAnchor, To_ScreenPlane(tPlayer.vFloorPos, tPlayer.fHeight), vMark, m_tData.fMarkRadius))
+				iCut |= static_cast<uint8_t>(1u << iLine);
+		}
+	}
+	m_iLineMask = static_cast<uint8_t>(m_iLineMask & ~iCut);
+
+	tCtx.vecOutEvents.push_back(TETHER_JUDGED_EVENT{ iCut, iKilled });
+	tCtx.vecOutEvents.push_back(LOG_EVENT{ "tether judged cut " + std::to_string(iCut) + " killed " + std::to_string(iKilled)
+		+ " lines left " + std::to_string(m_iLineMask) });
+	Clear_Cycle(tCtx);
+	Push_State(tCtx);
+}
+
+void CTetherTrialGimmick::Clear_Cycle(BOSS_CONTEXT& tCtx)
+{
+	tCtx.vecOutRequests.push_back(PICKUP_CANCEL_REQUEST{ TAG_PILLAR, TAG_SHIELD });
+	m_iTetherMask = 0;
+	m_iShieldMask = 0;
+}
+
+void CTetherTrialGimmick::Finish(BOSS_CONTEXT& tCtx)
+{
+	if (m_isRunning == false)
+		return;
+	Clear_Cycle(tCtx);
+	m_isRunning = false;
+	m_iLineMask = 0;
+	Push_State(tCtx);
+}
+
+void CTetherTrialGimmick::Push_State(BOSS_CONTEXT& tCtx) const
+{
+	TETHER_STATE_EVENT tEvent{};
+	tEvent.isActive		= m_isRunning;
+	tEvent.vOrigin		= m_vOrigin;
+	tEvent.iLineMask	= m_iLineMask;
+	tEvent.iAnchor		= m_iAnchor;
+	tEvent.iTetherMask	= m_iTetherMask;
+	tEvent.iShieldMask	= m_iShieldMask;
+	tCtx.vecOutEvents.push_back(tEvent);
+}
+
+uint8_t CTetherTrialGimmick::Get_JoinedMask(const BOSS_CONTEXT& tCtx) const
+{
+	uint8_t iMask = 0;
+	for (uint8_t i = 0; i < MAX_PLAYERS; ++i)
+		if ((*tCtx.Input.pJoined)[i])
+			iMask |= static_cast<uint8_t>(1u << i);
+	return iMask;
+}
+
 NS_END

@@ -85,6 +85,7 @@ private:
 								int32 iFrame, const Shared::HAZARD_GEOMETRY& tGeometry, float fAlpha) const;
 	// 6단계 줍기 물체: 바닥 수명 원(가운데부터 차오름) + 떠 있는 구슬. 생성 직후 0.3초는 슬롯 위치에서 튀어나오는 포물선
 	void					Draw_ToolPickups(ImDrawList* pDrawList) const;
+	void					Draw_Tether(ImDrawList* pDrawList) const;		// 줄기 끊기 (보스 줄기·X·플레이어 줄기)
 	// 5단계 추적 장판: 안쪽 원(추적 진행 = 경과 / 추적 틱)과 연출 투사체(마름모, SharedLib Get_ProjectilePose)
 	void					Draw_HazardTrack(ImDrawList* pDrawList, const TOOL_HAZARD& tHazard, uint32 iElapsed, float fAlpha) const;
 	// 진행 채움: 진행도 fProgress(0~1)만큼 모양 안을 반투명으로 채운다. 점 변환은 외곽선과 같다

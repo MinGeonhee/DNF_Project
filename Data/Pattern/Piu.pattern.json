@@ -2,6 +2,71 @@
 	"version": 1,
 	"patterns": [
 		{
+			"id": "P3_Bind",
+			"tail": {
+				"ms": 0,
+				"add": [
+					"clip:piu_unbound"
+				]
+			},
+			"actions": [
+				{
+					"t": 0,
+					"type": "log",
+					"text": "P3 가혹한 고통"
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "wait",
+					"minMs": 300,
+					"maxMs": 800
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "teleport",
+					"target": {
+						"anchor": "MapCenter",
+						"offset": [
+							0.0,
+							-130.0
+						]
+					}
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_appear2"
+						]
+					},
+					"type": "signal",
+					"signal": "tether"
+				},
+				{
+					"t": {
+						"ms": 43500,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_appear2"
+						]
+					},
+					"type": "log",
+					"text": "P3 끝 (못 끊음)"
+				}
+			]
+		},
+		{
 			"id": "P2_Tentacle",
 			"tail": {
 				"ms": 0,

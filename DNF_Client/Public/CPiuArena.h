@@ -109,6 +109,15 @@ private:
 		SPRITE_SET					tAdd;
 		uint32						iFrameCnt{ 0 };
 		float						fTipLength{ 0.f };		/* 피벗에서 앞쪽(forwardDeg) 끝까지 (캔버스 픽셀). 투사체는 이 끝이 장판에 닿을 때 폭발 */
+		float						fSpanLength{ 0.f };		/* 모든 프레임 그림의 왼쪽 끝 ~ 오른쪽 끝 (캔버스 픽셀). 길이를 맞춰 늘릴 때 (EFFECT_ARGS::fLength) */
+	};
+
+	/* 이펙트를 틀 때 더 주는 것. 묶음 조각·이어 틀 것도 같은 값을 받음 */
+	struct EFFECT_ARGS
+	{
+		uint64_t			iKey{ 0 };			/* 0 이 아니면 이 키로 자리를 옮기거나(Set_EffectPose) 끔(Stop_Effects). 서버 상태를 따라가는 이펙트 */
+		float				fRotRad{ 0.f };		/* 피벗 둘레로 돌림 (화면 반시계 +) */
+		float				fLength{ 0.f };		/* > 0 이면 그림 가로 길이(fSpanLength)를 이 길이로 늘림 (화면 픽셀). 줄기 */
 	};
 
 	/* 재생 중인 이펙트 하나 (반복이 아니면 한 번 재생하고 사라짐) */
@@ -122,6 +131,9 @@ private:
 		Float2				vOffset{};			/* 묶음 조각 : 바닥 점에서 화면 픽셀 (x 오른쪽, y 위) */
 		float				fScale{ 1.f };		/* 묶음 조각 : 부모 크기 누적 (자기 표의 scale 은 따로 곱함) */
 		uint32				iDepth{ 0 };		/* 묶음 깊이 (parts·next 를 따라간 수) */
+		EFFECT_ARGS			tArgs{};
+		float				fAlpha{ 1.f };
+		bool				isReversing{ false };	/* 꺼지는 중 (EFFECT_STOP::Reverse) : fAge 가 줄어 0 이 되면 사라짐 */
 	};
 
 	/* 묶음 조각 중 delayMs 가 남아 아직 틀지 않은 것 */
@@ -135,6 +147,7 @@ private:
 		bool				isFlip{ false };
 		float				fDelayLeft{ 0.f };	/* 초 */
 		uint32				iDepth{ 0 };
+		EFFECT_ARGS			tArgs{};
 	};
 
 	/* 한 플레이어가 내 화면에서 서 있는 곳 */
@@ -169,6 +182,7 @@ private:
 	void				Update_Hazards(float DT);
 	void				Update_Pickups(float DT);
 	void				Update_Debuff(float DT);
+	void				Update_Tether(float DT);			/* 플레이어 줄기·쉴드를 플레이어 자리로, 전멸기 번쩍임 */
 	void				Update_BossHit();
 	void				Update_Hp(float DT);
 	void				Publish_LocalVars(float DT);
@@ -193,7 +207,13 @@ private:
 
 	void				Spawn_Effect(const string& strEffectId, const Shared::VEC2& vPos, float fHeight);
 	/* 이펙트 하나 + 그 조각(parts, delayMs 0 은 바로, 나머지는 대기열) . 깊이 제한으로 데이터 고리에도 멈춤 */
-	void				Spawn_EffectTree(const string& strEffectId, const Shared::VEC2& vPos, float fHeight, const Float2& vOffset, float fScale, bool isParentFlip, uint32 iDepth);
+	void				Spawn_EffectTree(const string& strEffectId, const Shared::VEC2& vPos, float fHeight, const Float2& vOffset, float fScale, bool isParentFlip, uint32 iDepth,
+							const EFFECT_ARGS& tArgs);
+	/* 키로 켠 이펙트 : 자리·각도·길이·투명도 바꾸기, 끄기 (EFFECT_DESC::eStop, strStopId) */
+	void				Set_EffectPose(uint64_t iKey, const Shared::VEC2& vPos, float fHeight, float fRotRad = 0.f, float fLength = 0.f, float fAlpha = 1.f);
+	void				Stop_Effects(uint64_t iKey);
+	/* 줄기 끊기 기믹 상태가 바뀜 : 보스 줄기·플레이어 줄기·쉴드 이펙트를 켜고 끔 */
+	void				Apply_TetherState(const Shared::TETHER_STATE_EVENT& tState);
 	void				Update_Effects(float DT);
 	void				Reset_Room();									/* 서버 방이 처음부터 다시 시작함 (R 키) */
 	void				Apply_Damage(float fDamage);
@@ -228,13 +248,18 @@ private:
 	HRESULT				Draw_WarnSprite(const Shared::VEC2& vCenter, float fRadius, float fAlpha);
 	/* 시트 프레임 하나를 엔진 위치(발밑 = 피벗)에 그림. 더하기 그림이면 pPass 대신 SpriteAdd */
 	/* fRotRad : 피벗 둘레로 돌림 (화면 반시계 +) */
-	HRESULT				Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass, float fScale = 1.f, float fRotRad = 0.f);
+	/* fStretch : 피벗에서 그림 가로(돌리기 전)만 늘림 (줄기 길이) */
+	HRESULT				Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass, float fScale = 1.f, float fRotRad = 0.f, float fStretch = 1.f);
 	HRESULT				Draw_Effect(const EFFECT_VIEW& tEffect, const Float2& vEnginePos, float fZ, float fAlpha, float fRotRad = 0.f);	/* 일반 그림 -> 더하기 그림 */
 	uint32				Get_EffectFrame(const EFFECT_KIND& tKind, float fAge) const;
 
 	HAZARD_LOOK			Get_HazardLook(const HAZARD_VIEW& tView) const;
 	/* 마름모 투사체 위치 (방 좌표 바닥 + 높이)와 화면 방향. 그릴 게 없으면 false */
 	bool				Get_DiamondPose(const HAZARD_VIEW& tView, Shared::VEC2& vOutFloor, float& fOutHeight, Float2& vOutDir) const;
+	/* 구슬 위치 (몸에서 떨어지는 포물선 → 떠 있음 → 보스에게 포물선)와 깜빡임 */
+	void				Get_PickupPose(const PICKUP_VIEW& tView, Shared::VEC2& vOutFloor, float& fOutHeight, float& fOutAlpha) const;
+	/* 줄기 끊기 : 플레이어 화면 평면 점 (방 x, 방 y − 높이). 없으면 false */
+	bool				Get_SlotScreenPoint(uint8_t iSlot, Shared::VEC2& vOutPoint, Shared::VEC2& vOutFloor) const;
 	/* 장판 프리셋의 projectileEffect 그림. 없으면 nullptr (계산한 마름모로 그림) */
 	const EFFECT_KIND*	Find_ProjectileEffect(const HAZARD_VIEW& tView) const;
 private:
@@ -275,6 +300,9 @@ private:
 	uint32_t							m_iMashLeft{ 0 };
 	uint32_t							m_iMashTotal{ 0 };
 	array<float, 2>						m_arrDrainFlash{};			/* 슬롯마다 HP를 빼앗긴 표시 시간 */
+	Shared::TETHER_STATE_EVENT			m_tTether{};				/* 줄기 끊기 기믹 마지막 상태 (서버) */
+	uint8_t								m_iLineFxMask{ 0 };			/* 지금 켜 둔 보스 줄기 이펙트 */
+	float								m_fJudgeFlash{ 0.f };		/* 전멸기 번쩍임 1 -> 0 */
 
 	/* 내 HP. 0이 되면 잠깐 뒤 다시 가득 (영상용 임시. 사망 처리는 없음) */
 	float								m_fReviveLeft{ 0.f };

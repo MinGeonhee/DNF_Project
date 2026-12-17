@@ -40,6 +40,7 @@ struct BOSS_LOOK
 	std::string					strVanish;				// 이 클립이 끝나고 이어 틀 것이 없으면 숨음 (그리지 않음)
 	std::string					strWalk;				// 패턴 사이 걷기
 	std::string					strGroggy;
+	std::string					strGroggyEffect;		// 그로기 동안 보스 몸에 켜 두는 이펙트 (이펙트 표 ID, 끝나면 끔)
 	std::string					strHover;				// 그리는 위치가 위아래로 흔들리는 클립
 	float						fHoverHeight{ 0.f };
 	float						fHoverAmplitude{ 0.f };
@@ -68,6 +69,7 @@ struct BOSS_FILE
 	std::vector<PATTERN_ENTRY>		vecEntries;
 	std::optional<PAIN_GIMMICK_DATA> optPainGimmick;
 	std::vector<AMBIENT_SPAWN_DATA>	vecAmbientSpawns;		// 패턴과 상관없이 주기적으로 생기는 장판 (ambient)
+	std::optional<TETHER_TRIAL_DATA> optTetherTrial;		// 줄기 끊기 (tetherTrial)
 	std::vector<PICKUP_PRESET>		vecPickups;
 	BOSS_LOOK						tLook;
 

@@ -60,7 +60,8 @@ namespace
 			else if constexpr (std::is_same_v<T, Shared::DOC_RING> || std::is_same_v<T, Shared::DOC_SPIRAL> || std::is_same_v<T, Shared::DOC_SCATTER>)
 				fnVisit(tAction.strPresetId);
 			else if constexpr (std::is_same_v<T, Shared::DOC_LOG> || std::is_same_v<T, Shared::DOC_TELEPORT> || std::is_same_v<T, Shared::DOC_CHASE>
-							|| std::is_same_v<T, Shared::DOC_MOVE_TO> || std::is_same_v<T, Shared::DOC_STOP> || std::is_same_v<T, Shared::DOC_WAIT>)
+							|| std::is_same_v<T, Shared::DOC_MOVE_TO> || std::is_same_v<T, Shared::DOC_STOP> || std::is_same_v<T, Shared::DOC_WAIT>
+							|| std::is_same_v<T, Shared::DOC_SIGNAL>)
 				return;
 			else
 				static_assert(sizeof(T) == 0, "처리하지 않은 문서 액션 종류");
@@ -283,6 +284,11 @@ bool CBossDataState::Rename_Pickup(const std::string& strOld, const std::string&
 			p.strId = strNew;
 	if (f.optPainGimmick && f.optPainGimmick->strOrbPresetId == strOld)
 		f.optPainGimmick->strOrbPresetId = strNew;
+	if (f.optTetherTrial)
+	{
+		if (f.optTetherTrial->strPillarPickup == strOld)	f.optTetherTrial->strPillarPickup = strNew;
+		if (f.optTetherTrial->strShieldPickup == strOld)	f.optTetherTrial->strShieldPickup = strNew;
+	}
 	Mark_Dirty();
 	return true;
 }

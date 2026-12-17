@@ -138,3 +138,11 @@ Server·Client·Tool이 같은 함수를 쓴다. 서버가 실행·판단하고,
 - `Validate_RoomBundle` : 항목 → 패턴, 장판·줍기 → 이펙트, 기믹 → 줍기, 보기 → 클립·장판·프레임. 툴은 저장 전에 같은 함수를 부르고 실패하면 저장하지 않는다.
 - 패턴 시간은 참조(`clip:` `warn:` `active:`)로 적어 클립·프리셋을 고쳐도 서버 시간표와 클라 동작이 같이 움직인다. 패턴 길이는 `Build_Pattern` 이 계산한다.
 - `PiuData.h` 에는 틱 길이(`PIU_TICK_MS`)와 방 파일 경로(`PIU_ROOM_PATH`)만 남는다.
+
+## 7. 기믹 부품 (`BossGimmicks.h`, `IBossGimmick`)
+
+- 보스마다 상속하지 않고, 데이터에 있는 부품만 `CBoss::Create` 가 만든다 : `CPainGimmick`(painGimmick), `CAmbientSpawner`(ambient), `CTetherTrialGimmick`(tetherTrial).
+- `CBoss::Step` 순서 : 상태 Step → 이번 Step 의 `PATTERN_ENDED`·`PATTERN_STARTED` 알림 → 시간표 신호(`SIGNAL_ACTION` → `On_PatternSignal`) → 기믹 Step → 기믹의 그로기 요청 처리.
+- 기믹은 물체를 방에 요청만 하고(장판·줍기, `PICKUP_CANCEL_REQUEST` 로 표시 범위 치우기), 결과는 `BOSS_STEP_INPUT::pNotices` 로 받는다. 표시(`iTag`)로 자기 물체를 고른다 : 고통 = 1, 줄기 끊기 = 0x100~0x1FF.
+- 그로기 : 기믹이 `BOSS_RUNTIME::iGroggyRequestTicks` 를 채우면 `CBoss` 가 전투 중일 때만 `Request_Change(Groggy)`. `CGroggyState` 는 그 길이 뒤 전투로 (패턴은 상태가 바뀌며 끊기고 그 패턴 장판은 취소, `PATTERN_ENDED` 는 없음).
+- 줄기 끊기 판정은 "화면 평면"(방 x, 방 y − 높이)에서 한다 (`Is_TetherTouchingMark`). 줄기가 공중에 그려지므로 바닥 판정(정규화 공간)이 아니다. 서버 판정과 클라 안내 표시가 같은 함수를 쓴다.

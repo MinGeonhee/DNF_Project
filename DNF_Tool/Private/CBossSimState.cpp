@@ -283,6 +283,7 @@ std::string Tool::Describe_TimelineAction(const Shared::ACTION_DATA& tData)
 		[](const Shared::SPAWN_HAZARD_ACTION& tSpawn) -> std::string {
 			return "SpawnHazard " + tSpawn.strPresetId + " " + Describe_Target(tSpawn.tPos) + " → " + Describe_Target(tSpawn.tTarget);
 		},
+		[](const Shared::SIGNAL_ACTION& tSignal) -> std::string { return "Signal " + tSignal.strSignal; },
 	}, tData);
 }
 
@@ -327,6 +328,15 @@ namespace
 					tEvent.iDurationMs, tEvent.iMashCount);
 				return szText;
 			},
+			[](const Shared::TETHER_STATE_EVENT& tEvent) -> std::string {
+				char szText[128]{};
+				sprintf_s(szText, "Tether %s lines %u anchor %u tether %u shield %u", tEvent.isActive ? "on" : "off", static_cast<uint32>(tEvent.iLineMask),
+					static_cast<uint32>(tEvent.iAnchor), static_cast<uint32>(tEvent.iTetherMask), static_cast<uint32>(tEvent.iShieldMask));
+				return szText;
+			},
+			[](const Shared::TETHER_JUDGED_EVENT& tEvent) -> std::string {
+				return "TetherJudged cut " + std::to_string(tEvent.iCutMask) + " killed " + std::to_string(tEvent.iKilledMask);
+			},
 		}, tData);
 	}
 }
@@ -364,6 +374,8 @@ void CBossSimState::Apply_BossData(const std::vector<Shared::HAZARD_PRESET>& vec
 	m_bPainGimmick = tBoss.optPainGimmick.has_value();
 	if (m_bPainGimmick)
 		m_tPainGimmick = *tBoss.optPainGimmick;
+	m_vecAmbientSpawns = tBoss.vecAmbientSpawns;
+	m_optTetherTrial = tBoss.optTetherTrial;
 
 	m_tBossDesc.fMaxHp = tBoss.fMaxHp;
 	m_tBossDesc.iRepositionMinMs = tBoss.iRepositionMinMs;
@@ -612,6 +624,7 @@ bool CBossSimState::Create_Room()
 	m_arrSlotStatus.fill(TOOL_SLOT_STATUS{});
 	m_iPainGauge = 0;
 	m_iPainGaugeMax = 0;
+	m_tTether = {};
 	// 방이 보스를 들고 있으므로 방을 바꾸면 보스 관련 기록도 버린다
 	m_pBossForHp = nullptr;
 	m_strBossError.clear();
@@ -789,6 +802,17 @@ void CBossSimState::Drain_RoomEvents()
 			m_iPainGauge = pGauge->iValue;
 			m_iPainGaugeMax = pGauge->iMax;
 		}
+		else if (const Shared::TETHER_STATE_EVENT* pTether = std::get_if<Shared::TETHER_STATE_EVENT>(&tEvent.data))
+		{
+			m_tTether = *pTether;
+		}
+		else if (const Shared::TETHER_JUDGED_EVENT* pJudged = std::get_if<Shared::TETHER_JUDGED_EVENT>(&tEvent.data))
+		{
+			// 쉴드 없는 슬롯 즉사 (반영은 그 슬롯의 클라 역할)
+			for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+				if (0 != (pJudged->iKilledMask & (1u << iSlot)))
+					m_arrSlotStatus[iSlot].fHpPercent = 0.f;
+		}
 		else if (const Shared::PLAYER_DEBUFF_EVENT* pDebuff = std::get_if<Shared::PLAYER_DEBUFF_EVENT>(&tEvent.data))
 		{
 			const uint32 iTickMs = (std::max)(m_pRoom->Get_TickMs(), 1u);
@@ -927,6 +951,9 @@ bool CBossSimState::Build_BossData(Shared::BOSS_DATA& tOut)
 	// 6단계: 피우 기믹 (구슬 프리셋이 줍기 표에 없으면 CBoss::Create가 실패한다)
 	if (m_bPainGimmick)
 		tOut.optPainGimmick = m_tPainGimmick;
+	// 보스 데이터 파일의 기믹 부품 (주기 장판, 줄기 끊기). 프리셋이 표에 없으면 CBoss::Create 가 실패한다
+	tOut.vecAmbientSpawns = m_vecAmbientSpawns;
+	tOut.optTetherTrial = m_optTetherTrial;
 
 	for (const Shared::PATTERN_ENTRY& tEntry : tOut.vecEntries)
 	{

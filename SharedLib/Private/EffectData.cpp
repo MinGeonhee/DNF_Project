@@ -40,6 +40,12 @@ bool Validate_EffectRefs(const EFFECT_TABLE& tTable, std::string* pOutError)
 			Set_Error(pOutError, "effect next not found. id: " + t.strId + " // next: " + t.strNextId);
 			return false;
 		}
+		// 꺼질 때 이펙트는 키 없이 한 번 틀므로 고리 검사는 하지 않는다
+		if (!t.strStopId.empty() && nullptr == tTable.Find(t.strStopId))
+		{
+			Set_Error(pOutError, "effect stopEffect not found. id: " + t.strId + " // stopEffect: " + t.strStopId);
+			return false;
+		}
 	}
 
 	// 깊이 우선 : 0 = 안 봄, 1 = 보는 중, 2 = 끝
@@ -100,6 +106,9 @@ std::optional<EFFECT_TABLE> Load_EffectFile(const std::filesystem::path& Path, s
 			t.isFlipWithBoss = j.value("flipWithBoss", false);
 			t.fForwardDeg	= j.value("forwardDeg", 0.f);
 			t.strNextId		= j.value("next", std::string());
+			t.isHold		= j.value("hold", false);
+			t.eStop			= Read_NameIndex(j, "stop", EFFECT_STOP_NAMES, EFFECT_STOP::Cut);
+			t.strStopId		= j.value("stopEffect", std::string());
 			if (j.contains("parts"))
 			{
 				for (const JSON& p : j.at("parts"))
@@ -158,6 +167,12 @@ bool Save_EffectFile(const std::filesystem::path& Path, const EFFECT_TABLE& tTab
 			j["forwardDeg"] = t.fForwardDeg;
 		if (!t.strNextId.empty())
 			j["next"] = t.strNextId;
+		if (t.isHold)
+			j["hold"] = true;
+		if (t.eStop != EFFECT_STOP::Cut)
+			j["stop"] = EFFECT_STOP_NAMES[static_cast<size_t>(t.eStop)];
+		if (!t.strStopId.empty())
+			j["stopEffect"] = t.strStopId;
 		if (!t.vecParts.empty())
 		{
 			j["parts"] = ORDERED_JSON::array();

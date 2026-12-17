@@ -61,16 +61,18 @@ struct DOC_SCATTER		{ std::string strPresetId; float fAreaRadius{ 0.f }; float f
 						  MOVE_ANCHOR eAnchor{ MOVE_ANCHOR::SelfRandom }; uint32_t iCount{ 0 }; uint32_t iStepMs{ 0 }; };
 // tSpawn 을 iCount 번, iStepMs 간격. i 번째는 위치·출발점이 i × step 만큼 옮겨지고, 출발 높이는 vecSourceHeights 를 돌아가며
 struct DOC_REPEAT		{ SPAWN_HAZARD_ACTION tSpawn; uint32_t iCount{ 1 }; uint32_t iStepMs{ 0 }; VEC2 vPosStep{}; VEC2 vSourceStep{}; std::vector<float> vecSourceHeights; };
+// 기믹 신호 (SIGNAL_ACTION 하나)
+struct DOC_SIGNAL		{ std::string strSignal; };
 
 using DOC_ACTION_DATA = std::variant<
 	DOC_LOG, DOC_TELEPORT, DOC_CHASE, DOC_MOVE_TO, DOC_STOP, DOC_WAIT, DOC_SPAWN,
-	DOC_FILL, DOC_RING, DOC_SPIRAL, DOC_ROW, DOC_SCATTER, DOC_REPEAT
+	DOC_FILL, DOC_RING, DOC_SPIRAL, DOC_ROW, DOC_SCATTER, DOC_REPEAT, DOC_SIGNAL
 >;
 
 // 파일의 "type" 이름. DOC_ACTION_DATA 순서와 같다 (툴 콤보도 이 순서)
 inline constexpr const char* DOC_ACTION_TYPE_NAMES[] = {
 	"log", "teleport", "chase", "moveTo", "stop", "wait", "spawn",
-	"fill", "ring", "spiral", "row", "scatter", "repeat",
+	"fill", "ring", "spiral", "row", "scatter", "repeat", "signal",
 };
 static_assert(std::size(DOC_ACTION_TYPE_NAMES) == std::variant_size_v<DOC_ACTION_DATA>, "DOC_ACTION_TYPE_NAMES 가 DOC_ACTION_DATA 와 다르다");
 

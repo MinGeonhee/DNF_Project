@@ -115,6 +115,13 @@ namespace
 			t.vecSourceHeights	= j.value("sourceHeights", std::vector<float>{});
 			return t;
 		}
+		if (strType == "signal")
+		{
+			DOC_SIGNAL t{ j.at("signal").get<std::string>() };
+			if (t.strSignal.empty())
+				throw DATA_ERROR{ "signal name was empty" };
+			return t;
+		}
 		throw DATA_ERROR{ "unknown action type. type: " + strType };
 	}
 
@@ -208,6 +215,7 @@ namespace
 			if (t.vSourceStep.fX != 0.f || t.vSourceStep.fY != 0.f)	j["sourceStep"] = To_Json(t.vSourceStep);
 			if (!t.vecSourceHeights.empty())							j["sourceHeights"] = t.vecSourceHeights;
 		}
+		void operator()(const DOC_SIGNAL& t) const		{ j["signal"] = t.strSignal; }
 	};
 
 	// ===== 만들기 =====
@@ -451,6 +459,7 @@ namespace
 				b.Push_Spawn(iMs + t.iStepMs * i, tSpawn);
 			}
 		}
+		void operator()(const DOC_SIGNAL& t) const		{ b.Push(iMs, SIGNAL_ACTION{ t.strSignal }); }
 	};
 }
 

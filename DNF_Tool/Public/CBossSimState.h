@@ -207,6 +207,8 @@ public:
 	const TOOL_SLOT_STATUS&	Get_SlotStatus(uint8 iSlot) const	{ return m_arrSlotStatus[(std::min)(iSlot, static_cast<uint8>(Shared::MAX_PLAYERS - 1))]; }
 	uint32		Get_PainGauge() const			{ return m_iPainGauge; }
 	uint32		Get_PainGaugeMax() const		{ return m_iPainGaugeMax; }
+	const std::optional<Shared::TETHER_TRIAL_DATA>&	Get_TetherTrial() const	{ return m_optTetherTrial; }
+	const Shared::TETHER_STATE_EVENT&				Get_TetherState() const	{ return m_tTether; }
 	// 툴 가상 시계 연출 (구슬 튀어나옴)
 	void		Update_PickupFlight(float fTimeDelta);
 
@@ -437,6 +439,9 @@ private:
 	std::array<TOOL_SLOT_STATUS, Shared::MAX_PLAYERS>	m_arrSlotStatus{};
 	uint32									m_iPainGauge{ 0 };
 	uint32									m_iPainGaugeMax{ 0 };
+	std::vector<Shared::AMBIENT_SPAWN_DATA>	m_vecAmbientSpawns;			// 보스 데이터 파일 (Apply_BossData). 소환할 때 그대로
+	std::optional<Shared::TETHER_TRIAL_DATA>	m_optTetherTrial;
+	Shared::TETHER_STATE_EVENT				m_tTether{};				// 줄기 끊기 마지막 상태 (그리기)
 
 	// 3단계: 방
 	const Shared::CTileGrid*				m_pGrid{ nullptr };			// 빌린 것

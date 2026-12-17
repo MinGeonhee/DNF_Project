@@ -283,6 +283,8 @@ namespace
 				}
 			}
 		}
+		// 기믹에 알리는 것은 CBoss 가 상태 Step 뒤에 한다 (기믹은 상태 밖의 부품)
+		void operator()(const SIGNAL_ACTION& tSignal) const { tContext.Runtime.vecSignals.push_back(tSignal.strSignal); }
 		void operator()(const WAIT_RANDOM_ACTION& tWait) const {
 			const uint32_t iMs = std::uniform_int_distribution<uint32_t>(tWait.iMinMs, tWait.iMaxMs)(tContext.Rng);
 			tContext.Runtime.Runner.Add_Delay(Ms_To_Ticks(iMs, tContext.Runtime.iTickMs));

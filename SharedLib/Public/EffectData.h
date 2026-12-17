@@ -21,6 +21,14 @@ enum class EFFECT_PIVOT : uint8_t
 {
 	Sheet,		// sprite.json 피벗 그대로 (Packer 기본 = 캔버스 가운데)
 	Bottom,		// 모든 프레임의 그림 아래 끝을 바닥 점에 (바닥에서 솟는 그림)
+	Left,		// 모든 프레임의 그림 왼쪽 끝 · 세로 가운데를 점에 (한쪽으로 뻗는 줄기. 돌리기·늘리기의 기준이 뻗기 시작하는 끝)
+};
+
+// 이름(키)으로 켠 이펙트를 끌 때 (클라가 서버 이벤트를 받아 끔). 키 없이 틀었으면 쓰지 않음
+enum class EFFECT_STOP : uint8_t
+{
+	Cut,		// 바로 사라짐
+	Reverse,	// 지금 프레임에서 거꾸로 재생하고 사라짐 (솟은 기둥이 들어감)
 };
 
 // 묶음 이펙트의 한 조각 : 다른 이펙트를 이 자리에서 iDelayMs 뒤에 틂 (동시 = 0)
@@ -46,6 +54,9 @@ struct EFFECT_DESC
 	std::vector<EFFECT_PART>	vecParts;		// 함께 틀 다른 이펙트 (자기 그림이 없어도 됨 = 묶음만)
 	std::string		strNextId;				// 자기가 끝나면 같은 자리에서 이어 틀 이펙트 (반복이면 쓰지 않음)
 	float			fForwardDeg{ 0.f };			// 투사체로 쓸 때 그림의 앞쪽 방향 (도. 0 = 오른쪽, 90 = 위, -90 = 아래). 이 방향이 날아가는 쪽을 보게 돌림
+	bool			isHold{ false };			// true = 반복이 아닐 때 마지막 프레임에 멈춰 남음 (끄는 쪽이 따로 있음)
+	EFFECT_STOP		eStop{ EFFECT_STOP::Cut };	// 꺼질 때 (키로 켠 이펙트만)
+	std::string		strStopId;				// 꺼질 때 같은 자리·각도·길이로 틀 이펙트 (예: 줄기가 끊겨 빨려 들어감). 없으면 빈 문자열
 };
 
 struct EFFECT_TABLE
@@ -64,9 +75,10 @@ struct EFFECT_TABLE
 };
 
 inline constexpr const char* EFFECT_LAYER_NAMES[] = { "Floor", "Object" };
-inline constexpr const char* EFFECT_PIVOT_NAMES[] = { "Sheet", "Bottom" };
+inline constexpr const char* EFFECT_PIVOT_NAMES[] = { "Sheet", "Bottom", "Left" };
+inline constexpr const char* EFFECT_STOP_NAMES[] = { "Cut", "Reverse" };
 
-// 조각(parts)·이어 틀(next) ID 가 표에 있고 고리가 없는지. Load 가 부르고, 툴은 저장 전에 부른다
+// 조각(parts)·이어 틀(next)·꺼질 때(stopEffect) ID 가 표에 있고 parts·next 고리가 없는지. Load 가 부르고, 툴은 저장 전에 부른다
 bool						Validate_EffectRefs(const EFFECT_TABLE& tTable, std::string* pOutError = nullptr);
 std::optional<EFFECT_TABLE>	Load_EffectFile(const std::filesystem::path& Path, std::string* pOutError = nullptr);
 bool						Save_EffectFile(const std::filesystem::path& Path, const EFFECT_TABLE& tTable, std::string* pOutError = nullptr);

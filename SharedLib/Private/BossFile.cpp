@@ -139,6 +139,38 @@ std::optional<BOSS_FILE> Load_BossFile(const std::filesystem::path& Path, std::s
 				t.vecAmbientSpawns.push_back(std::move(a));
 			}
 
+		if (r.contains("tetherTrial"))
+		{
+			const JSON& j = r.at("tetherTrial");
+			TETHER_TRIAL_DATA d{};
+			d.strSignal			= j.at("signal").get<std::string>();
+			d.iCycles			= j.value("cycles", 1u);
+			d.iCycleMs			= j.at("cycleMs").get<uint32_t>();
+			d.iJudgeMs			= j.at("judgeMs").get<uint32_t>();
+			d.strPillarPickup	= j.at("pillarPickup").get<std::string>();
+			for (const JSON& p : j.at("pillars"))
+				d.vecPillars.push_back(VEC2{ p.at(0).get<float>(), p.at(1).get<float>() });
+			d.strShieldPickup	= j.at("shieldPickup").get<std::string>();
+			d.vOrigin			= Get_Vec2(j, "origin");
+			for (const JSON& l : j.at("lines"))
+				d.vecLines.push_back(TETHER_LINE{ l.at("angleDeg").get<float>(), l.at("markDist").get<float>(), l.value("length", 0.f) });
+			d.fMarkRadius		= j.at("markRadius").get<float>();
+			for (const JSON& p : j.at("anchors"))
+				d.vecAnchors.push_back(VEC2{ p.at(0).get<float>(), p.at(1).get<float>() });
+			d.iGroggyMs			= j.value("groggyMs", 0u);
+			if (j.contains("visual"))
+			{
+				const JSON& v = j.at("visual");
+				d.strLineEffect		= v.value("line", std::string());
+				d.strTetherEffect	= v.value("tether", std::string());
+				d.strShieldEffect	= v.value("shield", std::string());
+			}
+			if (d.iCycles == 0 || d.iCycleMs == 0 || d.iJudgeMs >= d.iCycleMs || d.vecPillars.empty()
+				|| d.vecLines.empty() || d.vecLines.size() > TETHER_MAX_LINES || d.vecAnchors.empty() || d.fMarkRadius <= 0.f)
+				throw DATA_ERROR{ "tetherTrial invalid (cycles/cycleMs/judgeMs/pillars/lines/anchors/markRadius)" };
+			t.optTetherTrial = std::move(d);
+		}
+
 		if (r.contains("pickups"))
 			for (const JSON& j : r.at("pickups"))
 			{
@@ -176,6 +208,7 @@ std::optional<BOSS_FILE> Load_BossFile(const std::filesystem::path& Path, std::s
 		t.tLook.strVanish		= l.value("vanish", std::string());
 		t.tLook.strWalk			= l.value("walk", std::string());
 		t.tLook.strGroggy		= l.value("groggy", std::string());
+		t.tLook.strGroggyEffect	= l.value("groggyEffect", std::string());
 		if (l.contains("hover"))
 		{
 			const JSON& h = l.at("hover");
@@ -305,6 +338,36 @@ bool Save_BossFile(const std::filesystem::path& Path, const BOSS_FILE& t, std::s
 		}
 	}
 
+	if (t.optTetherTrial)
+	{
+		const TETHER_TRIAL_DATA& d = *t.optTetherTrial;
+		ORDERED_JSON j;
+		j["signal"]			= d.strSignal;
+		j["cycles"]			= d.iCycles;
+		j["cycleMs"]		= d.iCycleMs;
+		j["judgeMs"]		= d.iJudgeMs;
+		j["pillarPickup"]	= d.strPillarPickup;
+		j["pillars"]		= ORDERED_JSON::array();
+		for (const VEC2& v : d.vecPillars)
+			j["pillars"].push_back(To_Json(v));
+		j["shieldPickup"]	= d.strShieldPickup;
+		j["origin"]			= To_Json(d.vOrigin);
+		j["lines"]			= ORDERED_JSON::array();
+		for (const TETHER_LINE& l : d.vecLines)
+		{
+			ORDERED_JSON jLine{ { "angleDeg", l.fAngleDeg }, { "markDist", l.fMarkDist } };
+			if (l.fLength > 0.f)	jLine["length"] = l.fLength;
+			j["lines"].push_back(std::move(jLine));
+		}
+		j["markRadius"]		= d.fMarkRadius;
+		j["anchors"]		= ORDERED_JSON::array();
+		for (const VEC2& v : d.vecAnchors)
+			j["anchors"].push_back(To_Json(v));
+		j["groggyMs"]		= d.iGroggyMs;
+		j["visual"]			= ORDERED_JSON{ { "line", d.strLineEffect }, { "tether", d.strTetherEffect }, { "shield", d.strShieldEffect } };
+		r["tetherTrial"] = j;
+	}
+
 	r["pickups"] = ORDERED_JSON::array();
 	for (const PICKUP_PRESET& p : t.vecPickups)
 	{
@@ -332,6 +395,8 @@ bool Save_BossFile(const std::filesystem::path& Path, const BOSS_FILE& t, std::s
 	jl["vanish"]		= l.strVanish;
 	jl["walk"]			= l.strWalk;
 	jl["groggy"]		= l.strGroggy;
+	if (!l.strGroggyEffect.empty())
+		jl["groggyEffect"]	= l.strGroggyEffect;
 	if (!l.strHover.empty())
 	{
 		ORDERED_JSON h;

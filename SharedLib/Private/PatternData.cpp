@@ -22,6 +22,11 @@ namespace
 			return std::nullopt;
 		}
 		std::optional<std::string> operator()(const STOP_MOVE_ACTION&) const { return std::nullopt; }
+		std::optional<std::string> operator()(const SIGNAL_ACTION& tSignal) const {
+			if (tSignal.strSignal.empty())
+				return "signal name was empty";
+			return std::nullopt;
+		}
 		std::optional<std::string> operator()(const FILL_HAZARD_ACTION& tFill) const {
 			if (tFill.strPresetId.empty())
 				return "fill hazard preset id was empty";

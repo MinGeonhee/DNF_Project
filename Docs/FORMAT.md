@@ -252,15 +252,20 @@ Data/Room/<보스>.room.json ──► Data/Map/<보스>.map.json      (맵, Map
 | `imageDir` | 그림 폴더 (이 파일 기준). 그림 이름은 `<imageDir>/<이름>.sprite.json` |
 | `normal` `add` | 일반 섞기 그림, 더하기 섞기 그림(`_d`, 검은 바탕). 하나는 있어야 한다 |
 | `layer` | `Floor` = 바닥에 붙음, `Object` = 캐릭터와 깊이로 앞뒤 |
-| `pivot` | `Sheet` = sprite.json 피벗, `Bottom` = 모든 프레임 그림 아래 끝을 바닥 점에 |
+| `pivot` | `Sheet` = sprite.json 피벗, `Bottom` = 모든 프레임 그림 아래 끝을 바닥 점에, `Left` = 모든 프레임 그림 왼쪽 끝·세로 가운데를 점에 (한쪽으로 뻗는 줄기. 돌리기·길이 맞추기 기준) |
 | `fps` `scale` | 프레임 = 경과초 × fps. 크기 배율 |
 | `loop` | 반복 (지우는 쪽이 따로 있음). 아니면 마지막 프레임 뒤에 사라짐 |
 | `flipWithBoss` | 생길 때 보스가 왼쪽을 보면 좌우로 뒤집음 |
 | `forwardDeg` | 투사체로 쓸 때 그림이 가리키는 쪽 (도. 0 = 오른쪽, 90 = 위, -90 = 아래). 없으면 0 |
 | `parts[]` | 묶음 : 이 이펙트가 생길 때 같은 자리에서 함께 틀 다른 이펙트. `effect`(ID), `offset [x, y]`(화면 픽셀, y 위, 부모 크기·뒤집기를 따름), `delayMs`(0 = 동시), `scale`(부모에 곱함). 조각만 있고 그림이 없는 이펙트도 된다 |
-| `next` | 이어 틀기 : 이 이펙트가 끝나면 같은 자리에서 틀 ID (반복 이펙트는 끝나지 않아 쓰이지 않음) |
+| `next` | 이어 틀기 : 이 이펙트가 끝나면 같은 자리에서 틀 ID (반복·`hold` 이펙트는 끝나지 않아 쓰이지 않음) |
+| `hold` | 반복이 아닐 때 마지막 프레임에 멈춰 남음 (솟은 기둥). 없으면 false |
+| `stop` | 서버 상태로 켠 이펙트(아래)가 꺼질 때 : `Cut`(기본, 바로) / `Reverse`(지금 프레임에서 거꾸로 재생하고 사라짐) |
+| `stopEffect` | 꺼질 때 같은 자리·각도·길이로 한 번 틀 ID (줄기가 끊겨 빨려 들어감) |
 
-`parts`·`next` 가 표에 없는 ID 를 가리키거나 자기 자신으로 돌아오면(고리) 읽기가 실패한다 (`Validate_EffectRefs`). 투사체(`projectileEffect`)와 떠 있는 구슬(`visual`)은 자기 그림만 그리고 조각·이어 틀기는 쓰지 않는다.
+`parts`·`next`·`stopEffect` 가 표에 없는 ID 를 가리키거나 `parts`·`next` 가 자기 자신으로 돌아오면(고리) 읽기가 실패한다 (`Validate_EffectRefs`). 투사체(`projectileEffect`)는 자기 그림만 그리고 조각·이어 틀기는 쓰지 않는다.
+
+**서버 상태로 켠 이펙트** (클라 `CPiuArena`, 키 = `EFFECT_ARGS::iKey`) : 떠 있는 줍기 물체(`visual`), 줄기 끊기의 보스 줄기·플레이어 줄기·쉴드, 그로기(`look.groggyEffect`). 묶음 조각·이어 틀 것까지 같은 키를 받아, 서버 이벤트가 오면 자리·각도·길이를 옮기고(`Set_EffectPose`) 끈다(`Stop_Effects` → `stop`·`stopEffect`). 길이를 받으면 그림 가로(모든 프레임 왼쪽 끝 ~ 오른쪽 끝)를 그 길이로 늘린다 (`pivot: Left` 와 같이 씀).
 
 서버는 이 파일을 읽지 않는다 (그리기 전용).
 
@@ -303,6 +308,7 @@ Data/Room/<보스>.room.json ──► Data/Map/<보스>.map.json      (맵, Map
 | `row` | `preset`, `altPreset`, `altEvery`, `anchor`, `startX`, `stepX`, `count`, `stepMs`, `randomLanes`(격자를 깊이로 N 줄로 나눠 줄마다 무작위 하나, 한 줄 안은 같은 깊이, 0 = 끔), `repeat`·`repeatMs`(줄을 다시, 무작위 줄이면 매번 새로) |
 | `scatter` | `preset`, `anchor`(`SelfRandom` 보스 둘레 / `MapRandom` 맵 전체), `areaRadius`(SelfRandom 반지름 / MapRandom 격자 끝 여백), `gap`, `gapsMs [...]` 또는 `count`·`stepMs` : 무작위, 최근 자리와 지름(사각형은 긴 변) + gap 떨어짐 |
 | `repeat` | `spawn {spawn 액션 키}`, `count`, `stepMs`, `posStep`, `sourceStep`, `sourceHeights` |
+| `signal` | `signal` : 이 시각에 보스 기믹 부품들에게 이름을 알림 (`IBossGimmick::On_PatternSignal`). 예 : `tetherTrial.signal` 과 같으면 줄기 끊기 시작 |
 
 생성기(`fill` ~ `repeat`)는 `Build_Pattern` 이 여러 장판 생성으로 펼친다. 패턴 길이는 손으로 적지 않는다 : 액션 끝(장판 경고 + 활성, 이동 기간) 중 가장 늦은 때 + `tail`.
 
@@ -317,6 +323,7 @@ Data/Room/<보스>.room.json ──► Data/Map/<보스>.map.json      (맵, Map
 | `entries[]` | 선택 항목 : `pattern`, `category`(`Strong` `Medium` `Weak`), `weight`, `priority`, `once`, `requires [{name, param}]`, `trigger {name, param}` |
 | `ambient[]` | 패턴과 상관없이 전투 중 주기적으로 생기는 장판 : `spawn {spawn 액션 키}`, `firstDelayMs`, `intervalMs`(숫자 또는 `[최소, 최대]` 무작위), `count`, `stepMs`(숫자 또는 `[최소, 최대]` 하나씩 무작위), `sourceStep`, `sourceHeights`. 패턴이 끊겨도 취소되지 않고, 그로기·사망 중에는 쉼. `onPattern {categories [...], chance, rerollMs}` 가 있으면 주기 대신 그 분류의 패턴이 시작될 때 확률로 `firstDelayMs` 뒤 한 무더기 (`intervalMs` 안 씀) |
 | `painGimmick` | 흡수 기믹 : `firstDelayMs` `intervalMs`(숫자 또는 `[최소, 최대]` 무작위) `drainPercent` `orbPickup` `scatter [최소, 최대]` `maxGauge` `slowRatio` `debuffMs` `mashCount` |
+| `tetherTrial` | 줄기 끊기 (피우 가혹한 고통). 아래 |
 | `pickups[]` | 줍기 프리셋 : `id` `radius` `lifeMs` `effect`(`None` `HealPercent` `Barrier`) `value` `floatHeight` `visual`(떠 있는 동안 이펙트) `endEffect`(사라질 때 이펙트) `flight {ms, fromHeight, arc}`(몸에서 떨어질 자리까지 포물선, 이 동안 못 주움) `absorb {ms, toHeight, arc}`(못 주우면 보스에게 포물선, ms 0 = 그 자리에서 사라짐) |
 | `look` | 클라 보스 동작 (서버는 읽기만). 아래 |
 
@@ -326,5 +333,31 @@ Data/Room/<보스>.room.json ──► Data/Map/<보스>.map.json      (맵, Map
 |---|---|
 | `body` | 본체 sprite.json (확장자 없이, 이 파일 기준) |
 | `idle` `appearFirst` `appear` `vanish` `walk` `groggy` | 클립 이름. `vanish` 가 끝나고 이어 틀 클립이 없으면 숨는다 |
+| `groggyEffect` | 그로기 동안 보스 몸에 켜 두는 이펙트 ID (끝나면 끔). 없으면 안 씀 |
 | `hover {clip, height, amplitude, hz}` | 이 클립 동안 그리는 위치를 띄우고 흔든다 |
 | `patterns[]` | 패턴마다 : `pattern`, `start[]`, `teleport[]`(맵 안 순간이동 직후), `end[]`(비면 대기), `move`(움직이는 동안), `faceCenter`, `untargetable[]`(평타가 닿지 않는 클립), `sync {hazard, clips[], clip, frame}` (그 장판이 터지는 순간 `clip` 의 `frame` 그림이 보이게 `clips` 를 미리 틂) |
+
+`tetherTrial` (줄기 끊기, `CTetherTrialGimmick`) :
+
+```json
+"tetherTrial": { "signal": "tether", "cycles": 3, "cycleMs": 14500, "judgeMs": 13000,
+  "pillarPickup": "piu_pillar", "pillars": [[200.0, 500.0], [400.0, 650.0]], "shieldPickup": "piu_shield_orb",
+  "origin": [0.0, 60.0], "lines": [{ "angleDeg": 150.0, "markDist": 260.0 }], "markRadius": 40.0,
+  "anchors": [[-150.0, -50.0], [1494.0, -50.0]], "groggyMs": 15000,
+  "visual": { "line": "boss_tentacle_start", "tether": "tether", "shield": "shield" } }
+```
+
+| 키 | 내용 |
+|---|---|
+| `signal` | 패턴 `signal` 액션이 이 이름을 보내면 시작 (이미 도는 중이면 무시) |
+| `cycles` `cycleMs` `judgeMs` | 회차 수, 회차 시작 사이, 회차 시작에서 판정까지 (`judgeMs` < `cycleMs`) |
+| `pillarPickup` `pillars [[x, y]...]` | 기둥 = 닿으면 깨지는 줍기 물체, 자리(방 좌표 바닥, 최대 32). 공유 |
+| `shieldPickup` | 기둥을 다 깨면 마지막 기둥 자리에 생김. 누가 주워도 모두 쉴드 (판정까지) |
+| `origin [x, 위]` | 보스 줄기 원점 : 시작할 때 보스 발밑에서 화면 픽셀 (y 는 위가 +) |
+| `lines[]` | 보스 줄기 (최대 8) : `angleDeg`(화면, 0 = 오른쪽, 90 = 위), `markDist`(원점에서 X 까지), `length`(그릴 길이, 0 = 그림 그대로) |
+| `markRadius` | X 반지름. 판정 순간 플레이어 줄기(고정점–플레이어 선분)가 이 안을 지나면 그 보스 줄기가 끊김 |
+| `anchors [[x, y]...]` | 플레이어 줄기 고정점 (화면 평면 = 방 x, 방 y − 높이). 첫 회차는 난수, 그다음은 차례로 |
+| `groggyMs` | 다 끊으면 그로기 길이 (패턴이 끊김). 회차가 끝날 때까지 못 끊으면 그로기 없이 패턴이 끝남 |
+| `visual` | 클라만 : `line`(뻗기 → `next` 반복, 끊기면 `stopEffect`), `tether`(고정점에서 플레이어까지 늘림), `shield` (이펙트 ID, 비면 색 도형) |
+
+판정 순간 쉴드가 없는 플레이어는 즉사한다 (`TETHER_JUDGED_EVENT.iKilledMask`, 반영은 그 플레이어의 클라). 즉사한 플레이어의 줄기는 끊지 못한다.

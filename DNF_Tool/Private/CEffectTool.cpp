@@ -12,6 +12,7 @@
 
 #include <commdlg.h>	// GetOpenFileNameW, GetSaveFileNameW
 #include <fstream>
+#include <cfloat>
 #include "json.hpp"
 
 USING(Tool)
@@ -103,24 +104,37 @@ namespace
 	}
 
 	// sprite.json 의 모든 프레임 그림 아래 끝 (캔버스 y). 클라 CPiuArena::Ready_PiuVisual 의 Bottom 피벗과 같은 값
-	float Read_BottomY(const path& tSpriteJson)
+	// 모든 프레임 그림을 합친 영역 (캔버스 픽셀). Bottom·Left 피벗 (클라 CPiuArena::Ready_PiuVisual 과 같은 규칙)
+	struct SHEET_BOUNDS
+	{
+		float	fLeft{ 0.f };
+		float	fTop{ 0.f };
+		float	fBottom{ 0.f };
+		bool	bValid{ false };
+	};
+	SHEET_BOUNDS Read_SheetBounds(const path& tSpriteJson)
 	{
 		std::ifstream tFile(tSpriteJson);
-		float fBottom = 0.f;
+		SHEET_BOUNDS tBounds{ FLT_MAX, FLT_MAX, 0.f, false };
 		try
 		{
 			const nlohmann::json tRoot = nlohmann::json::parse(tFile);
 			for (const nlohmann::json& tFrame : tRoot.at("frames"))
 			{
 				if (tFrame.is_null()) continue;
-				fBottom = (std::max)(fBottom, tFrame.at("origin").at(1).get<float>() + tFrame.at("src").at(3).get<float>());
+				const float fX = tFrame.at("origin").at(0).get<float>();
+				const float fY = tFrame.at("origin").at(1).get<float>();
+				tBounds.fLeft	= (std::min)(tBounds.fLeft, fX);
+				tBounds.fTop	= (std::min)(tBounds.fTop, fY);
+				tBounds.fBottom	= (std::max)(tBounds.fBottom, fY + tFrame.at("src").at(3).get<float>());
+				tBounds.bValid	= true;
 			}
 		}
 		catch (const std::exception&)
 		{
-			return 0.f;
+			return SHEET_BOUNDS{};
 		}
-		return fBottom;
+		return tBounds.bValid ? tBounds : SHEET_BOUNDS{};
 	}
 }
 
@@ -422,6 +436,8 @@ void CEffectTool::Draw_PropertyPanel()
 						tPart.strEffectId = m_strIdEdit;
 				if (tOther.strNextId == tDesc.strId)
 					tOther.strNextId = m_strIdEdit;
+				if (tOther.strStopId == tDesc.strId)
+					tOther.strStopId = m_strIdEdit;
 			}
 			tDesc.strId = m_strIdEdit;
 			Mark_Dirty();
@@ -481,7 +497,8 @@ void CEffectTool::Draw_PropertyPanel()
 		m_iPreviewOf = SIZE_MAX;
 		Mark_Dirty();
 	}
-	ImGui::SetItemTooltip("Sheet = sprite.json 피벗 그대로. Bottom = 모든 프레임 그림 아래 끝을 바닥 점에 (바닥에서 솟는 그림)");
+	ImGui::SetItemTooltip("Sheet = sprite.json 피벗 그대로. Bottom = 모든 프레임 그림 아래 끝을 바닥 점에 (바닥에서 솟는 그림)\n"
+		"Left = 왼쪽 끝·세로 가운데를 점에 (한쪽으로 뻗는 줄기. 돌리기·길이 맞추기 기준)");
 
 	ImGui::SetNextItemWidth(fWidth);
 	if (ImGui::DragFloat("fps", &tDesc.fFps, 0.2f, 1.f, 120.f, "%.1f"))
@@ -502,6 +519,18 @@ void CEffectTool::Draw_PropertyPanel()
 	if (ImGui::Checkbox("보스 방향 따라 뒤집기", &tDesc.isFlipWithBoss))
 		Mark_Dirty();
 	ImGui::SetItemTooltip("생길 때 보스가 왼쪽을 보면 좌우로 뒤집는다 (찌르기 균열 등). 원본 그림은 오른쪽 기준");
+	if (ImGui::Checkbox("끝 프레임 유지", &tDesc.isHold))
+		Mark_Dirty();
+	ImGui::SetItemTooltip("반복이 아닐 때 마지막 프레임에 멈춰 남는다 (솟아오른 기둥). 끄는 쪽(서버 이벤트)이 따로 있어야 사라진다");
+	ImGui::SameLine();
+	int32 iStop = static_cast<int32>(tDesc.eStop);
+	ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.f);
+	if (ImGui::Combo("꺼질 때", &iStop, Shared::EFFECT_STOP_NAMES, IM_ARRAYSIZE(Shared::EFFECT_STOP_NAMES)))
+	{
+		tDesc.eStop = static_cast<Shared::EFFECT_STOP>(iStop);
+		Mark_Dirty();
+	}
+	ImGui::SetItemTooltip("서버 상태로 켠 이펙트(기둥·줄기·쉴드)가 꺼질 때. Cut = 바로, Reverse = 지금 프레임에서 거꾸로 재생");
 
 	ImGui::SetNextItemWidth(fWidth);
 	if (ImGui::DragFloat("앞쪽 방향(도)", &tDesc.fForwardDeg, 1.f, -180.f, 180.f, "%.0f"))
@@ -594,8 +623,11 @@ void CEffectTool::Draw_PartsPanel(Shared::EFFECT_DESC& tDesc)
 	// 이어 틀기 : 자기가 끝나면 (반복이면 끝나지 않아 쓰이지 않음)
 	if (fnCombo("끝나면 이어 틀기", tDesc.strNextId, true))
 		Mark_Dirty();
-	if (tDesc.isLoop && !tDesc.strNextId.empty())
-		ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(COLOR_ERROR_TEXT), "반복 이펙트는 끝나지 않아 이어 틀 것이 나오지 않습니다");
+	if ((tDesc.isLoop || tDesc.isHold) && !tDesc.strNextId.empty())
+		ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(COLOR_ERROR_TEXT), "반복·끝 프레임 유지 이펙트는 끝나지 않아 이어 틀 것이 나오지 않습니다");
+	if (fnCombo("꺼질 때 틀기", tDesc.strStopId, true))
+		Mark_Dirty();
+	ImGui::SetItemTooltip("서버 상태로 켠 이펙트가 꺼질 때 같은 자리·각도·길이로 한 번 (줄기가 끊겨 빨려 들어감)");
 
 	std::string strError;
 	if (!Shared::Validate_EffectRefs(m_tTable, &strError))
@@ -657,7 +689,7 @@ void CEffectTool::Draw_PreviewWindow()
 	float fEndSec = 0.f;
 	if (nullptr != pDesc)
 		Collect_Instances(*pDesc, 0.f, 0.f, 0.f, 1.f, false, 0, vecInstances, fEndSec);
-	const bool	bHasLoop	= std::any_of(vecInstances.begin(), vecInstances.end(), [](const PREVIEW_INSTANCE& t) { return t.pDesc->isLoop; });
+	const bool	bHasLoop	= std::any_of(vecInstances.begin(), vecInstances.end(), [](const PREVIEW_INSTANCE& t) { return t.pDesc->isLoop || t.pDesc->isHold; });
 	const float	fCycleSec	= bHasLoop ? (std::max)(fEndSec, 2.f) : fEndSec + m_fLoopRestSec;	// 반복이 섞이면 넉넉히 보여 주고 처음부터
 
 	// 조작
@@ -750,6 +782,8 @@ void CEffectTool::Draw_PreviewWindow()
 		int32 iFrame = static_cast<int32>(fLocal * tInstance.pDesc->fFps);
 		if (tInstance.pDesc->isLoop)
 			iFrame %= tEffect.iFrameCnt;
+		else if (tInstance.pDesc->isHold)
+			iFrame = (std::min)(iFrame, tEffect.iFrameCnt - 1);		// 끝 프레임에 멈춤
 		else if (iFrame >= tEffect.iFrameCnt)
 			continue;		// 끝남
 		if (m_bShowNormal)	fnDraw(tEffect.tNormal, iFrame, tInstance, false);
@@ -788,7 +822,7 @@ void CEffectTool::Collect_Instances(const Shared::EFFECT_DESC& tDesc, float fSta
 	fOutEndSec = (std::max)(fOutEndSec, fStartSec + fLengthSec);
 
 	// 이어 틀기 : 반복이 아니면 자기 길이 뒤에 (그림이 없으면 바로)
-	if (!tDesc.strNextId.empty() && !tDesc.isLoop)
+	if (!tDesc.strNextId.empty() && !tDesc.isLoop && !tDesc.isHold)
 		if (const Shared::EFFECT_DESC* pNext = m_tTable.Find(tDesc.strNextId))
 			Collect_Instances(*pNext, fStartSec + fLengthSec, fOffsetX, fOffsetY, fScale, bFlip, iDepth + 1, vecOut, fOutEndSec);
 
@@ -817,13 +851,17 @@ CEffectTool::PREVIEW_EFFECT& CEffectTool::Get_PreviewEffect(const Shared::EFFECT
 	if (tDesc.strNormalImg != tEffect.tNormal.strLoadedImg)	Load_PreviewSheet(tEffect.tNormal, tDesc.strNormalImg);
 	if (tDesc.strAddImg != tEffect.tAdd.strLoadedImg)		Load_PreviewSheet(tEffect.tAdd, tDesc.strAddImg);
 
-	// 피벗 기준 Bottom : 그림마다 모든 프레임 아래 끝을 바닥 점에 (클라 CPiuArena::Ready_PiuVisual 과 같은 규칙)
+	// 피벗 기준 Bottom : 그림마다 모든 프레임 아래 끝을 바닥 점에, Left : 왼쪽 끝·세로 가운데를 점에 (클라 CPiuArena::Ready_PiuVisual 과 같은 규칙)
 	tEffect.iFrameCnt = 0;
 	for (PREVIEW_SHEET* pSheet : { &tEffect.tNormal, &tEffect.tAdd })
 	{
 		if (nullptr == pSheet->pSet || !pSheet->pSet->Is_Loaded()) continue;
-		const bool bBottom = tDesc.ePivot == Shared::EFFECT_PIVOT::Bottom && pSheet->fBottomY > 0.f;
-		pSheet->pSet->Set_PivotOffset(0, bBottom ? static_cast<int32_t>(pSheet->fBottomY) - pSheet->pSet->Get_FilePivotY() : 0);
+		const bool bBottom	= tDesc.ePivot == Shared::EFFECT_PIVOT::Bottom && pSheet->fBottomY > 0.f;
+		const bool bLeft	= tDesc.ePivot == Shared::EFFECT_PIVOT::Left && pSheet->bHasBounds;
+		if (bLeft)
+			pSheet->pSet->Set_PivotOffset(static_cast<int32_t>(pSheet->fLeftX) - pSheet->pSet->Get_FilePivotX(), static_cast<int32_t>(pSheet->fMidY) - pSheet->pSet->Get_FilePivotY());
+		else
+			pSheet->pSet->Set_PivotOffset(0, bBottom ? static_cast<int32_t>(pSheet->fBottomY) - pSheet->pSet->Get_FilePivotY() : 0);
 		tEffect.iFrameCnt = (std::max)(tEffect.iFrameCnt, pSheet->pSet->Get_FrameCount());
 	}
 	return tEffect;
@@ -834,6 +872,7 @@ void CEffectTool::Load_PreviewSheet(PREVIEW_SHEET& tSheet, const std::string& st
 	tSheet.strLoadedImg = strImg;
 	tSheet.strError.clear();
 	tSheet.fBottomY = 0.f;
+	tSheet.bHasBounds = false;
 	tSheet.pSet->Unload();
 	if (strImg.empty())
 		return;
@@ -845,7 +884,11 @@ void CEffectTool::Load_PreviewSheet(PREVIEW_SHEET& tSheet, const std::string& st
 		tSheet.strError = "그림을 못 읽음: " + strImg + " // " + strError;
 		return;
 	}
-	tSheet.fBottomY = Read_BottomY(tJson);
+	const SHEET_BOUNDS tBounds = Read_SheetBounds(tJson);
+	tSheet.fBottomY		= tBounds.fBottom;
+	tSheet.fLeftX		= tBounds.fLeft;
+	tSheet.fMidY		= (tBounds.fTop + tBounds.fBottom) * 0.5f;
+	tSheet.bHasBounds	= tBounds.bValid;
 }
 
 void CEffectTool::Clear_PreviewEffects()

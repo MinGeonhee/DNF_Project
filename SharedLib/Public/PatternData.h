@@ -105,10 +105,17 @@ struct FILL_HAZARD_ACTION
 	float       fGapHalfDepth{ 0.f };  // 보스 y에서 첫 줄 중심까지 (월드 깊이). 띠 절반 + 장판 반지름(깊이)이면 띠에 닿지 않음
 };
 
+// 기믹 신호 : 이 시각에 보스 기믹 부품들에게 strSignal 을 알림 (IBossGimmick::On_PatternSignal). 패턴 시간표가 기믹을 시작시킬 때
+//  예: 가혹한 고통 패턴이 보스가 묶인 뒤 "tether" 를 보내면 줄기 끊기 기믹이 기둥 회차를 시작
+struct SIGNAL_ACTION
+{
+	std::string strSignal;
+};
+
 using ACTION_DATA = std::variant<
 	LOG_ACTION, TELEPORT_ACTION, CHASE_ACTION,
 	MOVE_TO_ACTION, STOP_MOVE_ACTION, SPAWN_HAZARD_ACTION,
-	WAIT_RANDOM_ACTION, FILL_HAZARD_ACTION
+	WAIT_RANDOM_ACTION, FILL_HAZARD_ACTION, SIGNAL_ACTION
 >;
 
 struct TIMELINE_ACTION

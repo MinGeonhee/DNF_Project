@@ -46,6 +46,9 @@ struct BOSS_RUNTIME                             // 보스의 몸. CBoss가 소�
 	std::vector<VEC2>				vecRecentRandom;			// SelfRandom 으로 최근에 고른 점 (겹치지 않게). 패턴 시작마다 비움
 	std::vector<std::pair<uint32_t, int32_t>>	vecLaneGroups;	// 무작위 줄 : (iLaneGroup, 고른 줄 번호). 패턴 시작마다 비움
 	std::vector<int32_t>			vecRecentLanes;				// 최근에 고른 줄 (동시에 진행 중일 줄과 겹치지 않게). 패턴 시작마다 비움
+	std::vector<std::string>		vecSignals;					// 이번 Step 에 시간표가 보낸 기믹 신호 (SIGNAL_ACTION). CBoss 가 기믹에 알리고 비움
+	uint32_t						iGroggyRequestTicks{ 0 };	// > 0 = 기믹이 이번 Step 에 그로기를 요청 (그 길이). CBoss 가 처리하고 0으로
+	uint32_t						iGroggyTicks{ 0 };			// 지금 그로기 길이 (0 = 밖에서 바꿀 때까지)
 };
 
 struct BOSS_CONTEXT                             // 상태가 볼 수 있는 전부. 매 Step마다 만들어 넘김

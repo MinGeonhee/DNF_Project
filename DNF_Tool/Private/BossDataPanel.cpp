@@ -571,6 +571,7 @@ namespace
 			tRepeat.iStepMs = 200;
 			return tRepeat;
 		}
+		case 13:	return Shared::DOC_SIGNAL{ "tether" };
 		default:	return Shared::DOC_LOG{ "새 액션" };
 		}
 	}
@@ -744,6 +745,11 @@ namespace
 				ImGui::SetNextItemWidth(fFont * 7.f);
 				bChanged |= ImGui::DragFloat2("출발 한 칸", &a.vSourceStep.fX, 1.f, 0.f, 0.f, "%.0f");
 				bChanged |= Edit_NumberList("출발 높이 목록 (쉼표)", a.vecSourceHeights, fFont * 16.f);
+			}
+			else if constexpr (std::is_same_v<T, Shared::DOC_SIGNAL>)
+			{
+				bChanged |= Input_String("신호##Signal", a.strSignal, fFont * 8.f);
+				ImGui::SetItemTooltip("이 시각에 보스 기믹에 알릴 이름. 줍기·기믹 탭 줄기 끊기의 시작 신호와 같아야 시작함");
 			}
 			else
 				static_assert(sizeof(T) == 0, "처리하지 않은 문서 액션 종류");
@@ -932,6 +938,9 @@ namespace
 		bChanged |= Combo_String("걷기", l.strWalk, vecClips, true, fCombo);
 		ImGui::SameLine();
 		bChanged |= Combo_String("그로기", l.strGroggy, vecClips, true, fCombo);
+		ImGui::SameLine();
+		bChanged |= Combo_String("그로기 이펙트", l.strGroggyEffect, rData.Get_EffectIds(), true, fCombo);
+		ImGui::SetItemTooltip("그로기 동안 보스 몸에 켜 두는 이펙트 (묶음 이펙트면 조각까지). 그로기가 끝나면 꺼짐");
 		bChanged |= Combo_String("떠 있기", l.strHover, vecClips, true, fCombo);
 		ImGui::SameLine();
 		bChanged |= Drag_Float("높이", l.fHoverHeight, fFont * 3.f);
@@ -1049,7 +1058,8 @@ namespace
 			ImGui::SameLine();
 			bChanged |= Drag_Float("흡수 포물선", p.fAbsorbArc, fFont * 3.f);
 			ImGui::SameLine();
-			const bool bUsedByGimmick = f.optPainGimmick && f.optPainGimmick->strOrbPresetId == p.strId;
+			const bool bUsedByGimmick = (f.optPainGimmick && f.optPainGimmick->strOrbPresetId == p.strId)
+				|| (f.optTetherTrial && (f.optTetherTrial->strPillarPickup == p.strId || f.optTetherTrial->strShieldPickup == p.strId));
 			ImGui::BeginDisabled(bUsedByGimmick);
 			if (ImGui::SmallButton("지우기"))
 				optRemove = i;
@@ -1185,6 +1195,128 @@ namespace
 			a.iIntervalMaxMs = 7000;
 			f.vecAmbientSpawns.push_back(a);
 			bChanged = true;
+		}
+
+		// 줄기 끊기 (피우 가혹한 고통). 규칙은 SharedLib TETHER_TRIAL_DATA 주석
+		ImGui::SeparatorText("줄기 끊기 (패턴 신호로 시작)");
+		bool bTether = f.optTetherTrial.has_value();
+		if (ImGui::Checkbox("사용##Tether", &bTether))
+		{
+			if (bTether)
+			{
+				Shared::TETHER_TRIAL_DATA d{};
+				d.strSignal = "tether";
+				d.iCycles = 3; d.iCycleMs = 14500; d.iJudgeMs = 13000; d.iGroggyMs = 15000;
+				d.strPillarPickup = d.strShieldPickup = f.vecPickups.empty() ? std::string() : f.vecPickups.front().strId;
+				d.vecPillars = { Shared::VEC2{ 300.f, 550.f } };
+				d.vOrigin = Shared::VEC2{ 0.f, 60.f };
+				d.vecLines = { { 150.f, 260.f, 0.f }, { 30.f, 260.f, 0.f }, { 210.f, 260.f, 0.f }, { 330.f, 260.f, 0.f } };
+				d.fMarkRadius = 40.f;
+				d.vecAnchors = { Shared::VEC2{ -150.f, -50.f }, Shared::VEC2{ 1494.f, -50.f } };
+				f.optTetherTrial = d;
+			}
+			else
+				f.optTetherTrial.reset();
+			bChanged = true;
+		}
+		if (f.optTetherTrial)
+		{
+			Shared::TETHER_TRIAL_DATA& d = *f.optTetherTrial;
+			std::vector<std::string> vecPickupIds;
+			for (const Shared::PICKUP_PRESET& p : f.vecPickups)
+				vecPickupIds.push_back(p.strId);
+			const std::vector<std::string> vecTetherEffects = rData.Get_EffectIds();
+
+			bChanged |= Input_String("시작 신호", d.strSignal, fFont * 6.f);
+			ImGui::SetItemTooltip("패턴 시간표의 '기믹 신호' 액션과 같은 이름");
+			ImGui::SameLine();
+			bChanged |= Drag_Count("회차", d.iCycles, fFont * 3.f);
+			ImGui::SameLine();
+			bChanged |= Drag_Ms("회차 간격ms", d.iCycleMs, fFont * 4.f);
+			ImGui::SameLine();
+			bChanged |= Drag_Ms("판정ms", d.iJudgeMs, fFont * 4.f);
+			ImGui::SetItemTooltip("회차 시작(기둥 생성)에서 전멸기·끊기 판정까지. 회차 간격보다 작아야 함");
+			ImGui::SameLine();
+			bChanged |= Drag_Ms("그로기ms", d.iGroggyMs, fFont * 4.f);
+
+			bChanged |= Combo_String("기둥", d.strPillarPickup, vecPickupIds, false, fFont * 8.f);
+			ImGui::SetItemTooltip("닿으면 깨지는 줍기 물체 (줍기 판정 = 깨짐). 모두 공유");
+			ImGui::SameLine();
+			bChanged |= Combo_String("쉴드 구슬", d.strShieldPickup, vecPickupIds, false, fFont * 8.f);
+			ImGui::SetItemTooltip("기둥을 다 깨면 마지막 기둥 자리에 생김. 누가 주워도 모두 쉴드");
+			{
+				std::vector<float> vecFlat;
+				for (const Shared::VEC2& v : d.vecPillars) { vecFlat.push_back(v.fX); vecFlat.push_back(v.fY); }
+				if (Edit_NumberList("기둥 자리 x,y,x,y… (방 좌표)", vecFlat, fFont * 24.f))
+				{
+					d.vecPillars.clear();
+					for (size_t k = 0; k + 1 < vecFlat.size(); k += 2)
+						d.vecPillars.push_back(Shared::VEC2{ vecFlat[k], vecFlat[k + 1] });
+					bChanged = true;
+				}
+			}
+			{
+				std::vector<float> vecFlat;
+				for (const Shared::VEC2& v : d.vecAnchors) { vecFlat.push_back(v.fX); vecFlat.push_back(v.fY); }
+				if (Edit_NumberList("고정점 x,y,x,y… (화면 평면)", vecFlat, fFont * 16.f))
+				{
+					d.vecAnchors.clear();
+					for (size_t k = 0; k + 1 < vecFlat.size(); k += 2)
+						d.vecAnchors.push_back(Shared::VEC2{ vecFlat[k], vecFlat[k + 1] });
+					bChanged = true;
+				}
+				ImGui::SetItemTooltip("플레이어 줄기가 이어지는 점 (방 x, 방 y − 높이). 첫 회차는 무작위, 그다음은 차례로");
+			}
+			ImGui::SetNextItemWidth(fFont * 7.f);
+			bChanged |= ImGui::DragFloat2("줄기 원점 (보스 발밑에서 x, 위)", &d.vOrigin.fX, 1.f, 0.f, 0.f, "%.0f");
+			ImGui::SameLine();
+			bChanged |= Drag_Float("X 반지름", d.fMarkRadius, fFont * 3.f);
+			std::optional<size_t> optRemoveLine;
+			for (size_t i = 0; i < d.vecLines.size(); ++i)
+			{
+				Shared::TETHER_LINE& tLine = d.vecLines[i];
+				ImGui::PushID(static_cast<int32>(2000 + i));
+				ImGui::Text("줄기 %u", static_cast<uint32>(i));
+				ImGui::SameLine();
+				bChanged |= Drag_Float("각도", tLine.fAngleDeg, fFont * 3.f);
+				ImGui::SetItemTooltip("0 = 오른쪽, 90 = 위 (화면)");
+				ImGui::SameLine();
+				bChanged |= Drag_Float("X 거리", tLine.fMarkDist, fFont * 3.f);
+				ImGui::SameLine();
+				bChanged |= Drag_Float("그릴 길이", tLine.fLength, fFont * 3.f);
+				ImGui::SetItemTooltip("0 = 그림 길이 그대로");
+				ImGui::SameLine();
+				ImGui::BeginDisabled(d.vecLines.size() <= 1);
+				if (ImGui::SmallButton("지우기"))
+					optRemoveLine = i;
+				ImGui::EndDisabled();
+				ImGui::PopID();
+			}
+			if (optRemoveLine)
+			{
+				d.vecLines.erase(d.vecLines.begin() + static_cast<ptrdiff_t>(*optRemoveLine));
+				bChanged = true;
+			}
+			ImGui::BeginDisabled(d.vecLines.size() >= Shared::TETHER_MAX_LINES);
+			if (ImGui::Button("줄기 추가"))
+			{
+				d.vecLines.push_back(Shared::TETHER_LINE{ 90.f, 200.f, 0.f });
+				bChanged = true;
+			}
+			ImGui::EndDisabled();
+
+			bChanged |= Combo_String("보스 줄기 이펙트", d.strLineEffect, vecTetherEffects, true, fFont * 8.f);
+			ImGui::SetItemTooltip("뻗기 → 반복(next), 끊기면 stopEffect. 피벗 Left 로 각도대로 돌림. 비우면 색 선");
+			ImGui::SameLine();
+			bChanged |= Combo_String("플레이어 줄기", d.strTetherEffect, vecTetherEffects, true, fFont * 8.f);
+			ImGui::SetItemTooltip("고정점에서 플레이어까지 늘림 (피벗 Left). 비우면 색 선");
+			ImGui::SameLine();
+			bChanged |= Combo_String("쉴드", d.strShieldEffect, vecTetherEffects, true, fFont * 8.f);
+
+			d.iCycles	= (std::max)(d.iCycles, 1u);
+			d.iCycleMs	= (std::max)(d.iCycleMs, 1u);
+			if (d.iJudgeMs >= d.iCycleMs)
+				d.iJudgeMs = d.iCycleMs - 1;
 		}
 
 		if (bChanged)

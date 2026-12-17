@@ -38,6 +38,9 @@ private:
 		std::string			strLoadedImg;			// 읽은 이름 (바뀌면 다시 읽음)
 		std::string			strError;
 		float				fBottomY{ 0.f };		// 모든 프레임의 그림 아래 끝 (캔버스 y). Bottom 피벗용
+		float				fLeftX{ 0.f };			// 모든 프레임의 그림 왼쪽 끝 (캔버스 x). Left 피벗용
+		float				fMidY{ 0.f };			// 모든 프레임의 그림 세로 가운데 (캔버스 y). Left 피벗용
+		bool				bHasBounds{ false };
 	};
 
 	// 이펙트 하나의 미리보기 그림 두 장. 묶음(parts·next)을 그리려고 ID 마다 들고, 그림 이름·피벗 기준이 바뀌면 다시 읽는다

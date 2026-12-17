@@ -37,6 +37,14 @@ namespace
 	constexpr float		TRACK_INNER_RATIO	= 0.45f;		/* 추적 장판의 안쪽 원 크기 (바깥 원 대비). 안쪽이 다 차면 위치 고정 */
 	constexpr uint32	EFFECT_TREE_DEPTH	= 8;			/* 묶음 이펙트(parts·next)를 따라가는 최대 깊이. 표는 고리를 거부하지만 한 번 더 막음 */
 	constexpr float		BOSS_TURN_DISTANCE	= 15.f;			/* 가장 가까운 플레이어가 이만큼 넘어가야 보스가 돌아봄 (떨림 방지) */
+	constexpr float		JUDGE_FLASH_SEC		= 0.6f;			/* 줄기 끊기 판정(전멸기) 화면 번쩍임이 사라지는 시간 */
+
+	/* 이펙트 키 (EFFECT_ARGS::iKey) : 위쪽 비트 = 종류, 아래 = 번호. 서버 상태를 따라가는 이펙트를 다시 찾을 때 */
+	constexpr uint64_t	KEY_PICKUP			= 1ull << 40;	/* + 줍기 물체 ID (떠 있는 동안의 visual) */
+	constexpr uint64_t	KEY_LINE			= 2ull << 40;	/* + 보스 줄기 번호 */
+	constexpr uint64_t	KEY_TETHER			= 3ull << 40;	/* + 슬롯 (플레이어 줄기) */
+	constexpr uint64_t	KEY_SHIELD			= 4ull << 40;	/* + 슬롯 */
+	constexpr uint64_t	KEY_GROGGY			= 5ull << 40;	/* 그로기 동안 보스 몸 */
 
 	constexpr float		BOSS_MOVE_SPEED		= 60.f;			/* 이보다 빠르면 움직이는 중 (픽셀/초) */
 	constexpr float		BOSS_STOP_SPEED		= 20.f;			/* 이보다 느리면 멈춤 (사이 값은 그대로 : 떨림 방지) */
@@ -446,6 +454,38 @@ void CPiuArena::Ready_PiuVisual()
 					pSet->vPivot.y = fBottom;
 			}
 		}
+		/* 한쪽으로 뻗는 줄기 : 모든 프레임 그림의 왼쪽 끝 · 세로 가운데를 점에 (돌리기·늘리기 기준이 뻗기 시작하는 끝) */
+		if (tDesc.ePivot == Shared::EFFECT_PIVOT::Left)
+		{
+			for (SPRITE_SET* pSet : { &tKind.tNormal, &tKind.tAdd })
+			{
+				if (nullptr == pSet->pSheet) continue;
+				float fLeft = FLT_MAX, fTop = FLT_MAX, fBottom = -FLT_MAX;
+				for (uint32 i = 0; i < pSet->pSheet->Get_FrameCnt(); ++i)
+					if (const SPRITE_FRAME* pFrame = pSet->pSheet->Get_Frame(i))
+					{
+						fLeft	= (std::min)(fLeft, pFrame->vOffset.x);
+						fTop	= (std::min)(fTop, pFrame->vOffset.y);
+						fBottom	= (std::max)(fBottom, pFrame->vOffset.y + pFrame->vSize.y);
+					}
+				if (fLeft != FLT_MAX)
+					pSet->vPivot = Float2(fLeft, (fTop + fBottom) * 0.5f);
+			}
+		}
+		/* 가로 길이 (EFFECT_ARGS::fLength 로 늘릴 때) : 모든 프레임 그림의 왼쪽 끝 ~ 오른쪽 끝 */
+		for (const SPRITE_SET* pSet : { &tKind.tNormal, &tKind.tAdd })
+		{
+			if (nullptr == pSet->pSheet) continue;
+			float fLeft = FLT_MAX, fRight = -FLT_MAX;
+			for (uint32 i = 0; i < pSet->pSheet->Get_FrameCnt(); ++i)
+				if (const SPRITE_FRAME* pFrame = pSet->pSheet->Get_Frame(i))
+				{
+					fLeft	= (std::min)(fLeft, pFrame->vOffset.x);
+					fRight	= (std::max)(fRight, pFrame->vOffset.x + pFrame->vSize.x);
+				}
+			if (fLeft != FLT_MAX)
+				tKind.fSpanLength = (std::max)(tKind.fSpanLength, fRight - fLeft);
+		}
 		/* 그림이 없어도 조각·이어 틀 것만 있는 묶음 이펙트는 둔다 (그리지 않고 조각만 틂) */
 		/* 앞쪽 끝 길이 : 모든 프레임 네 모서리를 앞쪽 방향(캔버스는 y 아래가 + 라 sin 을 뒤집음)으로 내린 것 중 가장 먼 것 */
 		{
@@ -597,10 +637,11 @@ bool CPiuArena::Is_BossUntargetable() const
 
 void CPiuArena::Spawn_Effect(const string& strEffectId, const Shared::VEC2& vPos, float fHeight)
 {
-	Spawn_EffectTree(strEffectId, vPos, fHeight, Float2(0.f, 0.f), 1.f, false, 0);
+	Spawn_EffectTree(strEffectId, vPos, fHeight, Float2(0.f, 0.f), 1.f, false, 0, EFFECT_ARGS{});
 }
 
-void CPiuArena::Spawn_EffectTree(const string& strEffectId, const Shared::VEC2& vPos, float fHeight, const Float2& vOffset, float fScale, bool isParentFlip, uint32 iDepth)
+void CPiuArena::Spawn_EffectTree(const string& strEffectId, const Shared::VEC2& vPos, float fHeight, const Float2& vOffset, float fScale, bool isParentFlip, uint32 iDepth,
+	const EFFECT_ARGS& tArgs)
 {
 	if (strEffectId.empty() || iDepth > EFFECT_TREE_DEPTH) return;
 	const auto iter = m_umapEffects.find(strEffectId);
@@ -610,9 +651,9 @@ void CPiuArena::Spawn_EffectTree(const string& strEffectId, const Shared::VEC2& 
 	const bool					isFlip	= isParentFlip || (tDesc.isFlipWithBoss && m_isBossFacingLeft);
 
 	if (tKind.iFrameCnt > 0)
-		m_vecEffects.push_back(EFFECT_VIEW{ &tKind, vPos, fHeight, 0.f, isFlip, vOffset, fScale, iDepth });
+		m_vecEffects.push_back(EFFECT_VIEW{ &tKind, vPos, fHeight, 0.f, isFlip, vOffset, fScale, iDepth, tArgs });
 	else if (!tDesc.strNextId.empty())
-		Spawn_EffectTree(tDesc.strNextId, vPos, fHeight, vOffset, fScale, isFlip, iDepth + 1);	/* 그릴 게 없으면 바로 다음 */
+		Spawn_EffectTree(tDesc.strNextId, vPos, fHeight, vOffset, fScale, isFlip, iDepth + 1, tArgs);	/* 그릴 게 없으면 바로 다음 */
 
 	/* 조각 : 오프셋은 부모 크기를 따르고, 부모가 뒤집혔으면 좌우가 바뀜 */
 	for (const Shared::EFFECT_PART& tPart : tDesc.vecParts)
@@ -620,28 +661,33 @@ void CPiuArena::Spawn_EffectTree(const string& strEffectId, const Shared::VEC2& 
 		const Float2	vPartOffset	= Float2(vOffset.x + (isFlip ? -tPart.vOffset.fX : tPart.vOffset.fX) * fScale, vOffset.y + tPart.vOffset.fY * fScale);
 		const float		fPartScale	= fScale * tPart.fScale;
 		if (0 == tPart.iDelayMs)
-			Spawn_EffectTree(tPart.strEffectId, vPos, fHeight, vPartOffset, fPartScale, isFlip, iDepth + 1);
+			Spawn_EffectTree(tPart.strEffectId, vPos, fHeight, vPartOffset, fPartScale, isFlip, iDepth + 1, tArgs);
 		else
-			m_vecPendingEffects.push_back(EFFECT_PENDING{ tPart.strEffectId, vPos, fHeight, vPartOffset, fPartScale, isFlip, tPart.iDelayMs * 0.001f, iDepth + 1 });
+			m_vecPendingEffects.push_back(EFFECT_PENDING{ tPart.strEffectId, vPos, fHeight, vPartOffset, fPartScale, isFlip, tPart.iDelayMs * 0.001f, iDepth + 1, tArgs });
 	}
 }
 
 void CPiuArena::Update_Effects(float DT)
 {
+	/* 꺼지며 거꾸로 재생하는 것은 시간이 줄어듦 */
 	for (EFFECT_VIEW& tEffect : m_vecEffects)
-		tEffect.fAge += DT;
+		tEffect.fAge += tEffect.isReversing ? -DT : DT;
 
 	/* 끝난 것 지우고, 이어 틀 것(next)을 같은 자리에서. 지우는 중에 넣지 않게 모아 둠 */
+	/* 반복(loop)·멈춰 남음(hold)은 시간으로 끝나지 않음 : 지우는 쪽(Stop_Effects)이 따로 있음 */
 	vector<EFFECT_VIEW> vecFinished;
 	std::erase_if(m_vecEffects, [&vecFinished](const EFFECT_VIEW& tEffect)
 	{
-		const bool isEnd = !tEffect.pKind->pDesc->isLoop && tEffect.fAge * tEffect.pKind->pDesc->fFps >= static_cast<float>(tEffect.pKind->iFrameCnt);
-		if (isEnd && !tEffect.pKind->pDesc->strNextId.empty())
+		const Shared::EFFECT_DESC& tDesc = *tEffect.pKind->pDesc;
+		if (tEffect.isReversing)			return tEffect.fAge <= 0.f;
+		if (tDesc.isLoop || tDesc.isHold)	return false;
+		const bool isEnd = tEffect.fAge * tDesc.fFps >= static_cast<float>(tEffect.pKind->iFrameCnt);
+		if (isEnd && !tDesc.strNextId.empty())
 			vecFinished.push_back(tEffect);
 		return isEnd;
 	});
 	for (const EFFECT_VIEW& tEffect : vecFinished)
-		Spawn_EffectTree(tEffect.pKind->pDesc->strNextId, tEffect.vPos, tEffect.fHeight, tEffect.vOffset, tEffect.fScale, tEffect.isFlip, tEffect.iDepth + 1);
+		Spawn_EffectTree(tEffect.pKind->pDesc->strNextId, tEffect.vPos, tEffect.fHeight, tEffect.vOffset, tEffect.fScale, tEffect.isFlip, tEffect.iDepth + 1, tEffect.tArgs);
 
 	/* 늦게 틀 조각 */
 	vector<EFFECT_PENDING> vecReady;
@@ -653,13 +699,66 @@ void CPiuArena::Update_Effects(float DT)
 		return true;
 	});
 	for (const EFFECT_PENDING& tPending : vecReady)
-		Spawn_EffectTree(tPending.strEffectId, tPending.vPos, tPending.fHeight, tPending.vOffset, tPending.fScale, tPending.isFlip, tPending.iDepth);
+		Spawn_EffectTree(tPending.strEffectId, tPending.vPos, tPending.fHeight, tPending.vOffset, tPending.fScale, tPending.isFlip, tPending.iDepth, tPending.tArgs);
+}
+
+void CPiuArena::Set_EffectPose(uint64_t iKey, const Shared::VEC2& vPos, float fHeight, float fRotRad, float fLength, float fAlpha)
+{
+	if (0 == iKey) return;
+	for (EFFECT_VIEW& tEffect : m_vecEffects)
+	{
+		if (tEffect.tArgs.iKey != iKey) continue;
+		tEffect.vPos			= vPos;
+		tEffect.fHeight			= fHeight;
+		tEffect.tArgs.fRotRad	= fRotRad;
+		tEffect.tArgs.fLength	= fLength;
+		tEffect.fAlpha			= fAlpha;
+	}
+	for (EFFECT_PENDING& tPending : m_vecPendingEffects)
+	{
+		if (tPending.tArgs.iKey != iKey) continue;
+		tPending.vPos			= vPos;
+		tPending.fHeight		= fHeight;
+		tPending.tArgs.fRotRad	= fRotRad;
+		tPending.tArgs.fLength	= fLength;
+	}
+}
+
+void CPiuArena::Stop_Effects(uint64_t iKey)
+{
+	if (0 == iKey) return;
+	std::erase_if(m_vecPendingEffects, [iKey](const EFFECT_PENDING& tPending) { return tPending.tArgs.iKey == iKey; });
+
+	/* 꺼질 때 : Reverse 는 지금 프레임에서 거꾸로 재생하고 사라짐, Cut 은 바로. stopEffect 는 같은 자리·각도·길이로 한 번 */
+	vector<EFFECT_VIEW> vecStopped;
+	for (EFFECT_VIEW& tEffect : m_vecEffects)
+	{
+		if (tEffect.tArgs.iKey != iKey) continue;
+		const EFFECT_KIND& tKind = *tEffect.pKind;
+		if (!tKind.pDesc->strStopId.empty())
+			vecStopped.push_back(tEffect);
+		if (tKind.pDesc->eStop == Shared::EFFECT_STOP::Reverse && tKind.iFrameCnt > 0)
+		{
+			const uint32 iFrame		= (std::min)(Get_EffectFrame(tKind, tEffect.fAge), tKind.iFrameCnt - 1);
+			tEffect.fAge			= (iFrame + 0.999f) / tKind.pDesc->fFps;
+			tEffect.isReversing		= true;
+			tEffect.tArgs.iKey		= 0;		/* 더는 키로 옮기거나 끄지 않음 */
+		}
+	}
+	std::erase_if(m_vecEffects, [iKey](const EFFECT_VIEW& tEffect) { return tEffect.tArgs.iKey == iKey; });
+
+	for (const EFFECT_VIEW& tEffect : vecStopped)
+		Spawn_EffectTree(tEffect.pKind->pDesc->strStopId, tEffect.vPos, tEffect.fHeight, tEffect.vOffset, tEffect.fScale, tEffect.isFlip, tEffect.iDepth + 1,
+			EFFECT_ARGS{ 0, tEffect.tArgs.fRotRad, tEffect.tArgs.fLength });
 }
 
 uint32 CPiuArena::Get_EffectFrame(const EFFECT_KIND& tKind, float fAge) const
 {
-	const uint32 iFrame = static_cast<uint32>(fAge * tKind.pDesc->fFps);
-	return (tKind.pDesc->isLoop && tKind.iFrameCnt > 0) ? iFrame % tKind.iFrameCnt : iFrame;
+	const uint32 iFrame = static_cast<uint32>((std::max)(0.f, fAge) * tKind.pDesc->fFps);
+	if (tKind.iFrameCnt == 0)	return iFrame;
+	if (tKind.pDesc->isLoop)	return iFrame % tKind.iFrameCnt;
+	if (tKind.pDesc->isHold)	return (std::min)(iFrame, tKind.iFrameCnt - 1);		/* 마지막 프레임에 멈춰 남음 */
+	return iFrame;
 }
 
 HRESULT CPiuArena::Draw_Effect(const EFFECT_VIEW& tEffect, const Float2& vEnginePos, float fZ, float fAlpha, float fRotRad)
@@ -668,8 +767,13 @@ HRESULT CPiuArena::Draw_Effect(const EFFECT_VIEW& tEffect, const Float2& vEngine
 	const uint32		iFrame	= Get_EffectFrame(tKind, tEffect.fAge);
 	const float			fScale	= tKind.pDesc->fScale * tEffect.fScale;
 	const Float2		vPos	= Float2(vEnginePos.x + tEffect.vOffset.x, vEnginePos.y + tEffect.vOffset.y);
-	if (FAILED(Draw_Sprite(tKind.tNormal, iFrame, vPos, fZ, tEffect.isFlip, fAlpha, "Sprite", fScale, fRotRad)))			return E_FAIL;
-	return Draw_Sprite(tKind.tAdd, iFrame, vPos, fZ - 0.01f, tEffect.isFlip, fAlpha, "Sprite", fScale, fRotRad);
+	const float			fRot	= fRotRad + tEffect.tArgs.fRotRad;
+	/* 길이를 받았으면 그림 가로 길이를 그 길이로 (줄기). 피벗에서 늘어나므로 Left 피벗과 같이 씀 */
+	const float			fStretch = (tEffect.tArgs.fLength > 0.f && tKind.fSpanLength > 0.f) ? tEffect.tArgs.fLength / (tKind.fSpanLength * fScale) : 1.f;
+	const float			fA		= fAlpha * tEffect.fAlpha;
+	if (fA <= 0.f) return S_OK;
+	if (FAILED(Draw_Sprite(tKind.tNormal, iFrame, vPos, fZ, tEffect.isFlip, fA, "Sprite", fScale, fRot, fStretch)))			return E_FAIL;
+	return Draw_Sprite(tKind.tAdd, iFrame, vPos, fZ - 0.01f, tEffect.isFlip, fA, "Sprite", fScale, fRot, fStretch);
 }
 
 const CPiuArena::EFFECT_KIND* CPiuArena::Find_ProjectileEffect(const HAZARD_VIEW& tView) const
@@ -768,6 +872,7 @@ void CPiuArena::Update(float DT)
 	Update_Effects(DT);
 	Update_Hazards(DT);
 	Update_Pickups(DT);
+	Update_Tether(DT);
 	Update_Debuff(DT);
 	Update_BossHit();
 	Update_Hp(DT);
@@ -923,6 +1028,8 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 		const std::optional<PLAYER_VIEW> optSource = Get_SlotView(pPickup->iSourceSlot);
 		tView.vFrom			= optSource ? optSource->vPos : pPickup->vPos;
 		m_vecPickups.push_back(tView);
+		/* 떠 있는 동안의 그림 (visual) : 키로 켜 두고 자리는 Update_Pickups 가 옮김, 사라질 때 끔 (기둥은 거꾸로 들어감) */
+		Spawn_EffectTree(pCompiled->tData.strVisualId, pPickup->vPos, pCompiled->tData.fFloatHeight, Float2(0.f, 0.f), 1.f, false, 0, EFFECT_ARGS{ KEY_PICKUP + pPickup->iId });
 	}
 	else if (const auto* pTaken = std::get_if<Shared::PICKUP_TAKEN_EVENT>(&tEvent.data))
 	{
@@ -937,6 +1044,7 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 		for (const PICKUP_VIEW& tView : m_vecPickups)
 			if (tView.iId == pTaken->iId)
 				Spawn_Effect(tView.pPickup->tData.strEndEffectId, tView.vPos, tView.pPickup->tData.fFloatHeight);
+		Stop_Effects(KEY_PICKUP + pTaken->iId);
 		std::erase_if(m_vecPickups, [&](const PICKUP_VIEW& tView) { return tView.iId == pTaken->iId; });
 	}
 	else if (const auto* pExpired = std::get_if<Shared::PICKUP_EXPIRED_EVENT>(&tEvent.data))
@@ -948,7 +1056,10 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 			if (tView.pPickup->tData.iAbsorbFlightMs > 0)
 				tView.fAbsorbAge = 0.f;
 			else
+			{
 				Spawn_Effect(tView.pPickup->tData.strEndEffectId, tView.vPos, tView.pPickup->tData.fFloatHeight);
+				Stop_Effects(KEY_PICKUP + tView.iId);
+			}
 		}
 		std::erase_if(m_vecPickups, [&](const PICKUP_VIEW& tView) { return tView.iId == pExpired->iId && tView.fAbsorbAge < 0.f; });
 	}
@@ -972,6 +1083,17 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 		m_iMashTotal	= pDebuff->iMashCount;
 		m_iMashLeft		= pDebuff->iMashCount;
 		CPlayerState::Set_SpeedRatio(pDebuff->fSlowRatio);
+	}
+	else if (const auto* pTether = std::get_if<Shared::TETHER_STATE_EVENT>(&tEvent.data))
+	{
+		Apply_TetherState(*pTether);
+	}
+	else if (const auto* pJudged = std::get_if<Shared::TETHER_JUDGED_EVENT>(&tEvent.data))
+	{
+		/* 전멸기 : 화면이 번쩍이고, 쉴드가 없던 내 캐릭터는 즉사 (사망 처리가 없어 쓰러졌다가 다시 일어남) */
+		m_fJudgeFlash = 1.f;
+		if (iMySlot != Shared::INVALID_SLOT && 0 != (pJudged->iKilledMask & (1u << iMySlot)))
+			Apply_Damage(Get_Player().fMaxHp);
 	}
 	else if (const auto* pTeleport = std::get_if<Shared::BOSS_TELEPORTED_EVENT>(&tEvent.data))
 	{
@@ -1046,8 +1168,18 @@ void CPiuArena::Update_Boss(float DT)
 		if (m_iPrevBossState == 0xFFu)												Play_BossClips({ tLook.strAppearFirst, tLook.strIdle });
 		else if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Combat))	Play_BossClips({ tLook.strIdle });
 		else																		Play_BossClips({ tLook.strGroggy, tLook.strIdle });
+
+		/* 그로기 : 패턴이 끊긴 것 (PATTERN_ENDED 가 오지 않음) + 보스 몸 이펙트를 켜 둠 */
+		if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Groggy))
+		{
+			m_strBossPattern.clear();
+			Spawn_EffectTree(tLook.strGroggyEffect, m_vBossPos, 0.f, Float2(0.f, 0.f), 1.f, false, 0, EFFECT_ARGS{ KEY_GROGGY });
+		}
+		else
+			Stop_Effects(KEY_GROGGY);
 		m_iPrevBossState = m_iBossState;
 	}
+	Set_EffectPose(KEY_GROGGY, m_vBossPos, 0.f);
 
 	/* 그리는 위치 기준 속도 (움직임 클립, 바라보는 방향) */
 	if (DT > 0.f)
@@ -1172,14 +1304,134 @@ void CPiuArena::Update_Pickups(float DT)
 		if (tView.fAbsorbAge >= tView.pPickup->tData.iAbsorbFlightMs * 0.001f && tView.fAbsorbAge >= 0.f)
 			Spawn_Effect(tView.pPickup->tData.strEndEffectId, m_vBossPos, tView.pPickup->tData.fAbsorbToHeight);
 
-	/* 도착한 것, 서버 확정(TAKEN, EXPIRED)이 끝내 오지 않은 물체 정리 */
-	std::erase_if(m_vecPickups, [](const PICKUP_VIEW& tView)
+	/* 떠 있는 그림(visual)을 지금 자리로. 내게 안 보이는 물체는 투명 */
+	for (const PICKUP_VIEW& tView : m_vecPickups)
 	{
+		Shared::VEC2	vFloor{};
+		float			fHeight{ 0.f }, fAlpha{ 1.f };
+		Get_PickupPose(tView, vFloor, fHeight, fAlpha);
+		Set_EffectPose(KEY_PICKUP + tView.iId, vFloor, fHeight, 0.f, 0.f, Is_VisibleToMe(tView.iVisibleMask) ? fAlpha : 0.f);
+	}
+
+	/* 도착한 것, 서버 확정(TAKEN, EXPIRED)이 끝내 오지 않은 물체 정리 */
+	vector<uint32_t> vecGone;
+	std::erase_if(m_vecPickups, [&vecGone](const PICKUP_VIEW& tView)
+	{
+		bool isGone = false;
 		if (tView.fAbsorbAge >= 0.f)
-			return tView.fAbsorbAge >= tView.pPickup->tData.iAbsorbFlightMs * 0.001f;
-		const float fLifeSec = tView.pPickup->iLifeTicks * TICK_SEC;
-		return fLifeSec > 0.f && tView.fAge > fLifeSec + PICKUP_KEEP_SEC;
+			isGone = tView.fAbsorbAge >= tView.pPickup->tData.iAbsorbFlightMs * 0.001f;
+		else
+		{
+			const float fLifeSec = tView.pPickup->iLifeTicks * TICK_SEC;
+			isGone = fLifeSec > 0.f && tView.fAge > fLifeSec + PICKUP_KEEP_SEC;
+		}
+		if (isGone)
+			vecGone.push_back(tView.iId);
+		return isGone;
 	});
+	for (uint32_t iId : vecGone)
+		Stop_Effects(KEY_PICKUP + iId);
+}
+
+void CPiuArena::Get_PickupPose(const PICKUP_VIEW& tView, Shared::VEC2& vOutFloor, float& fOutHeight, float& fOutAlpha) const
+{
+	/* 위치 : 몸에서 떨어질 자리로 포물선 (spawn flight) → 떠 있음 → 못 주우면 보스에게 포물선 (absorb) */
+	const Shared::PICKUP_PRESET& tData = tView.pPickup->tData;
+	vOutFloor	= tView.vPos;
+	fOutHeight	= tData.fFloatHeight + (tData.fFloatHeight > 0.f ? std::sin(m_fTime * 4.f) * 4.f : 0.f);	/* 바닥에 선 물체(기둥)는 흔들지 않음 */
+	const float fSpawnSec = tData.iSpawnFlightMs * 0.001f;
+	if (tView.fAbsorbAge >= 0.f)
+	{
+		const float fT = std::clamp(tView.fAbsorbAge / (std::max)(0.001f, tData.iAbsorbFlightMs * 0.001f), 0.f, 1.f);
+		vOutFloor	= tView.vPos + (m_vBossPos - tView.vPos) * fT;
+		fOutHeight	= tData.fFloatHeight + (tData.fAbsorbToHeight - tData.fFloatHeight) * fT + tData.fAbsorbArc * 4.f * fT * (1.f - fT);
+	}
+	else if (tView.fAge < fSpawnSec)
+	{
+		const float fT = tView.fAge / fSpawnSec;
+		vOutFloor	= tView.vFrom + (tView.vPos - tView.vFrom) * fT;
+		fOutHeight	= tData.fSpawnFromHeight + (tData.fFloatHeight - tData.fSpawnFromHeight) * fT + tData.fSpawnArc * 4.f * fT * (1.f - fT);
+	}
+
+	/* 수명 마지막 1초는 깜빡임 */
+	fOutAlpha = 1.f;
+	const float fLifeSec = tView.pPickup->iLifeTicks * TICK_SEC;
+	if (fLifeSec > 0.f && tView.fAge > fLifeSec - 1.f && tView.fAbsorbAge < 0.f)
+		fOutAlpha = std::sin(m_fTime * 25.f) > 0.f ? 1.f : 0.35f;
+}
+
+void CPiuArena::Apply_TetherState(const Shared::TETHER_STATE_EVENT& tState)
+{
+	if (!m_optBundle->tBossFile.optTetherTrial) return;
+	const Shared::TETHER_TRIAL_DATA& tData = *m_optBundle->tBossFile.optTetherTrial;
+
+	/* 보스 줄기 : 원점(보스 몸)에서 각도대로 뻗음. 바닥 점은 보스 발밑(시작할 때 자리)이라 플레이어가 앞에 그려짐 */
+	const uint8_t		iNewLines	= tState.isActive ? tState.iLineMask : 0;
+	const Shared::VEC2	vBossFloor	{ tState.vOrigin.fX - tData.vOrigin.fX, tState.vOrigin.fY + tData.vOrigin.fY };
+	for (size_t i = 0; i < tData.vecLines.size(); ++i)
+	{
+		const uint8_t iBit = static_cast<uint8_t>(1u << i);
+		if ((iNewLines & iBit) && !(m_iLineFxMask & iBit))
+			Spawn_EffectTree(tData.strLineEffect, vBossFloor, tData.vOrigin.fY, Float2(tData.vOrigin.fX, 0.f), 1.f, false, 0,
+				EFFECT_ARGS{ KEY_LINE + i, XMConvertToRadians(tData.vecLines[i].fAngleDeg), tData.vecLines[i].fLength });
+		else if (!(iNewLines & iBit) && (m_iLineFxMask & iBit))
+			Stop_Effects(KEY_LINE + i);		/* 끊김 : stopEffect (빨려 들어감) */
+	}
+	m_iLineFxMask = iNewLines;
+
+	/* 플레이어 줄기·쉴드 : 켜고 끄기만. 자리는 Update_Tether */
+	const uint8_t iOldTether	= m_tTether.isActive ? m_tTether.iTetherMask : 0;
+	const uint8_t iNewTether	= tState.isActive ? tState.iTetherMask : 0;
+	const uint8_t iOldShield	= m_tTether.isActive ? m_tTether.iShieldMask : 0;
+	const uint8_t iNewShield	= tState.isActive ? tState.iShieldMask : 0;
+	for (uint8_t iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+	{
+		const uint8_t iBit = static_cast<uint8_t>(1u << iSlot);
+		if ((iNewTether & iBit) && !(iOldTether & iBit))
+			Spawn_EffectTree(tData.strTetherEffect, Shared::VEC2{}, 0.f, Float2(0.f, 0.f), 1.f, false, 0, EFFECT_ARGS{ KEY_TETHER + iSlot });
+		else if (!(iNewTether & iBit) && (iOldTether & iBit))
+			Stop_Effects(KEY_TETHER + iSlot);
+		if ((iNewShield & iBit) && !(iOldShield & iBit))
+			Spawn_EffectTree(tData.strShieldEffect, Shared::VEC2{}, 0.f, Float2(0.f, 0.f), 1.f, false, 0, EFFECT_ARGS{ KEY_SHIELD + iSlot });
+		else if (!(iNewShield & iBit) && (iOldShield & iBit))
+			Stop_Effects(KEY_SHIELD + iSlot);
+	}
+	m_tTether = tState;
+	Update_Tether(0.f);		/* 켠 것을 바로 제자리로 (첫 프레임이 원점에 그려지지 않게) */
+}
+
+void CPiuArena::Update_Tether(float DT)
+{
+	m_fJudgeFlash = (std::max)(0.f, m_fJudgeFlash - DT / JUDGE_FLASH_SEC);
+	if (!m_tTether.isActive || !m_optBundle->tBossFile.optTetherTrial) return;
+	const Shared::TETHER_TRIAL_DATA& tData = *m_optBundle->tBossFile.optTetherTrial;
+
+	for (uint8_t iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+	{
+		Shared::VEC2 vPoint{}, vFloor{};
+		if (!Get_SlotScreenPoint(iSlot, vPoint, vFloor)) continue;
+		const uint8_t iBit = static_cast<uint8_t>(1u << iSlot);
+
+		/* 고정점에서 플레이어(몸통 아래 끝 = 발밑 + 높이)까지 늘림. 바닥 점은 플레이어 깊이 (앞뒤를 플레이어와 맞춤) */
+		if ((m_tTether.iTetherMask & iBit) && m_tTether.iAnchor < tData.vecAnchors.size())
+		{
+			const Shared::VEC2	vAnchor	= tData.vecAnchors[m_tTether.iAnchor];
+			const Shared::VEC2	vDiff	= vPoint - vAnchor;
+			const float			fLength	= std::sqrt(vDiff.Dot(vDiff));
+			Set_EffectPose(KEY_TETHER + iSlot, Shared::VEC2{ vAnchor.fX, vFloor.fY }, vFloor.fY - vAnchor.fY, std::atan2(-vDiff.fY, vDiff.fX), fLength);
+		}
+		if (m_tTether.iShieldMask & iBit)
+			Set_EffectPose(KEY_SHIELD + iSlot, vFloor, vFloor.fY - vPoint.fY);
+	}
+}
+
+bool CPiuArena::Get_SlotScreenPoint(uint8_t iSlot, Shared::VEC2& vOutPoint, Shared::VEC2& vOutFloor) const
+{
+	const std::optional<PLAYER_VIEW> optView = Get_SlotView(iSlot);
+	if (!optView) return false;
+	vOutFloor = optView->vPos;
+	vOutPoint = Shared::To_ScreenPlane(optView->vPos, optView->fHeight);
+	return true;
 }
 
 void CPiuArena::Update_Debuff(float DT)
@@ -1281,6 +1533,11 @@ void CPiuArena::Reset_Room()
 {
 	m_vecHazards.clear();
 	m_vecPickups.clear();
+	m_vecEffects.clear();
+	m_vecPendingEffects.clear();
+	m_tTether		= {};
+	m_iLineFxMask	= 0;
+	m_fJudgeFlash	= 0.f;
 	m_iGauge		= 0;
 	m_fDebuffLeft	= 0.f;
 	m_fReviveLeft	= 0.f;
@@ -1615,14 +1872,14 @@ HRESULT CPiuArena::Render_FloorFx()
 	return S_OK;
 }
 
-HRESULT CPiuArena::Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass, float fScale, float fRotRad)
+HRESULT CPiuArena::Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass, float fScale, float fRotRad, float fStretch)
 {
 	const SPRITE_FRAME* pFrame = tSet.pSheet ? tSet.pSheet->Get_Frame(iFrame) : nullptr;
 	if (nullptr == pFrame) return S_OK;		/* 빈 프레임 */
 
 	/* 주인(발밑) 행렬 : 좌우 반전은 x 배율 -1 (CCharacter::Move와 같은 방식, 셰이더는 NONCULL) */
 	Float4x4 matOwner{};
-	XMStoreFloat4x4(&matOwner, XMMatrixScaling(isFlip ? -fScale : fScale, fScale, 1.f) * XMMatrixRotationZ(fRotRad) * XMMatrixTranslation(vEnginePos.x, vEnginePos.y, fZ));
+	XMStoreFloat4x4(&matOwner, XMMatrixScaling((isFlip ? -fScale : fScale) * fStretch, fScale, 1.f) * XMMatrixRotationZ(fRotRad) * XMMatrixTranslation(vEnginePos.x, vEnginePos.y, fZ));
 	const Float4x4 matFrame = tSet.pSheet->Get_FrameWorld(*pFrame, matOwner, tSet.vPivot);
 
 	return Draw_Fx(XMLoadFloat4x4(&matFrame), tSet.isAdditive ? "SpriteAdd" : pPass, Float4(1.f, 1.f, 1.f, fAlpha), Float4(0.f, 0.f, 0.f, 1.f),
@@ -1654,46 +1911,21 @@ HRESULT CPiuArena::Render_ObjectFx()
 		if (FAILED(Draw_Effect(tEffect, Float2(vBase.x, vBase.y + tEffect.fHeight), RoomView::Depth_Z(tEffect.vPos.fY) - 0.05f, 1.f)))	return E_FAIL;
 	}
 
-	/* 구슬 : 공중에 뜬 분홍 구슬 (원작 "생명구슬"). 빛(더하기) -> 몸통 -> 반짝임 */
+	/* 구슬 : 줍기 프리셋의 visual 이펙트가 있으면 그 그림이 위 이펙트로 그려짐 (키로 켜 둠, Update_Pickups 가 옮김) */
+	/* 없으면 계산한 구슬 : 빛(더하기) -> 몸통 -> 반짝임. 분홍 = 생명구슬, 금색 = 베리어 */
 	for (const PICKUP_VIEW& tView : m_vecPickups)
 	{
 		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
+		if (m_umapEffects.contains(tView.pPickup->tData.strVisualId)) continue;
 
-		/* 위치 : 몸에서 떨어질 자리로 포물선 (spawn flight) → 떠 있음 → 못 주우면 보스에게 포물선 (absorb) */
-		const Shared::PICKUP_PRESET& tData = tView.pPickup->tData;
-		Shared::VEC2	vFloor	= tView.vPos;
-		float			fHeight	= tData.fFloatHeight + std::sin(m_fTime * 4.f) * 4.f;
-		const float		fSpawnSec	= tData.iSpawnFlightMs * 0.001f;
-		if (tView.fAbsorbAge >= 0.f)
-		{
-			const float fT = std::clamp(tView.fAbsorbAge / (std::max)(0.001f, tData.iAbsorbFlightMs * 0.001f), 0.f, 1.f);
-			vFloor	= tView.vPos + (m_vBossPos - tView.vPos) * fT;
-			fHeight	= tData.fFloatHeight + (tData.fAbsorbToHeight - tData.fFloatHeight) * fT + tData.fAbsorbArc * 4.f * fT * (1.f - fT);
-		}
-		else if (tView.fAge < fSpawnSec)
-		{
-			const float fT = tView.fAge / fSpawnSec;
-			vFloor	= tView.vFrom + (tView.vPos - tView.vFrom) * fT;
-			fHeight	= tData.fSpawnFromHeight + (tData.fFloatHeight - tData.fSpawnFromHeight) * fT + tData.fSpawnArc * 4.f * fT * (1.f - fT);
-		}
-
-		/* 수명 마지막 1초는 깜빡임 */
-		float fAlpha = 1.f;
-		const float fLifeSec = tView.pPickup->iLifeTicks * TICK_SEC;
-		if (fLifeSec > 0.f && tView.fAge > fLifeSec - 1.f && tView.fAbsorbAge < 0.f)
-			fAlpha = std::sin(m_fTime * 25.f) > 0.f ? 1.f : 0.35f;
-
+		Shared::VEC2	vFloor{};
+		float			fHeight{ 0.f }, fAlpha{ 1.f };
+		Get_PickupPose(tView, vFloor, fHeight, fAlpha);
 		const Float2	vEngine		= RoomView::To_Engine(vFloor);
 		const float		fZ			= RoomView::Depth_Z(vFloor.fY) - 0.01f;
-
-		/* 줍기 프리셋의 visual 이펙트(반복)가 있으면 그 그림, 없으면 계산한 분홍 구슬 */
-		const auto iterOrb = m_umapEffects.find(tView.pPickup->tData.strVisualId);
-		if (iterOrb != m_umapEffects.end())
-		{
-			const EFFECT_VIEW tOrb{ &iterOrb->second, vFloor, fHeight, tView.fAge, false };
-			if (FAILED(Draw_Effect(tOrb, Float2(vEngine.x, vEngine.y + fHeight), fZ, fAlpha)))	return E_FAIL;
-			continue;
-		}
+		const bool		isBarrier	= tView.pPickup->tData.eEffect == Shared::PICKUP_EFFECT::Barrier;
+		const Float4	vGlow		= isBarrier ? Float4(1.f, 0.75f, 0.1f, 0.55f * fAlpha) : Float4(1.f, 0.1f, 0.45f, 0.55f * fAlpha);
+		const Float4	vBody		= isBarrier ? Float4(1.f, 0.85f, 0.25f, fAlpha) : Float4(1.f, 0.15f, 0.5f, fAlpha);
 
 		const float		fPulse		= 1.f + 0.06f * std::sin(m_fTime * 6.f);
 		auto World = [&](float fRadius, float fX, float fY)
@@ -1701,8 +1933,8 @@ HRESULT CPiuArena::Render_ObjectFx()
 			return XMMatrixScaling(fRadius * 2.f, fRadius * 2.f, 1.f) * XMMatrixTranslation(vEngine.x + fX, vEngine.y + fHeight + fY, fZ);
 		};
 
-		if (FAILED(Draw_Fx(World(30.f * fPulse, 0.f, 0.f), "DiscAdd",   Float4(1.f, 0.1f, 0.45f, 0.55f * fAlpha), Float4(0.f, 1.f, 0.f, 1.f))))		return E_FAIL;
-		if (FAILED(Draw_Fx(World(14.f * fPulse, 0.f, 0.f), "DiscSolid", Float4(1.f, 0.15f, 0.5f, fAlpha), Float4(0.f, 0.25f, 0.45f, 0.85f))))		return E_FAIL;
+		if (FAILED(Draw_Fx(World(30.f * fPulse, 0.f, 0.f), "DiscAdd",   vGlow, Float4(0.f, 1.f, 0.f, 1.f))))									return E_FAIL;
+		if (FAILED(Draw_Fx(World(14.f * fPulse, 0.f, 0.f), "DiscSolid", vBody, Float4(0.f, 0.25f, 0.45f, 0.85f))))								return E_FAIL;
 		if (FAILED(Draw_Fx(World(5.f, -4.f, 4.f), "DiscAdd", Float4(1.f, 0.85f, 0.95f, 0.8f * fAlpha), Float4(0.f, 1.f, 0.f, 1.f))))				return E_FAIL;
 	}
 
@@ -1953,6 +2185,60 @@ void CPiuArena::Render_Objects(CShapeDrawer& tDraw)
 		tDraw.Diamond(vPos, vDir, 18.f, 6.f, fZ - 0.01f, RGBA(1.f, 0.6f, 0.8f, 1.f));
 	}
 
+	/* 줄기 끊기 : 남은 보스 줄기의 X. 플레이어 줄기가 X 를 지나는 동안 둘레에 어두운 원 (판정 순간에 닿아 있으면 끊김. 원작 안내) */
+	/* 줄기 그림(이펙트 표)이 없으면 색 선으로 */
+	if (m_tTether.isActive && m_optBundle->tBossFile.optTetherTrial)
+	{
+		const Shared::TETHER_TRIAL_DATA&	tData		= *m_optBundle->tBossFile.optTetherTrial;
+		const float							fBossFloorY	= m_tTether.vOrigin.fY + tData.vOrigin.fY;
+		const float							fZ			= RoomView::Depth_Z(fBossFloorY) - 0.06f;		/* 보스 줄기 그림(-0.05) 앞 */
+		const Float2						vOrigin		= RoomView::To_Engine(m_tTether.vOrigin);			/* 화면 평면 점은 높이가 이미 들어 있음 */
+		const bool							hasAnchor	= m_tTether.iAnchor < tData.vecAnchors.size();
+		auto Line = [&](const Float2& a, const Float2& b, float fWidth, float fLineZ, const Float4& vColor)
+		{
+			const float fLen = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+			if (fLen <= 0.f) return;
+			const Float2 vSide(-(b.y - a.y) / fLen * fWidth * 0.5f, (b.x - a.x) / fLen * fWidth * 0.5f);
+			tDraw.Quad(Float2(a.x + vSide.x, a.y + vSide.y), Float2(b.x + vSide.x, b.y + vSide.y), Float2(b.x - vSide.x, b.y - vSide.y), Float2(a.x - vSide.x, a.y - vSide.y), fLineZ, vColor);
+		};
+
+		/* 플레이어 줄기 (지금 화면 위치) */
+		array<std::optional<Shared::VEC2>, Shared::MAX_PLAYERS> arrPoints{};
+		for (uint8_t iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+		{
+			Shared::VEC2 vPoint{}, vFloor{};
+			if (0 != (m_tTether.iTetherMask & (1u << iSlot)) && Get_SlotScreenPoint(iSlot, vPoint, vFloor))
+				arrPoints[iSlot] = vPoint;
+			if (arrPoints[iSlot] && hasAnchor && !m_umapEffects.contains(tData.strTetherEffect))
+				Line(RoomView::To_Engine(tData.vecAnchors[m_tTether.iAnchor]), RoomView::To_Engine(*arrPoints[iSlot]), 10.f, RoomView::Depth_Z(vFloor.fY) - 0.04f, RGBA(1.f, 0.45f, 0.1f, 0.9f));
+		}
+
+		for (size_t i = 0; i < tData.vecLines.size(); ++i)
+		{
+			if (0 == (m_tTether.iLineMask & (1u << i))) continue;
+			const Shared::VEC2	vMark	= Shared::Get_TetherMark(tData, m_tTether.vOrigin, i);
+			const Float2		vM		= RoomView::To_Engine(vMark);
+			if (!m_umapEffects.contains(tData.strLineEffect))
+			{
+				const float fLength = tData.vecLines[i].fLength > 0.f ? tData.vecLines[i].fLength : tData.vecLines[i].fMarkDist * 2.f;
+				const float fRad	= XMConvertToRadians(tData.vecLines[i].fAngleDeg);
+				Line(vOrigin, Float2(vOrigin.x + std::cos(fRad) * fLength, vOrigin.y + std::sin(fRad) * fLength), 14.f, fZ + 0.01f, RGBA(0.75f, 0.05f, 0.3f, 0.9f));
+			}
+
+			bool isTouched = false;
+			for (uint8_t iSlot = 0; iSlot < Shared::MAX_PLAYERS && hasAnchor; ++iSlot)
+				isTouched |= arrPoints[iSlot].has_value() && Shared::Is_TetherTouchingMark(tData.vecAnchors[m_tTether.iAnchor], *arrPoints[iSlot], vMark, tData.fMarkRadius);
+			if (isTouched)
+				tDraw.Circle(vM, tData.fMarkRadius * (1.1f + 0.05f * std::sin(m_fTime * 12.f)), fZ + 0.005f, RGBA(0.12f, 0.f, 0.05f, 0.75f));
+
+			/* X */
+			const float fArm = tData.fMarkRadius * 0.45f;
+			const Float4 vColor = isTouched ? RGBA(1.f, 0.9f, 0.95f, 1.f) : RGBA(1.f, 0.55f, 0.8f, 0.95f);
+			Line(Float2(vM.x - fArm, vM.y - fArm), Float2(vM.x + fArm, vM.y + fArm), 4.f, fZ, vColor);
+			Line(Float2(vM.x - fArm, vM.y + fArm), Float2(vM.x + fArm, vM.y - fArm), 4.f, fZ, vColor);
+		}
+	}
+
 	/* 머리 위 HP 막대 (나, 원격 플레이어) */
 	auto Draw_HeadBar = [&](const PLAYER_VIEW& tView, float fRatio)
 	{
@@ -1975,6 +2261,10 @@ void CPiuArena::Render_Hud(CShapeDrawer& tDraw)
 {
 	const float fHalfW = WINCX * 0.5f;
 	const float fHalfH = WINCY * 0.5f;
+
+	/* 전멸기 (줄기 끊기 판정) : 화면 전체가 하얗게 번쩍이고 사라짐 */
+	if (m_fJudgeFlash > 0.f)
+		tDraw.Rect(-fHalfW, -fHalfH, fHalfW, fHalfH, 0.f, RGBA(1.f, 0.97f, 0.95f, 0.85f * m_fJudgeFlash));
 
 	/* 보스 HP (위 가운데) + 기믹 게이지 칸 */
 	if (m_isBossShown)
