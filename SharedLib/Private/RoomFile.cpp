@@ -89,6 +89,7 @@ std::optional<BOSS_DATA> Build_BossData(const BOSS_FILE& tFile, const std::vecto
 	t.vFootSize			= tFile.vFootSize;
 	t.vecEntries		= tFile.vecEntries;
 	t.optPainGimmick	= tFile.optPainGimmick;
+	t.vecAmbientSpawns	= tFile.vecAmbientSpawns;
 	for (const PATTERN_DOC& tDoc : vecDocs)
 	{
 		std::optional<PATTERN_DATA> optPattern = Build_Pattern(tDoc, tContext, pOutError);
@@ -131,6 +132,9 @@ bool Validate_RoomBundle(const ROOM_BUNDLE& b, std::string* pOutError)
 		if (!Has_Effect(p.strVisualId))		return Fail("pickup visual effect not found. pickup: " + p.strId + " // effect: " + p.strVisualId);
 		if (!Has_Effect(p.strEndEffectId))	return Fail("pickup end effect not found. pickup: " + p.strId + " // effect: " + p.strEndEffectId);
 	}
+	for (const AMBIENT_SPAWN_DATA& a : b.tBossFile.vecAmbientSpawns)
+		if (!Has_Hazard(a.tSpawn.strPresetId))
+			return Fail("ambient spawn hazard not found. preset: " + a.tSpawn.strPresetId);
 	if (b.tBossFile.optPainGimmick)
 	{
 		const std::string& strOrb = b.tBossFile.optPainGimmick->strOrbPresetId;

@@ -165,6 +165,16 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 		}
 		pBoss->m_vecGimmicks.push_back(std::make_unique<CPainGimmick>(gimmick, iTickMs));
 	}
+	for (const AMBIENT_SPAWN_DATA& tAmbient : tData.vecAmbientSpawns)
+	{
+		if (pHazards == nullptr || pHazards->Find(tAmbient.tSpawn.strPresetId) == nullptr || tAmbient.iIntervalMinMs == 0 || tAmbient.iCount == 0)
+		{
+			if (pOutError)
+				*pOutError = "CBoss::Create Failed, ambient spawn invalid. boss id: " + tData.strId + " // preset: " + tAmbient.tSpawn.strPresetId;
+			return nullptr;
+		}
+		pBoss->m_vecGimmicks.push_back(std::make_unique<CAmbientSpawner>(tAmbient, iTickMs));
+	}
 
 	// 상태 목록
 	std::unique_ptr<CCombatState> pCombat = std::make_unique<CCombatState>();

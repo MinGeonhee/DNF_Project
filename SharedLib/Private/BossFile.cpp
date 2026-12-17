@@ -79,7 +79,16 @@ std::optional<BOSS_FILE> Load_BossFile(const std::filesystem::path& Path, std::s
 			const JSON& j = r.at("painGimmick");
 			PAIN_GIMMICK_DATA p{};
 			p.iFirstDelayMs		= j.at("firstDelayMs").get<uint32_t>();
-			p.iIntervalMs		= j.at("intervalMs").get<uint32_t>();
+			// 주기 : 숫자 하나 = 고정, [최소, 최대] = 매번 무작위
+			if (j.at("intervalMs").is_array())
+			{
+				p.iIntervalMs		= j.at("intervalMs").at(0).get<uint32_t>();
+				p.iIntervalMaxMs	= j.at("intervalMs").at(1).get<uint32_t>();
+				if (p.iIntervalMaxMs < p.iIntervalMs)
+					throw DATA_ERROR{ "pain gimmick intervalMs max < min" };
+			}
+			else
+				p.iIntervalMs		= j.at("intervalMs").get<uint32_t>();
 			p.fDrainPercent		= j.at("drainPercent").get<float>();
 			p.strOrbPresetId	= j.at("orbPickup").get<std::string>();
 			const VEC2 vScatter = Get_Vec2(j, "scatter");
@@ -91,6 +100,24 @@ std::optional<BOSS_FILE> Load_BossFile(const std::filesystem::path& Path, std::s
 			p.iMashCount		= j.at("mashCount").get<uint32_t>();
 			t.optPainGimmick = p;
 		}
+
+		if (r.contains("ambient"))
+			for (const JSON& j : r.at("ambient"))
+			{
+				AMBIENT_SPAWN_DATA a{};
+				a.tSpawn			= Read_SpawnJson(j.at("spawn"));
+				a.iFirstDelayMs		= j.value("firstDelayMs", 0u);
+				const JSON& tInterval = j.at("intervalMs");
+				a.iIntervalMinMs	= tInterval.is_array() ? tInterval.at(0).get<uint32_t>() : tInterval.get<uint32_t>();
+				a.iIntervalMaxMs	= tInterval.is_array() ? tInterval.at(1).get<uint32_t>() : a.iIntervalMinMs;
+				a.iCount			= j.value("count", 1u);
+				a.iStepMs			= j.value("stepMs", 0u);
+				a.vSourceStep		= Get_Vec2(j, "sourceStep");
+				a.vecSourceHeights	= j.value("sourceHeights", std::vector<float>{});
+				if (a.iIntervalMinMs == 0 || a.iIntervalMaxMs < a.iIntervalMinMs || a.iCount == 0)
+					throw DATA_ERROR{ "ambient interval/count invalid. preset: " + a.tSpawn.strPresetId };
+				t.vecAmbientSpawns.push_back(std::move(a));
+			}
 
 		if (r.contains("pickups"))
 			for (const JSON& j : r.at("pickups"))
@@ -104,6 +131,20 @@ std::optional<BOSS_FILE> Load_BossFile(const std::filesystem::path& Path, std::s
 				p.fFloatHeight	= j.value("floatHeight", 0.f);
 				p.strVisualId	= j.value("visual", std::string());
 				p.strEndEffectId = j.value("endEffect", std::string());
+				if (j.contains("flight"))
+				{
+					const JSON& f = j.at("flight");
+					p.iSpawnFlightMs	= f.value("ms", p.iSpawnFlightMs);
+					p.fSpawnFromHeight	= f.value("fromHeight", p.fSpawnFromHeight);
+					p.fSpawnArc			= f.value("arc", p.fSpawnArc);
+				}
+				if (j.contains("absorb"))
+				{
+					const JSON& f = j.at("absorb");
+					p.iAbsorbFlightMs	= f.value("ms", p.iAbsorbFlightMs);
+					p.fAbsorbToHeight	= f.value("toHeight", p.fAbsorbToHeight);
+					p.fAbsorbArc		= f.value("arc", p.fAbsorbArc);
+				}
 				t.vecPickups.push_back(std::move(p));
 			}
 
@@ -201,7 +242,8 @@ bool Save_BossFile(const std::filesystem::path& Path, const BOSS_FILE& t, std::s
 		const PAIN_GIMMICK_DATA& p = *t.optPainGimmick;
 		ORDERED_JSON j;
 		j["firstDelayMs"]	= p.iFirstDelayMs;
-		j["intervalMs"]		= p.iIntervalMs;
+		if (p.iIntervalMaxMs > p.iIntervalMs)	j["intervalMs"] = ORDERED_JSON::array({ p.iIntervalMs, p.iIntervalMaxMs });
+		else								j["intervalMs"] = p.iIntervalMs;
 		j["drainPercent"]	= p.fDrainPercent;
 		j["orbPickup"]		= p.strOrbPresetId;
 		j["scatter"]		= To_Json(VEC2{ p.fScatterMin, p.fScatterMax });
@@ -210,6 +252,26 @@ bool Save_BossFile(const std::filesystem::path& Path, const BOSS_FILE& t, std::s
 		j["debuffMs"]		= p.iDebuffMs;
 		j["mashCount"]		= p.iMashCount;
 		r["painGimmick"] = j;
+	}
+
+	if (!t.vecAmbientSpawns.empty())
+	{
+		r["ambient"] = ORDERED_JSON::array();
+		for (const AMBIENT_SPAWN_DATA& a : t.vecAmbientSpawns)
+		{
+			ORDERED_JSON j;
+			ORDERED_JSON tSpawn;
+			Write_SpawnJson(tSpawn, a.tSpawn);
+			j["spawn"] = tSpawn;
+			j["firstDelayMs"] = a.iFirstDelayMs;
+			if (a.iIntervalMaxMs > a.iIntervalMinMs)	j["intervalMs"] = ORDERED_JSON::array({ a.iIntervalMinMs, a.iIntervalMaxMs });
+			else									j["intervalMs"] = a.iIntervalMinMs;
+			j["count"] = a.iCount;
+			j["stepMs"] = a.iStepMs;
+			if (a.vSourceStep.fX != 0.f || a.vSourceStep.fY != 0.f)	j["sourceStep"] = To_Json(a.vSourceStep);
+			if (!a.vecSourceHeights.empty())						j["sourceHeights"] = a.vecSourceHeights;
+			r["ambient"].push_back(std::move(j));
+		}
 	}
 
 	r["pickups"] = ORDERED_JSON::array();
@@ -224,6 +286,9 @@ bool Save_BossFile(const std::filesystem::path& Path, const BOSS_FILE& t, std::s
 		j["floatHeight"]	= p.fFloatHeight;
 		j["visual"]			= p.strVisualId;
 		j["endEffect"]		= p.strEndEffectId;
+		j["flight"]			= ORDERED_JSON{ { "ms", p.iSpawnFlightMs }, { "fromHeight", p.fSpawnFromHeight }, { "arc", p.fSpawnArc } };
+		if (p.iAbsorbFlightMs > 0)
+			j["absorb"]		= ORDERED_JSON{ { "ms", p.iAbsorbFlightMs }, { "toHeight", p.fAbsorbToHeight }, { "arc", p.fAbsorbArc } };
 		r["pickups"].push_back(std::move(j));
 	}
 

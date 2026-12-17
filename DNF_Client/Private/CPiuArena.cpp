@@ -26,9 +26,6 @@ namespace
 {
 	constexpr float		TICK_SEC			= Shared::PIU_TICK_MS / 1000.f;
 	constexpr float		FADE_SEC			= 0.25f;		/* 끝난 장판, 취소된 장판이 사라지는 시간 */
-	constexpr float		PICKUP_FLIGHT_SEC	= 0.5f;			/* 구슬이 몸에서 튀어나와 바닥에 닿기까지 */
-	constexpr float		PICKUP_FROM_HEIGHT	= 60.f;			/* 구슬이 튀어나오는 높이 (몸통) */
-	constexpr float		PICKUP_ARC_HEIGHT	= 120.f;		/* 포물선 꼭대기 (더해지는 높이) */
 	constexpr float		PICKUP_KEEP_SEC		= 2.f;			/* 수명이 지나도 서버 확정(TAKEN/EXPIRED)을 기다리는 시간 */
 	constexpr float		SEND_INTERVAL		= 1.f / 30.f;	/* 내 위치를 보내는 간격 (방 틱과 같게) */
 	constexpr float		BOSS_FOLLOW_RATE	= 12.f;
@@ -450,6 +447,23 @@ void CPiuArena::Ready_PiuVisual()
 			}
 		}
 		/* 그림이 없어도 조각·이어 틀 것만 있는 묶음 이펙트는 둔다 (그리지 않고 조각만 틂) */
+		/* 앞쪽 끝 길이 : 모든 프레임 네 모서리를 앞쪽 방향(캔버스는 y 아래가 + 라 sin 을 뒤집음)으로 내린 것 중 가장 먼 것 */
+		{
+			const float fRad = XMConvertToRadians(tDesc.fForwardDeg);
+			const Float2 vDirCanvas(std::cos(fRad), -std::sin(fRad));
+			for (const SPRITE_SET* pSet : { &tKind.tNormal, &tKind.tAdd })
+			{
+				if (nullptr == pSet->pSheet) continue;
+				for (uint32 i = 0; i < pSet->pSheet->Get_FrameCnt(); ++i)
+				{
+					const SPRITE_FRAME* pFrame = pSet->pSheet->Get_Frame(i);
+					if (nullptr == pFrame) continue;
+					for (const Float2& vCorner : { Float2(pFrame->vOffset.x, pFrame->vOffset.y), Float2(pFrame->vOffset.x + pFrame->vSize.x, pFrame->vOffset.y),
+												   Float2(pFrame->vOffset.x, pFrame->vOffset.y + pFrame->vSize.y), Float2(pFrame->vOffset.x + pFrame->vSize.x, pFrame->vOffset.y + pFrame->vSize.y) })
+						tKind.fTipLength = (std::max)(tKind.fTipLength, (vCorner.x - pSet->vPivot.x) * vDirCanvas.x + (vCorner.y - pSet->vPivot.y) * vDirCanvas.y);
+				}
+			}
+		}
 		if (tKind.iFrameCnt > 0 || !tDesc.vecParts.empty() || !tDesc.strNextId.empty())
 			m_umapEffects.emplace(tDesc.strId, tKind);
 		if (tKind.iFrameCnt == 0 && (!tDesc.strNormalImg.empty() || !tDesc.strAddImg.empty()))
@@ -927,11 +941,16 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 	}
 	else if (const auto* pExpired = std::get_if<Shared::PICKUP_EXPIRED_EVENT>(&tEvent.data))
 	{
-		/* 아무도 못 주움 = 보스가 흡수 */
-		for (const PICKUP_VIEW& tView : m_vecPickups)
-			if (tView.iId == pExpired->iId)
+		/* 아무도 못 주움 = 보스가 흡수 : 보스에게 포물선으로 날아가고(absorb), 도착하면 사라짐 이펙트. 비행 시간이 0 이면 그 자리에서 */
+		for (PICKUP_VIEW& tView : m_vecPickups)
+		{
+			if (tView.iId != pExpired->iId) continue;
+			if (tView.pPickup->tData.iAbsorbFlightMs > 0)
+				tView.fAbsorbAge = 0.f;
+			else
 				Spawn_Effect(tView.pPickup->tData.strEndEffectId, tView.vPos, tView.pPickup->tData.fFloatHeight);
-		std::erase_if(m_vecPickups, [&](const PICKUP_VIEW& tView) { return tView.iId == pExpired->iId; });
+		}
+		std::erase_if(m_vecPickups, [&](const PICKUP_VIEW& tView) { return tView.iId == pExpired->iId && tView.fAbsorbAge < 0.f; });
 	}
 	else if (const auto* pDrained = std::get_if<Shared::PLAYER_DRAINED_EVENT>(&tEvent.data))
 	{
@@ -1129,9 +1148,14 @@ void CPiuArena::Update_Pickups(float DT)
 	for (PICKUP_VIEW& tView : m_vecPickups)
 	{
 		tView.fAge += DT;
+		if (tView.fAbsorbAge >= 0.f)
+		{
+			tView.fAbsorbAge += DT;		/* 보스에게 날아가는 중 : 주울 수 없음 */
+			continue;
+		}
 
 		if (tView.isClaimed || !optMe || iMySlot == Shared::INVALID_SLOT || !Is_VisibleToMe(tView.iVisibleMask)) continue;
-		if (tView.fAge < PICKUP_FLIGHT_SEC) continue;		/* 날아가는 동안은 못 주움 */
+		if (tView.fAge < tView.pPickup->tData.iSpawnFlightMs * 0.001f) continue;		/* 날아가는 동안은 못 주움 */
 		if (m_fReviveLeft > 0.f) continue;
 
 		/* 감지는 내 위치로, 확정은 서버 (D37) : 신청 ID와 그때의 방 틱을 변수로 보냄 */
@@ -1143,9 +1167,16 @@ void CPiuArena::Update_Pickups(float DT)
 		}
 	}
 
-	/* 서버 확정(TAKEN, EXPIRED)이 끝내 오지 않은 물체 정리 */
+	/* 보스에게 도착한 구슬 : 보스 몸에서 사라짐 이펙트 */
+	for (const PICKUP_VIEW& tView : m_vecPickups)
+		if (tView.fAbsorbAge >= tView.pPickup->tData.iAbsorbFlightMs * 0.001f && tView.fAbsorbAge >= 0.f)
+			Spawn_Effect(tView.pPickup->tData.strEndEffectId, m_vBossPos, tView.pPickup->tData.fAbsorbToHeight);
+
+	/* 도착한 것, 서버 확정(TAKEN, EXPIRED)이 끝내 오지 않은 물체 정리 */
 	std::erase_if(m_vecPickups, [](const PICKUP_VIEW& tView)
 	{
+		if (tView.fAbsorbAge >= 0.f)
+			return tView.fAbsorbAge >= tView.pPickup->tData.iAbsorbFlightMs * 0.001f;
 		const float fLifeSec = tView.pPickup->iLifeTicks * TICK_SEC;
 		return fLifeSec > 0.f && tView.fAge > fLifeSec + PICKUP_KEEP_SEC;
 	});
@@ -1547,9 +1578,9 @@ HRESULT CPiuArena::Render_FloorFx()
 	/* 구슬 시간 원 : 초록 테두리 안에서 초록 원이 중심부터 자라 테두리에 닿으면 사라짐 */
 	for (const PICKUP_VIEW& tView : m_vecPickups)
 	{
-		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
+		if (!Is_VisibleToMe(tView.iVisibleMask) || tView.fAbsorbAge >= 0.f) continue;		/* 날아가는 중에는 바닥 원 없음 */
 		const float fRadius		= tView.pPickup->tData.fRadius;
-		const float fLanded		= (std::min)(1.f, tView.fAge / PICKUP_FLIGHT_SEC);
+		const float fLanded		= (std::min)(1.f, tView.fAge / (std::max)(0.001f, tView.pPickup->tData.iSpawnFlightMs * 0.001f));
 		const float fLifeSec	= tView.pPickup->iLifeTicks * TICK_SEC;
 		const float fLife		= fLifeSec > 0.f ? std::clamp(tView.fAge / fLifeSec, 0.f, 1.f) : 0.f;
 
@@ -1628,19 +1659,28 @@ HRESULT CPiuArena::Render_ObjectFx()
 	{
 		if (!Is_VisibleToMe(tView.iVisibleMask)) continue;
 
+		/* 위치 : 몸에서 떨어질 자리로 포물선 (spawn flight) → 떠 있음 → 못 주우면 보스에게 포물선 (absorb) */
+		const Shared::PICKUP_PRESET& tData = tView.pPickup->tData;
 		Shared::VEC2	vFloor	= tView.vPos;
-		float			fHeight	= tView.pPickup->tData.fFloatHeight + std::sin(m_fTime * 4.f) * 4.f;
-		if (tView.fAge < PICKUP_FLIGHT_SEC)
+		float			fHeight	= tData.fFloatHeight + std::sin(m_fTime * 4.f) * 4.f;
+		const float		fSpawnSec	= tData.iSpawnFlightMs * 0.001f;
+		if (tView.fAbsorbAge >= 0.f)
 		{
-			const float fT = tView.fAge / PICKUP_FLIGHT_SEC;
+			const float fT = std::clamp(tView.fAbsorbAge / (std::max)(0.001f, tData.iAbsorbFlightMs * 0.001f), 0.f, 1.f);
+			vFloor	= tView.vPos + (m_vBossPos - tView.vPos) * fT;
+			fHeight	= tData.fFloatHeight + (tData.fAbsorbToHeight - tData.fFloatHeight) * fT + tData.fAbsorbArc * 4.f * fT * (1.f - fT);
+		}
+		else if (tView.fAge < fSpawnSec)
+		{
+			const float fT = tView.fAge / fSpawnSec;
 			vFloor	= tView.vFrom + (tView.vPos - tView.vFrom) * fT;
-			fHeight	= PICKUP_FROM_HEIGHT + (tView.pPickup->tData.fFloatHeight - PICKUP_FROM_HEIGHT) * fT + PICKUP_ARC_HEIGHT * 4.f * fT * (1.f - fT);
+			fHeight	= tData.fSpawnFromHeight + (tData.fFloatHeight - tData.fSpawnFromHeight) * fT + tData.fSpawnArc * 4.f * fT * (1.f - fT);
 		}
 
 		/* 수명 마지막 1초는 깜빡임 */
 		float fAlpha = 1.f;
 		const float fLifeSec = tView.pPickup->iLifeTicks * TICK_SEC;
-		if (fLifeSec > 0.f && tView.fAge > fLifeSec - 1.f)
+		if (fLifeSec > 0.f && tView.fAge > fLifeSec - 1.f && tView.fAbsorbAge < 0.f)
 			fAlpha = std::sin(m_fTime * 25.f) > 0.f ? 1.f : 0.35f;
 
 		const Float2	vEngine		= RoomView::To_Engine(vFloor);
@@ -1682,7 +1722,9 @@ HRESULT CPiuArena::Render_ObjectFx()
 			const float			fRot	= std::atan2(vDir.y, vDir.x) - XMConvertToRadians(pKind->pDesc->fForwardDeg);
 			const float			fAge	= pKind->iFrameCnt > 0 ? std::fmod(tView.fAge, static_cast<float>(pKind->iFrameCnt) / pKind->pDesc->fFps) : 0.f;
 			const EFFECT_VIEW	tFly{ pKind, vFloor, fHeight, fAge, false };
-			if (FAILED(Draw_Effect(tFly, Float2(vEngine.x, vEngine.y + fHeight), RoomView::Depth_Z(vFloor.fY) - 0.03f, 1.f, fRot)))
+			/* 투사체 위치(장판 시간에 맞춰 중심에 닿음) = 그림의 앞쪽 끝. 그림 피벗은 날아가는 반대쪽으로 끝 길이만큼 뒤 */
+			const float			fBack	= pKind->fTipLength * pKind->pDesc->fScale;
+			if (FAILED(Draw_Effect(tFly, Float2(vEngine.x - vDir.x * fBack, vEngine.y + fHeight - vDir.y * fBack), RoomView::Depth_Z(vFloor.fY) - 0.03f, 1.f, fRot)))
 				return E_FAIL;
 			continue;
 		}
@@ -1903,8 +1945,9 @@ void CPiuArena::Render_Objects(CShapeDrawer& tDraw)
 		if (!Get_DiamondPose(tView, vFloor, fHeight, vDir)) continue;
 		if (nullptr != Find_ProjectileEffect(tView)) continue;		/* 그림으로 그림 (Render_ObjectFx) */
 
+		/* 투사체 위치 = 마름모 끝 (Diamond 의 길이 32 만큼 뒤가 가운데) */
 		const Float2	vBase	= RoomView::To_Engine(vFloor);
-		const Float2	vPos	= Float2(vBase.x, vBase.y + fHeight);
+		const Float2	vPos	= Float2(vBase.x - vDir.x * 32.f, vBase.y + fHeight - vDir.y * 32.f);
 		const float		fZ		= RoomView::Depth_Z(vFloor.fY) - 0.02f;
 		tDraw.Diamond(vPos, vDir, 32.f, 13.f, fZ, RGBA(0.8f, 0.05f, 0.35f, 1.f));
 		tDraw.Diamond(vPos, vDir, 18.f, 6.f, fZ - 0.01f, RGBA(1.f, 0.6f, 0.8f, 1.f));

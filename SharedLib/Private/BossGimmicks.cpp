@@ -1,13 +1,15 @@
 ﻿#include "pch.h"
 #include "BossGimmicks.h"
 #include "CTileGrid.h"
+#include "BossStates.h"
+#include <algorithm>
 
 NS_BEGIN(Shared)
 
 CPainGimmick::CPainGimmick(const PAIN_GIMMICK_DATA& tData, uint32_t iTickMs)
 	: m_tData(tData)
+	, m_iTickMs(iTickMs)
 	, m_iFirstDelayTicks(Ms_To_Ticks(tData.iFirstDelayMs, iTickMs))
-	, m_iIntervalTicks(Ms_To_Ticks(tData.iIntervalMs, iTickMs))
 {
 }
 
@@ -25,7 +27,11 @@ void CPainGimmick::Step(BOSS_CONTEXT& tCtx, bool bActive)
 	if (tCtx.Input.iTick < *m_iNextDrainTick)
 		return;
 
-	m_iNextDrainTick = tCtx.Input.iTick + m_iIntervalTicks;
+	// 주기 : 최대가 있으면 [최소, 최대] 무작위 (방의 난수라 서버·툴이 같은 시드면 같음)
+	const uint32_t iIntervalMs = m_tData.iIntervalMaxMs > m_tData.iIntervalMs
+		? std::uniform_int_distribution<uint32_t>(m_tData.iIntervalMs, m_tData.iIntervalMaxMs)(tCtx.Rng)
+		: m_tData.iIntervalMs;
+	m_iNextDrainTick = tCtx.Input.iTick + Ms_To_Ticks(iIntervalMs, m_iTickMs);
 	Drain_Players(tCtx);
 }
 
@@ -98,6 +104,52 @@ VEC2 CPainGimmick::Pick_Landing(BOSS_CONTEXT& tCtx, VEC2 vPlayerPos)
 
 	// 벽에 둘러싸인 경우: 플레이어 발밑 (플레이어가 서 있는 칸은 이동 가능)
 	return vPlayerPos;
+}
+
+CAmbientSpawner::CAmbientSpawner(const AMBIENT_SPAWN_DATA& tData, uint32_t iTickMs)
+	: m_tData(tData)
+	, m_iTickMs(iTickMs)
+{
+}
+
+uint32_t CAmbientSpawner::Pick_IntervalTicks(BOSS_CONTEXT& tCtx) const
+{
+	const uint32_t iMs = std::uniform_int_distribution<uint32_t>(m_tData.iIntervalMinMs, (std::max)(m_tData.iIntervalMinMs, m_tData.iIntervalMaxMs))(tCtx.Rng);
+	return Ms_To_Ticks(iMs, m_iTickMs);
+}
+
+void CAmbientSpawner::Step(BOSS_CONTEXT& tCtx, bool bActive)
+{
+	// 그로기·사망 중에는 새로 만들지 않고, 기다리던 무더기도 버림 (전투로 돌아오면 첫 지연부터 다시)
+	if (bActive == false)
+	{
+		m_iNextTick.reset();
+		m_vecPending.clear();
+		return;
+	}
+
+	if (m_iNextTick.has_value() == false)
+		m_iNextTick = tCtx.Input.iTick + Ms_To_Ticks(m_tData.iFirstDelayMs, m_iTickMs);
+
+	if (tCtx.Input.iTick >= *m_iNextTick)
+	{
+		for (uint32_t i = 0; i < m_tData.iCount; ++i)
+			m_vecPending.push_back({ tCtx.Input.iTick + Ms_To_Ticks(m_tData.iStepMs * i, m_iTickMs), i });
+		m_iNextTick = tCtx.Input.iTick + Pick_IntervalTicks(tCtx);
+	}
+
+	// 이번 틱에 생길 것
+	for (const auto& [iTick, iIndex] : m_vecPending)
+	{
+		if (iTick > tCtx.Input.iTick)
+			continue;
+		SPAWN_HAZARD_ACTION tSpawn = m_tData.tSpawn;
+		tSpawn.tSource.vOffset += m_tData.vSourceStep * static_cast<float>(iIndex);
+		if (!m_tData.vecSourceHeights.empty())
+			tSpawn.fSourceHeight = m_tData.vecSourceHeights[iIndex % m_tData.vecSourceHeights.size()];
+		Execute_HazardSpawn(tSpawn, tCtx, 0);
+	}
+	std::erase_if(m_vecPending, [&tCtx](const auto& tPair) { return tPair.first <= tCtx.Input.iTick; });
 }
 
 NS_END

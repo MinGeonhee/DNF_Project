@@ -486,4 +486,14 @@ void CCombatState::Exit(BOSS_CONTEXT& tCtx)
 	m_Inner.Stop(tCtx);
 }
 
+void Execute_HazardSpawn(const SPAWN_HAZARD_ACTION& tSpawn, BOSS_CONTEXT& tCtx, uint32_t iOwnerRunId)
+{
+	// 패턴 액션과 같은 처리 (위치·추적·무작위 줄). 주인만 바꿈 : 0 = 패턴 무관 (패턴이 끊겨도 취소되지 않음)
+	const size_t iBefore = tCtx.vecOutRequests.size();
+	ACTION_EXECUTOR{ tCtx }(tSpawn);
+	for (size_t i = iBefore; i < tCtx.vecOutRequests.size(); ++i)
+		if (HAZARD_SPAWN_REQUEST* pRequest = std::get_if<HAZARD_SPAWN_REQUEST>(&tCtx.vecOutRequests[i]))
+			pRequest->iOwnerRunId = iOwnerRunId;
+}
+
 NS_END

@@ -22,11 +22,6 @@
 	},
 	"entries": [
 		{
-			"pattern": "P1_Wongiok",
-			"category": "Strong",
-			"weight": 1
-		},
-		{
 			"pattern": "P8_Burrow",
 			"category": "Strong",
 			"weight": 1
@@ -64,7 +59,10 @@
 	],
 	"painGimmick": {
 		"firstDelayMs": 6000,
-		"intervalMs": 18000,
+		"intervalMs": [
+			3000,
+			4000
+		],
 		"drainPercent": 10.0,
 		"orbPickup": "blood_orb",
 		"scatter": [
@@ -76,6 +74,36 @@
 		"debuffMs": 5000,
 		"mashCount": 20
 	},
+	"ambient": [
+		{
+			"spawn": {
+				"preset": "piu_diamond_circle",
+				"track": "Player",
+				"source": {
+					"anchor": "Self",
+					"offset": [
+						-150.0,
+						0.0
+					]
+				}
+			},
+			"firstDelayMs": 3000,
+			"intervalMs": [
+				4000,
+				7000
+			],
+			"count": 2,
+			"stepMs": 300,
+			"sourceStep": [
+				300.0,
+				0.0
+			],
+			"sourceHeights": [
+				300.0,
+				340.0
+			]
+		}
+	],
 	"pickups": [
 		{
 			"id": "blood_orb",
@@ -85,7 +113,17 @@
 			"value": 10.0,
 			"floatHeight": 45.0,
 			"visual": "bloodball_loop",
-			"endEffect": "bloodball_end"
+			"endEffect": "bloodball_end",
+			"flight": {
+				"ms": 500,
+				"fromHeight": 60.0,
+				"arc": 120.0
+			},
+			"absorb": {
+				"ms": 700,
+				"toHeight": 80.0,
+				"arc": 150.0
+			}
 		}
 	],
 	"look": {
@@ -103,20 +141,6 @@
 			"hz": 0.9
 		},
 		"patterns": [
-			{
-				"pattern": "P1_Wongiok",
-				"start": [
-					"piu_vanish"
-				],
-				"teleport": [
-					"piu_appear2",
-					"piu_cast",
-					"piu_idle"
-				],
-				"end": [
-					"piu_idle"
-				]
-			},
 			{
 				"pattern": "P2_Tentacle",
 				"start": [

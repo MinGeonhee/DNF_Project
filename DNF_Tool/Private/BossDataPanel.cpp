@@ -1035,6 +1035,19 @@ namespace
 			bChanged |= Combo_String("떠 있는 이펙트", p.strVisualId, vecEffects, true, fFont * 8.f);
 			ImGui::SameLine();
 			bChanged |= Combo_String("사라질 때 이펙트", p.strEndEffectId, vecEffects, true, fFont * 8.f);
+			bChanged |= Drag_Ms("튀어나옴ms", p.iSpawnFlightMs, fFont * 4.f);
+			ImGui::SetItemTooltip("플레이어 몸에서 떨어질 자리까지 포물선 (이 동안은 못 주움)");
+			ImGui::SameLine();
+			bChanged |= Drag_Float("출발 높이", p.fSpawnFromHeight, fFont * 3.f);
+			ImGui::SameLine();
+			bChanged |= Drag_Float("포물선", p.fSpawnArc, fFont * 3.f);
+			ImGui::SameLine();
+			bChanged |= Drag_Ms("흡수 비행ms", p.iAbsorbFlightMs, fFont * 4.f);
+			ImGui::SetItemTooltip("아무도 못 주우면 보스에게 포물선으로 날아감. 0 = 그 자리에서 사라짐");
+			ImGui::SameLine();
+			bChanged |= Drag_Float("보스 몸 높이", p.fAbsorbToHeight, fFont * 3.f);
+			ImGui::SameLine();
+			bChanged |= Drag_Float("흡수 포물선", p.fAbsorbArc, fFont * 3.f);
 			ImGui::SameLine();
 			const bool bUsedByGimmick = f.optPainGimmick && f.optPainGimmick->strOrbPresetId == p.strId;
 			ImGui::BeginDisabled(bUsedByGimmick);
@@ -1063,7 +1076,7 @@ namespace
 		if (ImGui::Checkbox("사용", &bGimmick))
 		{
 			if (bGimmick)
-				f.optPainGimmick = Shared::PAIN_GIMMICK_DATA{ 1000, 6000, 10.f, f.vecPickups.empty() ? std::string() : f.vecPickups.front().strId, 40.f, 90.f, 3, 0.5f, 5000, 20 };
+				f.optPainGimmick = Shared::PAIN_GIMMICK_DATA{ 1000, 6000, 0, 10.f, f.vecPickups.empty() ? std::string() : f.vecPickups.front().strId, 40.f, 90.f, 3, 0.5f, 5000, 20 };
 			else
 				f.optPainGimmick.reset();
 			bChanged = true;
@@ -1078,6 +1091,9 @@ namespace
 			ImGui::SameLine();
 			bChanged |= Drag_Ms("주기ms", g.iIntervalMs, fFont * 4.f);
 			ImGui::SameLine();
+			bChanged |= Drag_Ms("주기 최대ms", g.iIntervalMaxMs, fFont * 4.f);
+			ImGui::SetItemTooltip("주기보다 크면 매번 [주기, 최대] 에서 무작위. 0 = 고정");
+			ImGui::SameLine();
 			bChanged |= Drag_Float("흡수 %", g.fDrainPercent, fFont * 3.f, 0.5f, "%.1f");
 			bChanged |= Combo_String("구슬", g.strOrbPresetId, vecPickupIds, false, fFont * 8.f);
 			ImGui::SameLine();
@@ -1091,6 +1107,53 @@ namespace
 			bChanged |= Drag_Ms("디버프ms", g.iDebuffMs, fFont * 4.f);
 			ImGui::SameLine();
 			bChanged |= Drag_Count("연타 횟수", g.iMashCount, fFont * 3.f);
+		}
+
+		// 패턴과 상관없이 주기적으로 생기는 장판 (마름모 등)
+		ImGui::SeparatorText("주기 장판 (패턴과 상관없이)");
+		std::optional<size_t> optRemoveAmbient;
+		for (size_t i = 0; i < f.vecAmbientSpawns.size(); ++i)
+		{
+			Shared::AMBIENT_SPAWN_DATA& a = f.vecAmbientSpawns[i];
+			ImGui::PushID(static_cast<int32>(1000 + i));
+			bChanged |= Edit_SpawnHazardArgs(a.tSpawn, fFont, rData.Get().vecHazards);
+			bChanged |= Drag_Ms("첫 지연ms", a.iFirstDelayMs, fFont * 4.f);
+			ImGui::SameLine();
+			bChanged |= Drag_Ms("주기 최소ms", a.iIntervalMinMs, fFont * 4.f);
+			ImGui::SameLine();
+			bChanged |= Drag_Ms("주기 최대ms", a.iIntervalMaxMs, fFont * 4.f);
+			ImGui::SameLine();
+			bChanged |= Drag_Count("한 번에", a.iCount, fFont * 3.f);
+			ImGui::SameLine();
+			bChanged |= Drag_Ms("간격ms", a.iStepMs, fFont * 4.f);
+			ImGui::SetNextItemWidth(fFont * 7.f);
+			bChanged |= ImGui::DragFloat2("출발 한 칸", &a.vSourceStep.fX, 1.f, 0.f, 0.f, "%.0f");
+			ImGui::SameLine();
+			bChanged |= Edit_NumberList("출발 높이 목록 (쉼표)", a.vecSourceHeights, fFont * 12.f);
+			ImGui::SameLine();
+			if (ImGui::SmallButton("지우기"))
+				optRemoveAmbient = i;
+			a.iIntervalMaxMs = (std::max)(a.iIntervalMaxMs, a.iIntervalMinMs);
+			a.iCount = (std::max)(a.iCount, 1u);
+			ImGui::PopID();
+			ImGui::Separator();
+		}
+		if (optRemoveAmbient)
+		{
+			f.vecAmbientSpawns.erase(f.vecAmbientSpawns.begin() + static_cast<ptrdiff_t>(*optRemoveAmbient));
+			bChanged = true;
+		}
+		if (ImGui::Button("주기 장판 추가") && !rData.Get().vecHazards.empty())
+		{
+			Shared::AMBIENT_SPAWN_DATA a;
+			a.tSpawn.strPresetId = rData.Get().vecHazards.front().strId;
+			a.tSpawn.tPos = Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::NearestPlayer, {} };
+			a.tSpawn.tSource = Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::Self, {} };
+			a.iFirstDelayMs = 3000;
+			a.iIntervalMinMs = 4000;
+			a.iIntervalMaxMs = 7000;
+			f.vecAmbientSpawns.push_back(a);
+			bChanged = true;
 		}
 
 		if (bChanged)

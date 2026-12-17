@@ -4,6 +4,9 @@
 NS_BEGIN(Shared)
 
 using BOSS_STATE_BASE = IState<BOSS_CONTEXT, BOSS_STATE>;
+
+// 장판 생성 액션 하나를 실행 (패턴 실행기·기믹 공용). iOwnerRunId = 0 이면 패턴 무관
+void Execute_HazardSpawn(const SPAWN_HAZARD_ACTION& tSpawn, BOSS_CONTEXT& tCtx, uint32_t iOwnerRunId);
 using COMBAT_STATE_BASE = IState<BOSS_CONTEXT, COMBAT_STATE>;
 
 // ── 전투 하위 상태 ──

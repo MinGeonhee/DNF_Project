@@ -561,4 +561,14 @@ std::optional<PATTERN_DATA> Build_Pattern(const PATTERN_DOC& tDoc, const PATTERN
 	return tResult;
 }
 
+SPAWN_HAZARD_ACTION JsonCommon::Read_SpawnJson(const JSON& j)
+{
+	return Read_Spawn(j);
+}
+
+void JsonCommon::Write_SpawnJson(ORDERED_JSON& j, const SPAWN_HAZARD_ACTION& t)
+{
+	Write_Spawn(j, t);
+}
+
 NS_END

@@ -34,10 +34,28 @@ private:
 
 private:
 	PAIN_GIMMICK_DATA       m_tData;
+	uint32_t                m_iTickMs{ 0 };
 	uint32_t                m_iFirstDelayTicks{ 0 };
-	uint32_t                m_iIntervalTicks{ 0 };
 	std::optional<uint32_t> m_iNextDrainTick;      // 첫 활성 Step에서 정한다
 	uint32_t                m_iGauge{ 0 };
+};
+
+// 패턴과 상관없이 전투 내내 주기적으로 장판 (피우 마름모 투사체). 주기·개수·출발점은 AMBIENT_SPAWN_DATA
+class CAmbientSpawner final : public IBossGimmick
+{
+public:
+	CAmbientSpawner(const AMBIENT_SPAWN_DATA& tData, uint32_t iTickMs);
+
+	void Step(BOSS_CONTEXT& tCtx, bool bActive) override;
+
+private:
+	uint32_t	Pick_IntervalTicks(BOSS_CONTEXT& tCtx) const;
+
+private:
+	AMBIENT_SPAWN_DATA			m_tData;
+	uint32_t					m_iTickMs{ 0 };
+	std::optional<uint32_t>		m_iNextTick;		// 다음 한 무더기 시작 틱 (첫 활성 Step에서 정함)
+	std::vector<std::pair<uint32_t, uint32_t>>	m_vecPending;	// (생성 틱, 무더기 안 번호)
 };
 
 NS_END

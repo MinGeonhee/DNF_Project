@@ -4,7 +4,7 @@
 		{
 			"id": "piu_diamond_circle",
 			"kind": "Circle",
-			"radius": 90.0,
+			"radius": 135.0,
 			"warnMs": 2000,
 			"trackMs": 1000,
 			"damage": 80.0,

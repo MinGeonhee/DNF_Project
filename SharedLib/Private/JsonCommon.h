@@ -18,6 +18,10 @@ NS_BEGIN(Shared)
 
 namespace JsonCommon
 {
+	// 장판 생성 한 개의 JSON (패턴 문서 spawn·repeat, 보스 파일 ambient 공용). 정의는 PatternDoc.cpp
+	SPAWN_HAZARD_ACTION	Read_SpawnJson(const nlohmann::json& j);
+	void				Write_SpawnJson(nlohmann::ordered_json& j, const SPAWN_HAZARD_ACTION& t);
+
 	using JSON			= nlohmann::json;
 	using ORDERED_JSON	= nlohmann::ordered_json;	// 넣은 순서대로 키를 씀 (사람이 diff 하기 쉽게)
 

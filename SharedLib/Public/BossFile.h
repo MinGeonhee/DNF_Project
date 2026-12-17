@@ -67,6 +67,7 @@ struct BOSS_FILE
 	VEC2							vFootSize{};
 	std::vector<PATTERN_ENTRY>		vecEntries;
 	std::optional<PAIN_GIMMICK_DATA> optPainGimmick;
+	std::vector<AMBIENT_SPAWN_DATA>	vecAmbientSpawns;		// 패턴과 상관없이 주기적으로 생기는 장판 (ambient)
 	std::vector<PICKUP_PRESET>		vecPickups;
 	BOSS_LOOK						tLook;
 

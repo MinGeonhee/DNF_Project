@@ -71,6 +71,7 @@ private:
 		uint8_t							iVisibleMask{ 0 };
 		float							fAge{ 0.f };
 		bool							isClaimed{ false };		/* 내가 신청함 (서버 확정 전) */
+		float							fAbsorbAge{ -1.f };		/* 0 이상 = 아무도 못 주워 보스에게 날아가는 중 (초) */
 	};
 
 	/* 장판 하나를 이번 프레임에 어떻게 그릴지 (Get_HazardLook) */
@@ -107,6 +108,7 @@ private:
 		SPRITE_SET					tNormal;
 		SPRITE_SET					tAdd;
 		uint32						iFrameCnt{ 0 };
+		float						fTipLength{ 0.f };		/* 피벗에서 앞쪽(forwardDeg) 끝까지 (캔버스 픽셀). 투사체는 이 끝이 장판에 닿을 때 폭발 */
 	};
 
 	/* 재생 중인 이펙트 하나 (반복이 아니면 한 번 재생하고 사라짐) */

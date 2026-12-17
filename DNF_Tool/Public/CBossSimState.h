@@ -433,7 +433,7 @@ private:
 	std::array<uint32, Shared::MAX_PLAYERS>	m_arrPickupClaim{};			// 슬롯별 줍기 신청 ID (0 = 없음)
 	bool									m_bAutoPickup{ true };
 	bool									m_bPainGimmick{ false };
-	Shared::PAIN_GIMMICK_DATA				m_tPainGimmick{ 1000, 6000, 10.f, "blood_orb", 40.f, 90.f, 3, 0.5f, 5000, 20 };
+	Shared::PAIN_GIMMICK_DATA				m_tPainGimmick{ 1000, 6000, 0, 10.f, "blood_orb", 40.f, 90.f, 3, 0.5f, 5000, 20 };
 	std::array<TOOL_SLOT_STATUS, Shared::MAX_PLAYERS>	m_arrSlotStatus{};
 	uint32									m_iPainGauge{ 0 };
 	uint32									m_iPainGaugeMax{ 0 };
