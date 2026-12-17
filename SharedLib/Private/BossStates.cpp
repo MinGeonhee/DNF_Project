@@ -2,6 +2,7 @@
 #include "BossStates.h"
 #include "FloorSpace.h"
 #include <cmath>
+#include <cfloat>
 
 NS_BEGIN(Shared)
 
@@ -54,10 +55,39 @@ namespace
 		}
 		case MOVE_ANCHOR::SelfRandom: {
 			// 원 안에 고르게: 반지름은 sqrt(난수)로 (가운데로 몰리지 않게)
+			// 최근 점들과 vOffset.fY 이상 떨어진 점이 나올 때까지 여러 번 뽑고, 끝내 없으면 가장 먼 점 (정규화 공간 거리)
+			constexpr int		TRY_COUNT		= 64;
+			constexpr size_t	RECENT_COUNT	= 4;
 			std::uniform_real_distribution<float> dist01(0.f, 1.f);
-			const float fRadius = tTarget.vOffset.fX * std::sqrt(dist01(tContext.Rng));
-			const float fAngle = dist01(tContext.Rng) * PI * 2.f;
-			return tContext.Runtime.vPos + From_FloorSpace(VEC2{ std::cos(fAngle) * fRadius, std::sin(fAngle) * fRadius });
+			std::vector<VEC2>& vecRecent = tContext.Runtime.vecRecentRandom;
+			VEC2 vBest{};
+			float fBestDist = -1.f;
+			for (int iTry = 0; iTry < TRY_COUNT; ++iTry)
+			{
+				// 뒤 절반은 범위를 조금 넓혀 뽑음 (보스가 움직여 범위가 좁아졌을 때도 겹치지 않는 자리를 찾게)
+				const float fArea = tTarget.vOffset.fX * (iTry < TRY_COUNT / 2 ? 1.f : 1.3f);
+				const float fRadius = fArea * std::sqrt(dist01(tContext.Rng));
+				const float fAngle = dist01(tContext.Rng) * PI * 2.f;
+				const VEC2 vCandidate = tContext.Runtime.vPos + From_FloorSpace(VEC2{ std::cos(fAngle) * fRadius, std::sin(fAngle) * fRadius });
+
+				float fMinDist = FLT_MAX;
+				for (const VEC2& vOther : vecRecent)
+				{
+					const VEC2 vDiff = To_FloorSpace(vCandidate - vOther);
+					fMinDist = (std::min)(fMinDist, std::sqrt(vDiff.Dot(vDiff)));
+				}
+				if (fMinDist > fBestDist)
+				{
+					fBestDist = fMinDist;
+					vBest = vCandidate;
+				}
+				if (tTarget.vOffset.fY <= 0.f || fMinDist >= tTarget.vOffset.fY)
+					break;
+			}
+			vecRecent.push_back(vBest);
+			if (vecRecent.size() > RECENT_COUNT)
+				vecRecent.erase(vecRecent.begin());
+			return vBest;
 		}
 		case MOVE_ANCHOR::SelfTowardCenter: {
 			const float fSign = tContext.Runtime.vPos.fX <= (fGridLeft + fGridRight) * 0.5f ? 1.f : -1.f;
@@ -163,11 +193,15 @@ namespace
 			const float fStepY	= From_FloorSpace(VEC2{ 0.f, tFill.fSpacing }).fY;
 			const float fBandY	= tContext.Runtime.vPos.fY;
 
+			// 줄 간격은 육각 배치 (간격 × √3/2) : 반 칸 엇갈린 이웃 줄과도 중심 거리가 간격 그대로라 겹치지 않음
+			const float fRowStepY = fStepY * 0.8660254f;
 			for (float fSign : { -1.f, 1.f })
 			{
-				for (float fY = fBandY + fSign * tFill.fGapHalfDepth; fY >= fTop - fStepY * 0.5f && fY <= fBottom + fStepY * 0.5f; fY += fSign * fStepY)
+				int iRow = 0;
+				for (float fY = fBandY + fSign * tFill.fGapHalfDepth; fY >= fTop - fRowStepY * 0.5f && fY <= fBottom + fRowStepY * 0.5f; fY += fSign * fRowStepY, ++iRow)
 				{
-					for (float fX = fLeft + fStepX * 0.5f; fX < fRight; fX += fStepX)
+					const float fShiftX = (iRow % 2 == 0) ? 0.f : fStepX * 0.5f;
+					for (float fX = fLeft + fStepX * 0.5f + fShiftX; fX < fRight; fX += fStepX)
 					{
 						const VEC2 vPos{ fX, fY };
 						if (grid.Is_BlockedAt(vPos))
@@ -271,6 +305,7 @@ std::optional<COMBAT_STATE> CRepositionState::Step(BOSS_CONTEXT& tCtx)
 	size_t index = tCtx.Runtime.vecEntryToPattern[*result];
 	const COMPILED_PATTERN &pattern = tCtx.Runtime.vecPatterns[index];
 	tCtx.Runtime.iCurrentRunId = tCtx.Runtime.iNextRunId++;
+	tCtx.Runtime.vecRecentRandom.clear();
 	tCtx.Runtime.Runner.Start(&pattern, tCtx.Input.iTick);
 	tCtx.vecOutEvents.push_back(PATTERN_STARTED_EVENT{ pattern.strID });	
 	return COMBAT_STATE::Execute;

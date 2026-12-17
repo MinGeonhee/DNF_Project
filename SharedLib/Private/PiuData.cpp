@@ -7,6 +7,12 @@ NS_BEGIN(Shared)
 
 namespace
 {
+	// 원 장판 크기 (정규화). 가로지르기 뒤 맵 전체 원이 기준이고, 나머지 생성형 원(마름모·나선·플레이어 둘레·가시·잡기)은 그 0.75배.
+	// 동시에 살아 있는 원끼리는 CIRCLE_GAP 이상 떨어뜨려 겹치지 않게 (겹치면 한 자리에서 두 번 맞음)
+	constexpr float		FILL_RADIUS		= 120.f;
+	constexpr float		CIRCLE_RADIUS	= FILL_RADIUS * 0.75f;		// 90
+	constexpr float		CIRCLE_GAP		= 10.f;
+
 	constexpr int32_t   GRID_WIDTH = 48;
 	constexpr int32_t   GRID_HEIGHT = 14;
 	constexpr float     TILE = 25.f;
@@ -74,11 +80,13 @@ namespace
 	{
 		PATTERN_DATA p{};
 		p.strID = "P6_Teleport";
+		// 원 8개가 둘레에서 서로 겹치지 않는 반지름 : 이웃 중심 거리(현) 2R·sin(22.5도) >= 지름 + 여유
+		const float RING_BURST_RADIUS = (CIRCLE_RADIUS * 2.f + CIRCLE_GAP) / (2.f * std::sin(PI / 8.f));
 		p.vecActions.push_back({ 0, LOG_ACTION{ "P6 순간이동" } });
 		// 숨어 있는 동안 플레이어 둘레 원이 터짐 → 그 뒤 플레이어 옆으로 나타나 잡기
 		p.vecActions.push_back({ VANISH_MS, WAIT_RANDOM_ACTION{ HIDE_MIN_MS, HIDE_MAX_MS } });
 		for (int i = 0; i < 8; ++i)
-			p.vecActions.push_back({ VANISH_MS, Hazard_At("piu_ring_burst", Target(MOVE_ANCHOR::NearestPlayer, Floor_Circle(170.f, 45.f * i))) });
+			p.vecActions.push_back({ VANISH_MS, Hazard_At("piu_ring_burst", Target(MOVE_ANCHOR::NearestPlayer, Floor_Circle(RING_BURST_RADIUS, 45.f * i))) });
 
 		constexpr uint32_t APPEAR_AT_MS = VANISH_MS + 1200;		// 원(경고 1초)이 터진 뒤
 		p.vecActions.push_back({ APPEAR_AT_MS, TELEPORT_ACTION{ Target(MOVE_ANCHOR::NearestPlayer, VEC2{ 140.f, 0.f }) } });
@@ -112,7 +120,8 @@ namespace
 		for (uint32_t iGapMs : SPIKE_GAPS_MS)
 		{
 			iTimeMs += iGapMs;
-			p.vecActions.push_back({ iTimeMs, Hazard_At("piu_spike", Target(MOVE_ANCHOR::SelfRandom, VEC2{ SPIKE_AREA_RADIUS, 0.f })) });
+			// vOffset.fY = 최근 가시와 떨어질 거리 (지름 + 여유). 경고(0.7초) 동안 살아 있는 3~4개와 겹치지 않게
+			p.vecActions.push_back({ iTimeMs, Hazard_At("piu_spike", Target(MOVE_ANCHOR::SelfRandom, VEC2{ SPIKE_AREA_RADIUS, CIRCLE_RADIUS * 2.f + CIRCLE_GAP })) });
 		}
 		p.vecActions.push_back({ CHASE_MS + CHASE_LENGTH_MS, STOP_MOVE_ACTION{} });
 		p.iLengthMs = (std::max)(iTimeMs + 700, CHASE_MS + CHASE_LENGTH_MS) + 300;		// 마지막 가시 경고(700)까지
@@ -147,11 +156,11 @@ namespace
 
 	// P9 회오리: 맵 중앙으로 순간이동 → 바깥에서 안쪽으로 나선을 따라 원 장판.
 	// 아르키메데스 나선 r = R0 - b·θ 위에서 이웃 중심 거리(현)가 SPACING이 되게 하나씩 놓는다. 한 바퀴에 SPACING만큼 안으로 들어오므로
-	// 바퀴 사이도, 이웃끼리도 원 지름(130) + 여유만큼 떨어져 겹치지 않는다. 반지름이 SPACING보다 작아지면 가운데 원 하나로 끝
+	// 바퀴 사이도, 이웃끼리도 원 지름 + 여유만큼 떨어져 겹치지 않는다. 반지름이 SPACING보다 작아지면 가운데 원 하나로 끝
 	PATTERN_DATA Make_P9()
 	{
 		constexpr float		START_RADIUS	= 340.f;					// 정규화
-		constexpr float		SPACING			= 65.f * 2.f + 12.f;		// 원 지름 + 여유
+		constexpr float		SPACING			= CIRCLE_RADIUS * 2.f + CIRCLE_GAP;	// 원 지름 + 여유
 		constexpr float		END_RADIUS		= SPACING;					// 이보다 안쪽은 가운데 원 하나로 (가운데와도 SPACING 떨어짐)
 		constexpr float		TURN_GAP		= SPACING / (PI * 2.f);	// θ 1 라디안마다 줄어드는 반지름
 		constexpr uint32_t	FIRST_MS		= TELEPORT_MS + 400;		// 나타나는 동안 바깥부터 (보스는 움직이지 않음)
@@ -192,8 +201,7 @@ namespace
 		constexpr float		DASH_SPEED		= 2600.f;
 		constexpr uint32_t	FILL_WARN_MS	= 900;		// piu_dash_fill 경고 (프리셋과 같게)
 		constexpr float		LANE_HALF_DEPTH	= 75.f;		// 띠 절반 = 세로 3칸 (월드). 프리셋 fHalfWidth 는 이 값의 정규화
-		constexpr float		FILL_RADIUS		= 120.f;	// piu_dash_fill 반지름 (정규화)
-		constexpr float		FILL_SPACING	= 200.f;	// 원 중심 간격 (지름 240보다 좁게 겹침)
+		constexpr float		FILL_SPACING	= FILL_RADIUS * 2.f + CIRCLE_GAP;	// 원 중심 간격 = 지름 + 여유 (겹치지 않게. 줄은 반 칸씩 엇갈려 빈틈을 줄임)
 
 		PATTERN_DATA p{};
 		p.strID = "P10_Dash";
@@ -274,7 +282,7 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	HAZARD_PRESET diamond{};                // P1: 안쪽 원이 차는 동안 추적, 바깥 원이 차면 마름모 충돌
 	diamond.strId = "piu_diamond_circle";
 	diamond.eKind = HAZARD_KIND::Circle;
-	diamond.fRadius = 60.f;
+	diamond.fRadius = CIRCLE_RADIUS;
 	diamond.iTrackMs = 1000;
 	diamond.iWarnMs = 2000;
 	diamond.fDamage = 80.f;
@@ -286,7 +294,7 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	HAZARD_PRESET ringBurst{};              // P6: 플레이어 둘레 원
 	ringBurst.strId = "piu_ring_burst";
 	ringBurst.eKind = HAZARD_KIND::Circle;
-	ringBurst.fRadius = 70.f;
+	ringBurst.fRadius = CIRCLE_RADIUS;
 	ringBurst.iWarnMs = 1000;
 	ringBurst.fDamage = 60.f;
 	ringBurst.strVisualId = "circle";
@@ -295,7 +303,7 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	HAZARD_PRESET grab{};                   // P6: 추적 원 (잡기 자리). 다 차고 조금 뒤 판정
 	grab.strId = "piu_grab_circle";
 	grab.eKind = HAZARD_KIND::Circle;
-	grab.fRadius = 50.f;
+	grab.fRadius = CIRCLE_RADIUS;
 	grab.iTrackMs = 900;
 	grab.iWarnMs = 1500;
 	grab.fDamage = 100.f;
@@ -305,7 +313,7 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	HAZARD_PRESET spike{};                  // P7: 보스 둘레 무작위 가시
 	spike.strId = "piu_spike";
 	spike.eKind = HAZARD_KIND::Circle;
-	spike.fRadius = 45.f;
+	spike.fRadius = CIRCLE_RADIUS;
 	spike.iWarnMs = 700;
 	spike.fDamage = 50.f;
 	spike.strVisualId = "circle";
@@ -327,7 +335,7 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	HAZARD_PRESET spiral{};                 // P9: 나선
 	spiral.strId = "piu_spiral_circle";
 	spiral.eKind = HAZARD_KIND::Circle;
-	spiral.fRadius = 65.f;
+	spiral.fRadius = CIRCLE_RADIUS;
 	spiral.iWarnMs = 1000;
 	spiral.fDamage = 60.f;
 	spiral.strVisualId = "circle";
@@ -347,7 +355,7 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	HAZARD_PRESET fill{};                   // P10: 지나간 띠 밖 맵 전체에 깔려 한 번에 터지는 원
 	fill.strId = "piu_dash_fill";
 	fill.eKind = HAZARD_KIND::Circle;
-	fill.fRadius = 120.f;                   // 예전 폭발 원(60)의 2배. Make_P10 FILL_RADIUS
+	fill.fRadius = FILL_RADIUS;             // 나머지 생성형 원의 기준 (그것들은 0.75배)
 	fill.iWarnMs = 900;                     // Make_P10 FILL_WARN_MS
 	fill.fDamage = 70.f;
 	fill.strVisualId = "circle";
