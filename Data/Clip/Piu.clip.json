@@ -5,37 +5,58 @@
 			"start": 0,
 			"end": 9,
 			"loop": false,
-			"frameMs": 100
+			"frameMs": 140
 		},
-		"piu_idle": {
-			"start": 10,
-			"end": 17,
-			"loop": true,
-			"frameMs": 120
+		"piu_appear2": {
+			"frames": [
+				92,
+				91,
+				90,
+				89,
+				88,
+				87,
+				86,
+				10
+			],
+			"loop": false,
+			"frameMs": 130
 		},
 		"piu_attack1": {
 			"start": 18,
 			"end": 24,
-			"loop": false,
-			"frameMs": 90
+			"loop": true,
+			"frameMs": 130
 		},
 		"piu_attack2": {
 			"start": 25,
 			"end": 34,
 			"loop": false,
-			"frameMs": 90
+			"frameMs": 100
 		},
-		"piu_rush": {
-			"start": 37,
-			"end": 38,
+		"piu_bound": {
+			"frames": [
+				78,
+				79,
+				80,
+				81,
+				82,
+				83,
+				84,
+				85,
+				82,
+				83,
+				84,
+				85,
+				71,
+				72,
+				73,
+				74,
+				75,
+				76
+			],
 			"loop": true,
-			"frameMs": 100
-		},
-		"piu_grab": {
-			"start": 42,
-			"end": 45,
-			"loop": false,
-			"frameMs": 100
+			"loopFrom": 14,
+			"frameMs": 140
 		},
 		"piu_cast": {
 			"frames": [
@@ -43,15 +64,115 @@
 				47,
 				48,
 				49,
+				46,
+				47,
 				48,
 				49,
+				46,
+				47,
+				48,
+				49,
+				46,
+				47,
+				48,
+				49,
+				46,
+				47,
+				48,
+				49,
+				46,
+				47,
+				48,
+				49,
+				46,
+				47,
+				48,
+				49,
+				46,
+				47,
 				48,
 				49,
 				50,
-				51
+				51,
+				10
 			],
 			"loop": false,
+			"frameMs": 150
+		},
+		"piu_cast2": {
+			"start": 46,
+			"end": 49,
+			"loop": false,
+			"frameMs": 150
+		},
+		"piu_cast_end": {
+			"frames": [
+				50,
+				51,
+				10
+			],
+			"loop": false,
+			"frameMs": 150
+		},
+		"piu_dash": {
+			"start": 37,
+			"end": 37,
+			"loop": true,
+			"frameMs": 100
+		},
+		"piu_grab": {
+			"frames": [
+				41,
+				42,
+				43,
+				44,
+				45,
+				10
+			],
+			"loop": false,
+			"frameMs": 100
+		},
+		"piu_groggy": {
+			"start": 82,
+			"end": 85,
+			"loop": true,
+			"frameMs": 140
+		},
+		"piu_idle": {
+			"start": 10,
+			"end": 17,
+			"loop": true,
 			"frameMs": 120
+		},
+		"piu_rush": {
+			"frames": [
+				35,
+				36,
+				37,
+				38,
+				39,
+				40,
+				10
+			],
+			"loop": false,
+			"frameMs": 90
+		},
+		"piu_stab": {
+			"start": 64,
+			"end": 70,
+			"loop": true,
+			"loopFrom": 3,
+			"frameMs": 140
+		},
+		"piu_stab_end": {
+			"frames": [
+				67,
+				66,
+				65,
+				64
+			],
+			"loop": false,
+			"frameMs": 140
 		},
 		"piu_sweep": {
 			"start": 52,
@@ -59,29 +180,42 @@
 			"loop": false,
 			"frameMs": 90
 		},
-		"piu_stab": {
-			"start": 64,
-			"end": 71,
+		"piu_unbound": {
+			"start": 76,
+			"end": 79,
 			"loop": false,
-			"frameMs": 100
-		},
-		"piu_bound": {
-			"start": 73,
-			"end": 76,
-			"loop": true,
-			"frameMs": 100
-		},
-		"piu_groggy": {
-			"start": 82,
-			"end": 85,
-			"loop": true,
-			"frameMs": 150
+			"frameMs": 140
 		},
 		"piu_vanish": {
 			"start": 86,
 			"end": 92,
 			"loop": false,
-			"frameMs": 90
+			"frameMs": 100
+		},
+		"piu_hover_end": {
+			"frames": [
+				88,
+				87,
+				86,
+				10
+			],
+			"loop": false,
+			"frameMs": 145
+		},
+		"piu_hover_start": {
+			"frames": [
+				92,
+				91,
+				90
+			],
+			"loop": false,
+			"frameMs": 140
+		},
+		"piu_hover": {
+			"start": 89,
+			"end": 89,
+			"loop": true,
+			"frameMs": 100
 		}
 	}
 }
