@@ -215,6 +215,7 @@ private:
 	HRESULT				Draw_Fx(const XMMATRIX& matWorld, const char* pPass, const Float4& vColor, const Float4& vShape,
 							const Float4& vUVRect = Float4(0.f, 0.f, 1.f, 1.f), ShaderResourceView* pTexture = nullptr);
 	HRESULT				Draw_FloorDisc(const Shared::VEC2& vCenter, float fRadius, const char* pPass, const Float4& vColor, const Float4& vShape);
+	HRESULT				Draw_FloorRing(const Shared::VEC2& vCenter, float fRadius, float fAlpha);	/* 장판 원의 흰 테두리 (안쪽 채움 원, 바깥 원 모두) */
 	HRESULT				Draw_WarnSprite(const Shared::VEC2& vCenter, float fRadius, float fAlpha);
 	/* 시트 프레임 하나를 엔진 위치(발밑 = 피벗)에 그림. 더하기 그림이면 pPass 대신 SpriteAdd */
 	HRESULT				Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass);

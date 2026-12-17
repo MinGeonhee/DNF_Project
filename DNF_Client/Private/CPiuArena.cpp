@@ -39,6 +39,7 @@ namespace
 	constexpr float		HEAD_HEIGHT			= 140.f;		/* 머리 위 HP 막대 높이 */
 	constexpr float		NO_VALUE			= -1.e9f;
 	constexpr float		BURST_SEC			= 0.35f;		/* 장판이 터질 때 번쩍임이 사라지는 시간 */
+	constexpr float		RING_WIDTH			= 3.f;			/* 장판 원 흰 테두리 두께 (정규화 바닥 공간) */
 	constexpr float		TRACK_INNER_RATIO	= 0.45f;		/* 추적 장판의 안쪽 원 크기 (바깥 원 대비). 안쪽이 다 차면 위치 고정 */
 	constexpr float		EFFECT_FPS			= 20.f;			/* 이펙트 img는 클립이 없어 프레임을 이 빠르기로 차례로 */
 	constexpr float		BOSS_TURN_DISTANCE	= 15.f;			/* 가장 가까운 플레이어가 이만큼 넘어가야 보스가 돌아봄 (떨림 방지) */
@@ -1481,6 +1482,15 @@ HRESULT CPiuArena::Draw_FloorDisc(const Shared::VEC2& vCenter, float fRadius, co
 	return Draw_Fx(matWorld, pPass, vColor, vShape);
 }
 
+HRESULT CPiuArena::Draw_FloorRing(const Shared::VEC2& vCenter, float fRadius, float fAlpha)
+{
+	/* 원작 경고 원은 안쪽 채움 원·바깥 원 모두 흰 테두리. 두께는 반지름과 관계없이 일정하게 (정규화 바닥 공간 RING_WIDTH) */
+	if (fRadius <= RING_WIDTH || fAlpha <= 0.f) return S_OK;
+	const float fInnerRatio	= 1.f - RING_WIDTH / fRadius;
+	const float fSoft		= (std::min)(0.3f, 1.f / fRadius);
+	return Draw_FloorDisc(vCenter, fRadius, "Disc", Float4(1.f, 1.f, 1.f, 0.9f * fAlpha), Float4(fInnerRatio, fSoft, 0.f, 1.f));
+}
+
 HRESULT CPiuArena::Draw_WarnSprite(const Shared::VEC2& vCenter, float fRadius, float fAlpha)
 {
 	const SPRITE_FRAME* pFrame = m_pWarnCircle ? m_pWarnCircle->Get_Frame(m_iWarnFrame) : nullptr;
@@ -1551,7 +1561,13 @@ HRESULT CPiuArena::Render_FloorFx()
 			const float fRatio = fInner > 0.f ? fInner / tLook.fFillRadius : 0.f;
 			if (FAILED(Draw_FloorDisc(tGeo.vCenter, tLook.fFillRadius, "Disc", Float4(0.85f, 0.02f, 0.05f, 0.75f * tLook.fAlpha), Float4(fRatio, 0.04f, 0.35f, 0.45f))))
 				return E_FAIL;
+			if (FAILED(Draw_FloorRing(tGeo.vCenter, tLook.fFillRadius, tLook.fAlpha)))		/* 안쪽(채움) 원 흰 테두리 */
+				return E_FAIL;
 		}
+
+		/* 바깥 원 흰 테두리 (경고 동안) */
+		if (!tLook.isActive && !tView.isCancelled && FAILED(Draw_FloorRing(tGeo.vCenter, tGeo.fRadius, tLook.fAlpha)))
+			return E_FAIL;
 
 		/* 터짐 : 바깥 원까지 밝게 번쩍이고 사라짐 (더하기) */
 		if (tLook.fBurst > 0.f)
