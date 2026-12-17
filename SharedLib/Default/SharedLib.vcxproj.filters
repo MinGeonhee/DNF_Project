@@ -28,6 +28,9 @@
     <Filter Include="97. Header">
       <UniqueIdentifier>{0719981a-7d98-49ef-a2b6-97f95b095e3f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="02. Utill\DataFile">
+      <UniqueIdentifier>{709d79a8-e9d3-47d6-8037-c38dce606b25}</UniqueIdentifier>
+    </Filter>
     <Filter Include="02. Utill\MapData">
       <UniqueIdentifier>{95ac0da9-83da-45f2-8ae2-612d33b76283}</UniqueIdentifier>
     </Filter>
@@ -135,6 +138,30 @@
     <ClInclude Include="..\Public\PickupData.h">
       <Filter>97. Header\00. Data</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\DataNames.h">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\ClipTiming.h">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\HazardFile.h">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\PatternDoc.h">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\EffectData.h">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\BossFile.h">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Public\RoomFile.h">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Private\JsonCommon.h">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\PiuData.h">
       <Filter>97. Header\00. Data\Boss</Filter>
     </ClInclude>
@@ -188,6 +215,24 @@
     <ClCompile Include="..\private\CPatternSelector.cpp">
       <Filter>01. System\PatternSelector</Filter>
     </ClCompile>
+    <ClCompile Include="..\Private\ClipTiming.cpp">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\HazardFile.cpp">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\PatternDoc.cpp">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\EffectData.cpp">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\BossFile.cpp">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Private\RoomFile.cpp">
+      <Filter>02. Utill\DataFile</Filter>
+    </ClCompile>
     <ClCompile Include="..\Private\MapData.cpp">
       <Filter>02. Utill\MapData</Filter>
     </ClCompile>
@@ -205,9 +250,6 @@
     </ClCompile>
     <ClCompile Include="..\Private\PickupData.cpp">
       <Filter>97. Header\00. Data</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Private\PiuData.cpp">
-      <Filter>97. Header\00. Data\Boss</Filter>
     </ClCompile>
     <ClCompile Include="..\Private\RoomEventCodec.cpp">
       <Filter>01. System\Room</Filter>

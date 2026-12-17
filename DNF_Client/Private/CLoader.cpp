@@ -21,6 +21,8 @@
 #include "CRemotePlayer.h"
 #include "CPiuArena.h"
 #include "PiuVisual.h"
+#include "PiuData.h"
+#include "RoomFile.h"
 
 USING(Client)
 USING(Engine)
@@ -270,20 +272,36 @@ HRESULT CLoader::Loading_Title()
 			return E_FAIL;
 	}
 
-	/* 피우 본체와 이펙트 시트 (PiuVisual). 원작 리소스라 커밋하지 않음 : 없으면 건너뛰고 CPiuArena가 색 도형으로 그림 */
-	vector<pair<wstring, wstring>> vecPiuSheets{ { PiuVisual::BODY_DIR, PiuVisual::BODY_IMG } };
-	for (const wchar_t* pEffectImg : PiuVisual::EFFECT_IMGS)
-		vecPiuSheets.emplace_back(PiuVisual::EFFECT_DIR, pEffectImg);
-	for (const auto& [wstrDir, wstrImg] : vecPiuSheets)
+	/* 피우 본체와 이펙트 시트 : 방 파일 묶음(보스 파일 look.body, 이펙트 표)이 가리키는 그림. 원작 리소스라 커밋하지 않음 */
+	/* 없으면 건너뛰고 CPiuArena가 색 도형으로 그림. 묶음을 못 읽으면 CPiuArena 가 같은 이유로 실패를 알림 */
 	{
-		CSpriteSheet* pPiuSheet = Create_SpriteSheet(m_pDevice, m_pDeviceContext, wstrDir + wstrImg + L".sprite.json");
-		if (nullptr == pPiuSheet)
+		std::string strError;
+		const std::optional<Shared::ROOM_BUNDLE> optBundle = Shared::Load_RoomBundle(Shared::PIU_ROOM_PATH, &strError, false);
+		vector<std::filesystem::path> vecPiuSheets;
+		if (optBundle)
 		{
-			OutputDebugStringW((L"CLoader::Loading_Title, 피우 그림 없음 (건너뜀). img: " + wstrImg + L"\n").c_str());
-			continue;
+			if (!optBundle->BodySheetPath.empty())
+				vecPiuSheets.push_back(optBundle->BodySheetPath);
+			if (optBundle->optEffects)
+				for (const Shared::EFFECT_DESC& tDesc : optBundle->optEffects->vecEffects)
+					for (const std::string* pImg : { &tDesc.strNormalImg, &tDesc.strAddImg })
+						if (!pImg->empty())
+							vecPiuSheets.push_back(optBundle->optEffects->ImageDir / PiuVisual::To_Wide(*pImg));
 		}
-		if (FAILED(m_pGameManager->ResourceManager_Add_Resource(PiuVisual::Sheet_Tag(wstrImg), pPiuSheet)))
-			return E_FAIL;
+		else
+			OutputDebugStringA(("CLoader::Loading_Title Failed, room data. reason: " + strError + "\n").c_str());
+
+		for (const std::filesystem::path& SheetPath : vecPiuSheets)
+		{
+			CSpriteSheet* pPiuSheet = Create_SpriteSheet(m_pDevice, m_pDeviceContext, PiuVisual::Sheet_File(SheetPath).wstring());
+			if (nullptr == pPiuSheet)
+			{
+				OutputDebugStringW((L"CLoader::Loading_Title, 피우 그림 없음 (건너뜀). path: " + SheetPath.wstring() + L"\n").c_str());
+				continue;
+			}
+			if (FAILED(m_pGameManager->ResourceManager_Add_Resource(PiuVisual::Sheet_Tag(SheetPath), pPiuSheet)))
+				return E_FAIL;
+		}
 	}
 
 #pragma endregion

@@ -1,0 +1,21 @@
+{
+	"version": 1,
+	"map": "../Map/Piu.map.json",
+	"boss": "../Boss/Piu.boss.json",
+	"spawns": {
+		"boss": "piu_boss",
+		"playerPrefix": "player_"
+	},
+	"player": {
+		"radius": 20.0,
+		"maxHp": 1000.0,
+		"reviveSec": 2.0,
+		"hit": {
+			"front": 150.0,
+			"back": 30.0,
+			"depth": 30.0,
+			"maxHeight": 80.0,
+			"damage": 500
+		}
+	}
+}

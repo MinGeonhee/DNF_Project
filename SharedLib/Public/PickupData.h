@@ -30,7 +30,8 @@ struct PICKUP_PRESET
 
 	// 그리기
 	float           fFloatHeight{ 0.f };    // 공중에 떠 있는 높이
-	std::string     strVisualId;
+	std::string     strVisualId;            // 떠 있는 동안 반복할 이펙트 (이펙트 표 ID)
+	std::string     strEndEffectId;         // 주웠거나 흡수돼 사라질 때 이펙트 (이펙트 표 ID)
 };
 
 struct COMPILED_PICKUP

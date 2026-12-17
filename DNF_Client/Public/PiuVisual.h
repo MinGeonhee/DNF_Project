@@ -1,27 +1,23 @@
 ﻿#pragma once
+#include <filesystem>
+#include <string>
 
 NS_BEGIN(Client)
 
-/* 피우 그림 파일 위치와 이름 (E2). CLoader(읽기)와 CPiuArena(그리기)가 같이 씀 */
-/*  - 그림은 Packer로 뽑은 원작 리소스라 커밋하지 않음 (Resource/Monster/). 없으면 CPiuArena가 색 도형으로 대신 그림 */
-/*  - 시트 리소스 Tag = "SpriteSheet_" + img 이름 (아바타 시트와 같은 규칙) */
+/* 피우 그림 시트 이름 규칙 (CLoader 가 올리고 CPiuArena 가 찾음). 어떤 그림을 쓸지는 데이터가 정함 : */
+/*  - 본체 : 보스 파일 look.body (Data/Boss/Piu.boss.json)                                            */
+/*  - 이펙트 : 이펙트 표 (Data/Effect/Piu.effect.json, 툴 Effect 탭)                                    */
 namespace PiuVisual
 {
-	inline constexpr const wchar_t*	BODY_DIR	= L"../../Resource/Monster/Piu/";			/* 실행 위치 DNF_Client/Default 기준 */
-	inline constexpr const wchar_t*	EFFECT_DIR	= L"../../Resource/Monster/Piu/Effect/";
-	inline constexpr const wchar_t*	BODY_IMG	= L"cursedpius";							/* 본체 한 장 (93프레임, 피벗 548, 648) */
-	inline constexpr const wchar_t*	CLIP_PATH	= L"../../Data/Clip/Piu.clip.json";			/* 본체 클립 (툴 Animation 탭) */
-	inline constexpr const wchar_t*	ACTION_PATH	= L"../../Data/Action/Piu.action.json";		/* 칸별 시간, 배속 (툴 Animation 탭 Action). 없으면 클립의 일괄 칸 시간 */
+	/* 시트 경로 = sprite.json 경로에서 ".sprite.json" 을 뺀 것. 리소스 Tag 는 정규화한 그 경로 (이름이 같은 다른 폴더 그림과 겹치지 않게) */
+	inline wstring	Sheet_Tag(const std::filesystem::path& SheetPath)	{ return L"SpriteSheet_" + SheetPath.lexically_normal().wstring(); }
+	inline std::filesystem::path	Sheet_File(const std::filesystem::path& SheetPath)	{ return std::filesystem::path(SheetPath).concat(L".sprite.json"); }
 
-	/* 쓰는 이펙트 img. "_n" = 일반 섞기, "_d" = 더하기 섞기 (검은 바탕) */
-	inline constexpr const wchar_t*	EFFECT_IMGS[] = {
-		L"bottomboom_n", L"bottomboom_d",			/* P1 마름모 충돌 */
-		L"bloodball_loop_n", L"bloodball_loop_d",	/* 생명구슬 (떠 있는 동안 반복) */
-		L"bloodball_end",							/* 생명구슬 사라짐 (주움, 흡수) */
-		L"dashcrack",								/* P7 돌진 발밑 균열 */
-	};
-
-	inline wstring	Sheet_Tag(const wstring& wstrImg)	{ return L"SpriteSheet_" + wstrImg; }
+	/* 데이터 파일의 문자열(UTF-8) -> 경로·Tag 에 쓰는 wstring */
+	inline wstring	To_Wide(const std::string& strUtf8)
+	{
+		return std::filesystem::path(std::u8string(strUtf8.begin(), strUtf8.end())).wstring();
+	}
 }
 
 NS_END

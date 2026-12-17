@@ -1,0 +1,213 @@
+{
+	"version": 1,
+	"id": "cursed_piu",
+	"maxHp": 20000.0,
+	"walkSpeed": 110.0,
+	"approachDist": 160.0,
+	"repositionMs": [
+		500,
+		1000
+	],
+	"recoverMs": 600,
+	"footSize": [
+		80.0,
+		30.0
+	],
+	"files": {
+		"hazard": "../Hazard/Piu.hazard.json",
+		"pattern": "../Pattern/Piu.pattern.json",
+		"effect": "../Effect/Piu.effect.json",
+		"clip": "../Clip/Piu.clip.json",
+		"action": "../Action/Piu.action.json"
+	},
+	"entries": [
+		{
+			"pattern": "P1_Wongiok",
+			"category": "Strong",
+			"weight": 1
+		},
+		{
+			"pattern": "P8_Burrow",
+			"category": "Strong",
+			"weight": 1
+		},
+		{
+			"pattern": "P9_Spiral",
+			"category": "Strong",
+			"weight": 1
+		},
+		{
+			"pattern": "P10_Dash",
+			"category": "Strong",
+			"weight": 1
+		},
+		{
+			"pattern": "P6_Teleport",
+			"category": "Medium",
+			"weight": 1
+		},
+		{
+			"pattern": "P7_Rush",
+			"category": "Medium",
+			"weight": 1
+		},
+		{
+			"pattern": "P11_Stab",
+			"category": "Medium",
+			"weight": 1
+		}
+	],
+	"painGimmick": {
+		"firstDelayMs": 6000,
+		"intervalMs": 18000,
+		"drainPercent": 10.0,
+		"orbPickup": "blood_orb",
+		"scatter": [
+			70.0,
+			130.0
+		],
+		"maxGauge": 3,
+		"slowRatio": 0.5,
+		"debuffMs": 5000,
+		"mashCount": 20
+	},
+	"pickups": [
+		{
+			"id": "blood_orb",
+			"radius": 30.0,
+			"lifeMs": 4000,
+			"effect": "HealPercent",
+			"value": 10.0,
+			"floatHeight": 45.0,
+			"visual": "bloodball_loop"
+		}
+	],
+	"look": {
+		"body": "../../Resource/Monster/Piu/cursedpius",
+		"idle": "piu_idle",
+		"appearFirst": "piu_appear",
+		"appear": "piu_appear2",
+		"vanish": "piu_vanish",
+		"walk": "piu_attack1",
+		"groggy": "piu_groggy",
+		"hover": {
+			"clip": "piu_hover",
+			"height": 12.0,
+			"amplitude": 6.0,
+			"hz": 0.9
+		},
+		"patterns": [
+			{
+				"pattern": "P1_Wongiok",
+				"start": [
+					"piu_vanish"
+				],
+				"teleport": [
+					"piu_appear2",
+					"piu_cast",
+					"piu_idle"
+				],
+				"end": [
+					"piu_idle"
+				]
+			},
+			{
+				"pattern": "P6_Teleport",
+				"start": [
+					"piu_vanish"
+				],
+				"teleport": [
+					"piu_appear2",
+					"piu_grab",
+					"piu_idle"
+				],
+				"end": [
+					"piu_idle"
+				]
+			},
+			{
+				"pattern": "P7_Rush",
+				"start": [
+					"piu_vanish"
+				],
+				"teleport": [
+					"piu_appear2",
+					"piu_attack1"
+				],
+				"end": [
+					"piu_idle"
+				],
+				"move": "piu_attack1"
+			},
+			{
+				"pattern": "P8_Burrow",
+				"start": [
+					"piu_vanish",
+					"piu_hover_start",
+					"piu_hover"
+				],
+				"end": [
+					"piu_idle"
+				],
+				"untargetable": [
+					"piu_vanish",
+					"piu_hover_start",
+					"piu_hover"
+				],
+				"sync": {
+					"hazard": "piu_burrow_circle",
+					"clips": [
+						"piu_hover_end",
+						"piu_sweep",
+						"piu_idle"
+					],
+					"clip": "piu_sweep",
+					"frame": 60
+				}
+			},
+			{
+				"pattern": "P9_Spiral",
+				"start": [
+					"piu_vanish"
+				],
+				"teleport": [
+					"piu_appear2",
+					"piu_stab"
+				],
+				"end": [
+					"piu_stab_end",
+					"piu_idle"
+				]
+			},
+			{
+				"pattern": "P10_Dash",
+				"start": [
+					"piu_vanish"
+				],
+				"teleport": [
+					"piu_appear2",
+					"piu_idle"
+				],
+				"end": [
+					"piu_idle"
+				],
+				"move": "piu_dash"
+			},
+			{
+				"pattern": "P11_Stab",
+				"start": [
+					"piu_vanish"
+				],
+				"teleport": [
+					"piu_appear2",
+					"piu_rush",
+					"piu_idle"
+				],
+				"end": [
+					"piu_idle"
+				],
+				"faceCenter": true
+			}
+		]
+	}
+}

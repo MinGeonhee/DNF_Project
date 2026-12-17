@@ -1,0 +1,48 @@
+{
+	"version": 1,
+	"imageDir": "../../Resource/Monster/Piu/Effect/",
+	"effects": [
+		{
+			"id": "bottomboom",
+			"normal": "bottomboom_n",
+			"add": "bottomboom_d",
+			"layer": "Object",
+			"pivot": "Bottom",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": false
+		},
+		{
+			"id": "bloodball_loop",
+			"normal": "bloodball_loop_n",
+			"add": "bloodball_loop_d",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false
+		},
+		{
+			"id": "bloodball_end",
+			"normal": "bloodball_end",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": false
+		},
+		{
+			"id": "dashcrack",
+			"normal": "dashcrack",
+			"layer": "Floor",
+			"pivot": "Sheet",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": true
+		}
+	]
+}

@@ -5,6 +5,7 @@
 #include "PickupData.h"
 #include "RoomEvent.h"
 #include "PiuData.h"
+#include "RoomFile.h"
 #include "NetVar.h"
 
 NS_BEGIN(Engine)
@@ -13,8 +14,6 @@ FD CShader;
 FD CVIBuffer_Rect;
 FD CSpriteSheet;
 FD CTexture;
-struct Clip_Data;		/* CClipFile.h  CLIP_DATA */
-struct Action_Data;		/* CActionFile.h ACTION_DATA */
 NS_END
 
 NS_BEGIN(Client)
@@ -27,16 +26,14 @@ FD CShapeDrawer;		/* 색 도형을 모아 그리는 작은 도우미 (CPiuArena.
 /*  - 보내는 것 : 내 변수 (위치, 높이, 좌우, HP, 줍기 신청, 신청 틱, 보스 대미지 누적). anim은 CPlayerState가 씀 */
 /*  - 판정 (D37) : 장판 맞음, 구슬 닿음, 평타로 보스 때림은 내 클라가 정함. 구슬 줍기 확정은 서버 */
 /*  - 원격 플레이어(CRemotePlayer)를 접속자 목록대로 만들고 지움 */
-/* 그리기 : 장판 바탕은 원작 warning 그림, 채움·터짐·구슬은 셰이더(Shader_RoomFx)로 계산한 원, 보스는 임시 색 도형 */
-/*  (보스 그림 cursedpius.img가 아직 없음. 생기면 Render_Objects만 바꿈) */
+/*  - 데이터 : 방 파일 하나(Data/Room/Piu.room.json)에서 맵·보스·장판·패턴·이펙트·클립을 읽음 (서버와 같은 함수 Load_RoomBundle) */
+/*  - 보스 클립은 보스 파일의 look, 이펙트는 이펙트 표, 판정 수치는 방 파일의 player 를 씀. 이 클래스에는 데이터를 적지 않음 */
+/* 그리기 : 장판 바탕은 원작 warning 그림, 채움·터짐·구슬은 셰이더(Shader_RoomFx)로 계산한 원, 보스·이펙트는 시트 그림 */
 class CPiuArena final : public CGameObject
 {
 	using Super = CGameObject;
 public:
 	static constexpr const wchar_t*	PROTO_TAG		= L"Proto_GameObject_PiuArena";
-	static constexpr float			PLAYER_MAX_HP	= 1000.f;
-	static constexpr float			PLAYER_RADIUS	= 20.f;		/* 판정 반지름 (정규화 바닥 공간) */
-	static constexpr uint32_t		BOSS_HIT_DAMAGE	= 500;		/* 평타 한 타가 보스에게 주는 대미지 */
 
 	typedef struct Clone_Desc : public GAMEOBJECT_DESC
 	{
@@ -61,7 +58,7 @@ private:
 		bool							isCancelled{ false };
 		float							fCancelAge{ 0.f };
 		bool							isImpactShown{ false };	/* 터질 때 이펙트(HAZARD_PRESET::strImpactEffectId)를 냈는지 */
-		bool							isSyncPlayed{ false };	/* 터지는 순간에 맞춘 보스 클립을 틀었는지 (PATTERN_LOOK::pSyncHazardId) */
+		bool							isSyncPlayed{ false };	/* 터지는 순간에 맞춘 보스 클립을 틀었는지 (BOSS_PATTERN_LOOK::strSyncHazard) */
 	};
 
 	/* 받은 줍기 물체 하나 */
@@ -92,20 +89,7 @@ private:
 	{
 		CSpriteSheet*	pSheet{ nullptr };		/* AddRef 해서 가짐. 그림이 없으면 nullptr */
 		Float2			vPivot{};
-		bool			isAdditive{ false };	/* "_d", "add" 이름 = 더하기 섞기 (검은 바탕) */
-	};
-
-	/* 보스 본체 클립 하나 (Data/Clip/Piu.clip.json) */
-	/* 칸 시간은 Action(Data/Action/Piu.action.json)의 칸별 시간이 있으면 그것, 없으면 클립의 일괄 칸 시간. 배속까지 곱해 둔 값 */
-	struct BOSS_CLIP
-	{
-		vector<uint32>	vecFrames;
-		vector<float>	vecEndSec;				/* 칸 i 가 끝나는 시각(초, 누적). 마지막 값 = 클립 길이 */
-		bool			isLoop{ false };
-		uint32			iLoopFrom{ 0 };			/* 반복할 때 되돌아갈 칸 (CLIP_DATA::iLoopFrom). 앞부분은 한 번만 */
-
-		float			Get_Length() const		{ return vecEndSec.empty() ? 0.f : vecEndSec.back(); }
-		float			Get_LoopStart() const	{ return (iLoopFrom == 0 || iLoopFrom > vecEndSec.size()) ? 0.f : vecEndSec[iLoopFrom - 1]; }
+		bool			isAdditive{ false };	/* 더하기 섞기 (이펙트 표의 add 그림, 검은 바탕) */
 	};
 
 	/* 그리는 층 (원작 2D 게임의 그리는 순서). 위 층부터 차례로 그리고, 물체 층 안에서만 깊이(바닥 y)로 앞뒤를 정함 */
@@ -115,23 +99,24 @@ private:
 	/*  - Ui         : 화면 UI, 머리 위 HP              (BLEND 때, 맨 마지막)                            */
 	enum class RENDER_LAYER : uint8_t { Background, Floor, Object, Ui };
 
-	/* 이펙트 한 종류 = 일반 레이어 + 더하기 레이어 (둘 중 하나만 있어도 됨) */
+	/* 이펙트 한 종류 (이펙트 표 한 줄) = 일반 그림 + 더하기 그림 (둘 중 하나만 있어도 됨) */
 	struct EFFECT_KIND
 	{
-		RENDER_LAYER	eLayer{ RENDER_LAYER::Object };
-		SPRITE_SET		tNormal;
-		SPRITE_SET		tAdd;
-		uint32			iFrameCnt{ 0 };
-		bool			isGroundAnchor{ false };	/* 바닥에서 솟는 그림 : 피벗을 그림 아래 끝으로 (Ready_PiuVisual) */
+		const Shared::EFFECT_DESC*	pDesc{ nullptr };		/* 표 (m_optBundle 이 가짐) : 속도, 크기, 반복, 뒤집기 */
+		RENDER_LAYER				eLayer{ RENDER_LAYER::Object };
+		SPRITE_SET					tNormal;
+		SPRITE_SET					tAdd;
+		uint32						iFrameCnt{ 0 };
 	};
 
-	/* 재생 중인 이펙트 하나 (한 번 재생하고 사라짐) */
+	/* 재생 중인 이펙트 하나 (반복이 아니면 한 번 재생하고 사라짐) */
 	struct EFFECT_VIEW
 	{
 		const EFFECT_KIND*	pKind{ nullptr };
 		Shared::VEC2		vPos{};			/* 방 좌표 바닥 */
 		float				fHeight{ 0.f };
 		float				fAge{ 0.f };
+		bool				isFlip{ false };	/* 생길 때 보스가 왼쪽을 보고 있었음 (EFFECT_DESC::isFlipWithBoss) */
 	};
 
 	/* 한 플레이어가 내 화면에서 서 있는 곳 */
@@ -150,7 +135,7 @@ private:
 	void				Ready_WarnFrame();
 	HRESULT				Ready_Background();
 	void				Ready_PiuVisual();
-	SPRITE_SET			Load_SpriteSet(const wstring& wstrDir, const wstring& wstrImg) const;
+	SPRITE_SET			Load_SpriteSet(const std::filesystem::path& SheetPath, bool isAdditive) const;	/* SheetPath = sprite.json 경로에서 ".sprite.json" 을 뺀 것 */
 public:
 	virtual void		Update(float DT)							override;
 	virtual HRESULT		Add_RenderGroup()							override;
@@ -174,19 +159,21 @@ private:
 	void				On_Event(const Shared::ROOM_EVENT& tEvent);
 
 	/* 보스 클립 : 차례로 틀 클립들. 반복하지 않는 클립이 끝나면 다음으로, 마지막은 그대로 (없는 클립은 건너뜀) */
-	void				Play_BossClips(const vector<const wchar_t*>& vecClips);
+	void				Play_BossClips(const vector<string>& vecClips);
 	void				Update_BossClip(float DT);
-	void				Update_BossMoveClip();
-	void				Update_BossFacing(bool isForce);	/* 동작 클립(반복 아님) 중에는 돌아보지 않음. isForce = 순간이동 직후처럼 바로 정할 때 */		/* 걷기·돌진처럼 움직이는 동안의 클립 (PATTERN_LOOK::pMoveClip) */
-	bool				Is_BossSpriteReady() const	{ return nullptr != m_tBossBody.pSheet && !m_umapBossClips.empty(); }
+	void				Update_BossMoveClip();				/* 걷기·돌진처럼 움직이는 동안의 클립 (BOSS_PATTERN_LOOK::strMoveClip, 패턴 사이는 look 의 walk) */
+	void				Update_BossFacing(bool isForce);	/* 동작 클립(반복 아님) 중에는 돌아보지 않음. isForce = 순간이동 직후처럼 바로 정할 때 */
+	bool				Is_BossSpriteReady() const;
 	uint32				Get_BossFrame() const;
-	Float2				Get_BossDrawPos() const;					/* 발밑 엔진 좌표 + 떠 있는 높이 (땅에 숨은 기둥이 위아래로 흔들림) */
-	float				Get_ClipSec(const wchar_t* pClip) const;	/* 클립 한 번 길이 (없으면 0) */
-	float				Get_ClipSecToFrame(const wchar_t* pClip, uint32 iFrame) const;	/* 클립 시작부터 그 그림 프레임이 처음 나올 때까지 (없으면 0) */
+	Float2				Get_BossDrawPos() const;					/* 발밑 엔진 좌표 + 떠 있는 높이 (look 의 hover 클립이면 위아래로 흔들림) */
+	float				Get_ClipSec(const string& strClip) const;	/* 클립 한 번 길이 (없으면 0) */
+	float				Get_ClipSecToFrame(const string& strClip, uint32 iFrame) const;	/* 클립 시작부터 그 그림 프레임이 처음 나올 때까지 (없으면 0) */
 	bool				Is_BossUntargetable() const;
-	static BOSS_CLIP	Make_BossClip(const Engine::Clip_Data& tClip, const Engine::Action_Data* pAction);	/* CClipFile.h, CActionFile.h */
+	const Shared::BOSS_LOOK&			Get_Look() const		{ return m_optBundle->tBossFile.tLook; }
+	const Shared::BOSS_PATTERN_LOOK*	Get_PatternLook() const	{ return Get_Look().Find(m_strBossPattern); }
+	const Shared::PLAYER_COMBAT_DATA&	Get_Player() const		{ return m_optBundle->tRoom.tPlayer; }
 
-	void				Spawn_Effect(const wstring& wstrKind, const Shared::VEC2& vPos, float fHeight);
+	void				Spawn_Effect(const string& strEffectId, const Shared::VEC2& vPos, float fHeight);
 	void				Update_Effects(float DT);
 	void				Reset_Room();									/* 서버 방이 처음부터 다시 시작함 (R 키) */
 	void				Apply_Damage(float fDamage);
@@ -220,7 +207,9 @@ private:
 	HRESULT				Draw_FloorRing(const Shared::VEC2& vCenter, float fRadius, float fAlpha);	/* 장판 원의 흰 테두리 (안쪽 채움 원, 바깥 원 모두) */
 	HRESULT				Draw_WarnSprite(const Shared::VEC2& vCenter, float fRadius, float fAlpha);
 	/* 시트 프레임 하나를 엔진 위치(발밑 = 피벗)에 그림. 더하기 그림이면 pPass 대신 SpriteAdd */
-	HRESULT				Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass);
+	HRESULT				Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass, float fScale = 1.f);
+	HRESULT				Draw_Effect(const EFFECT_VIEW& tEffect, const Float2& vEnginePos, float fZ, float fAlpha);	/* 일반 그림 -> 더하기 그림 */
+	uint32				Get_EffectFrame(const EFFECT_KIND& tKind, float fAge) const;
 
 	HAZARD_LOOK			Get_HazardLook(const HAZARD_VIEW& tView) const;
 	/* 마름모 투사체 위치 (방 좌표 바닥 + 높이)와 화면 방향. 그릴 게 없으면 false */
@@ -230,7 +219,7 @@ private:
 	uint32								m_iSceneID{ 0 };
 	bool								m_isHandlerSet{ false };
 
-	std::optional<Shared::PIU_ROOM>		m_optRoom;				/* 맵 파일 (격자 + 스폰). 서버와 같은 파일 */
+	std::optional<Shared::ROOM_BUNDLE>	m_optBundle;			/* 방 파일 묶음 (맵·보스·장판·패턴·이펙트·클립). 서버와 같은 파일, 같은 함수 */
 	Shared::VEC2						m_vLastLocalPos{};		/* 내 캐릭터가 마지막으로 서 있던 이동 가능한 자리 */
 	std::optional<Shared::CHazardTable>	m_optHazardTable;
 	std::optional<Shared::CPickupTable>	m_optPickupTable;
@@ -295,23 +284,22 @@ private:
 	Shared::VEC2						m_vBackgroundPos{};			/* 배경 그림 왼쪽 위 (방 좌표) */
 	Float2								m_vBackgroundSize{};		/* 배경 그림 크기 (픽셀 = 방 좌표 단위) */
 
-	/* 보스 본체 그림 (PiuVisual). 없으면 색 도형 */
+	/* 보스 본체 그림 (보스 파일 look.body). 없으면 색 도형 */
 	SPRITE_SET							m_tBossBody;
-	unordered_map<wstring, BOSS_CLIP>	m_umapBossClips;
-	wstring								m_wstrBossClip;				/* 지금 클립 */
+	const Shared::CClipTiming*			m_pClips{ nullptr };		/* 클립 시간표 (m_optBundle 이 가짐). 없으면 색 도형 */
+	string								m_strBossClip;				/* 지금 클립 */
 	float								m_fBossClipTime{ 0.f };
-	vector<wstring>						m_vecBossClipQueue;			/* 다음에 틀 클립들 */
+	vector<string>						m_vecBossClipQueue;			/* 다음에 틀 클립들 */
 	std::string							m_strBossPattern;			/* 지금 패턴 ID (순간이동 뒤 클립을 고를 때) */
 	uint32_t							m_iPrevBossState{ 0xFF };
 	bool								m_isBossFacingLeft{ false };
 	Shared::VEC2						m_vBossPrevPos{};			/* 지난 프레임 위치 (움직임 빠르기·방향) */
-	bool								m_isBossHidden{ false };
+	bool								m_isBossHidden{ false };	/* 사라짐 클립이 끝나 숨은 상태 (그리지 않음, 맞지 않음). 다음 클립을 틀면 풀림 */
 	bool								m_isDebugView{ false };		/* F11 로 켜고 끔 (Render_Debug) */
-	Shared::VEC2						m_vBossFootSize{};			/* 보스 발밑 상자 (BOSS_DATA::vFootSize, 디버그 그리기용) */	/* 사라짐 클립이 끝나 숨은 상태 (그리지 않음, 맞지 않음). 다음 클립을 틀면 풀림 */
 	Shared::VEC2						m_vBossVelocity{};			/* 화면에 그리는 위치 기준 속도 (픽셀/초, 부드럽게) */
 
 	/* 이펙트 */
-	unordered_map<wstring, EFFECT_KIND>	m_umapEffects;				/* 종류 이름 (bottomboom ...) -> 그림 */
+	unordered_map<string, EFFECT_KIND>	m_umapEffects;				/* 이펙트 표 ID -> 그림 */
 	vector<EFFECT_VIEW>					m_vecEffects;
 	uint32								m_iWarnFrame{ 0 };			/* 바탕으로 쓸 프레임 (그림 영역이 가장 큰 것) */
 	Float2								m_vWarnCenter{};			/* 모든 프레임을 합친 그림 영역의 가운데 (캔버스 픽셀) */

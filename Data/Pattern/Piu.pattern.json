@@ -1,0 +1,596 @@
+{
+	"version": 1,
+	"patterns": [
+		{
+			"id": "P1_Wongiok",
+			"tail": 300,
+			"actions": [
+				{
+					"t": 0,
+					"type": "log",
+					"text": "P1 원기옥"
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "wait",
+					"minMs": 500,
+					"maxMs": 2000
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "teleport",
+					"target": {
+						"anchor": "NearestPlayerRandomSide",
+						"offset": [
+							260.0,
+							0.0
+						]
+					}
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_appear2"
+						]
+					},
+					"type": "repeat",
+					"spawn": {
+						"preset": "piu_diamond_circle",
+						"track": "Player",
+						"source": {
+							"anchor": "Self",
+							"offset": [
+								-150.0,
+								0.0
+							]
+						}
+					},
+					"count": 6,
+					"stepMs": 300,
+					"sourceStep": [
+						60.0,
+						0.0
+					],
+					"sourceHeights": [
+						170.0,
+						210.0
+					]
+				}
+			]
+		},
+		{
+			"id": "P6_Teleport",
+			"tail": 300,
+			"actions": [
+				{
+					"t": 0,
+					"type": "log",
+					"text": "P6 순간이동"
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "wait",
+					"minMs": 500,
+					"maxMs": 2000
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "ring",
+					"preset": "piu_ring_burst",
+					"center": {
+						"anchor": "NearestPlayer"
+					},
+					"count": 8,
+					"gap": 10.0
+				},
+				{
+					"t": {
+						"ms": 200,
+						"add": [
+							"clip:piu_vanish",
+							"warn:piu_ring_burst"
+						]
+					},
+					"type": "teleport",
+					"target": {
+						"anchor": "NearestPlayer",
+						"offset": [
+							140.0,
+							0.0
+						]
+					}
+				},
+				{
+					"t": {
+						"ms": 250,
+						"add": [
+							"clip:piu_vanish",
+							"warn:piu_ring_burst"
+						]
+					},
+					"type": "spawn",
+					"preset": "piu_grab_circle",
+					"track": "Player",
+					"source": {
+						"anchor": "Self"
+					}
+				}
+			]
+		},
+		{
+			"id": "P7_Rush",
+			"tail": 300,
+			"actions": [
+				{
+					"t": 0,
+					"type": "log",
+					"text": "P7 돌진"
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "wait",
+					"minMs": 500,
+					"maxMs": 2000
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "teleport",
+					"target": {
+						"anchor": "NearestPlayerRandomSide",
+						"offset": [
+							380.0,
+							0.0
+						]
+					}
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_appear2"
+						]
+					},
+					"type": "chase",
+					"speed": 420.0,
+					"stopDist": 60.0,
+					"duration": 2200
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_appear2"
+						]
+					},
+					"type": "scatter",
+					"preset": "piu_spike",
+					"areaRadius": 240.0,
+					"gap": 10.0,
+					"gapsMs": [
+						90,
+						260,
+						140,
+						310,
+						170,
+						220,
+						120,
+						280,
+						150,
+						240,
+						110
+					]
+				},
+				{
+					"t": {
+						"ms": 2200,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_appear2"
+						]
+					},
+					"type": "stop"
+				}
+			]
+		},
+		{
+			"id": "P8_Burrow",
+			"tail": {
+				"ms": 300,
+				"add": [
+					"clip:piu_sweep"
+				],
+				"sub": [
+					"clip:piu_sweep@60"
+				]
+			},
+			"actions": [
+				{
+					"t": 0,
+					"type": "log",
+					"text": "P8 땅에 숨기"
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_hover_start"
+						]
+					},
+					"type": "chase",
+					"speed": 70.0,
+					"stopDist": 0.0,
+					"duration": {
+						"ms": -300,
+						"add": [
+							"warn:piu_burrow_circle"
+						],
+						"sub": [
+							"clip:piu_hover_end",
+							"clip:piu_sweep@60"
+						]
+					}
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_hover_start"
+						]
+					},
+					"type": "spawn",
+					"preset": "piu_burrow_circle",
+					"track": "Boss"
+				},
+				{
+					"t": {
+						"ms": -300,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_hover_start",
+							"warn:piu_burrow_circle"
+						],
+						"sub": [
+							"clip:piu_hover_end",
+							"clip:piu_sweep@60"
+						]
+					},
+					"type": "stop"
+				}
+			]
+		},
+		{
+			"id": "P9_Spiral",
+			"tail": 300,
+			"actions": [
+				{
+					"t": 0,
+					"type": "log",
+					"text": "P9 회오리"
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "wait",
+					"minMs": 500,
+					"maxMs": 2000
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "teleport",
+					"target": {
+						"anchor": "MapCenter"
+					}
+				},
+				{
+					"t": {
+						"ms": 400,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "spiral",
+					"preset": "piu_spiral_circle",
+					"center": {
+						"anchor": "MapCenter"
+					},
+					"startRadius": 340.0,
+					"gap": 10.0,
+					"stepMs": 120,
+					"startDeg": -90.0
+				}
+			]
+		},
+		{
+			"id": "P10_Dash",
+			"tail": {
+				"ms": 300,
+				"add": [
+					"clip:piu_appear2"
+				]
+			},
+			"actions": [
+				{
+					"t": 0,
+					"type": "log",
+					"text": "P10 가로지르기"
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "wait",
+					"minMs": 500,
+					"maxMs": 2000
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "teleport",
+					"target": {
+						"anchor": "RandomSideAtPlayer",
+						"offset": [
+							-160.0,
+							0.0
+						]
+					},
+					"ignoreGrid": true
+				},
+				{
+					"t": {
+						"ms": 50,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "spawn",
+					"preset": "piu_dash_lane",
+					"pos": {
+						"anchor": "Self"
+					},
+					"target": {
+						"anchor": "OppositeSide",
+						"offset": [
+							-160.0,
+							0.0
+						]
+					}
+				},
+				{
+					"t": {
+						"ms": 50,
+						"add": [
+							"clip:piu_vanish",
+							"warn:piu_dash_lane"
+						]
+					},
+					"type": "moveTo",
+					"target": {
+						"anchor": "OppositeSide",
+						"offset": [
+							-160.0,
+							0.0
+						]
+					},
+					"speed": 2600.0,
+					"duration": 850,
+					"ignoreGrid": true
+				},
+				{
+					"t": {
+						"ms": 700,
+						"add": [
+							"clip:piu_vanish",
+							"warn:piu_dash_lane"
+						]
+					},
+					"type": "fill",
+					"preset": "piu_dash_fill",
+					"gap": 10.0,
+					"bandPreset": "piu_dash_lane"
+				},
+				{
+					"t": {
+						"ms": 750,
+						"add": [
+							"clip:piu_vanish",
+							"warn:piu_dash_lane",
+							"warn:piu_dash_fill"
+						]
+					},
+					"type": "teleport",
+					"target": {
+						"anchor": "SelfAtPlayerDepth"
+					},
+					"ignoreGrid": true
+				},
+				{
+					"t": {
+						"ms": 800,
+						"add": [
+							"clip:piu_vanish",
+							"warn:piu_dash_lane",
+							"warn:piu_dash_fill"
+						]
+					},
+					"type": "spawn",
+					"preset": "piu_dash_lane",
+					"pos": {
+						"anchor": "Self"
+					},
+					"target": {
+						"anchor": "OppositeSide",
+						"offset": [
+							-160.0,
+							0.0
+						]
+					}
+				},
+				{
+					"t": {
+						"ms": 800,
+						"add": [
+							"clip:piu_vanish",
+							"warn:piu_dash_lane",
+							"warn:piu_dash_fill",
+							"warn:piu_dash_lane"
+						]
+					},
+					"type": "moveTo",
+					"target": {
+						"anchor": "OppositeSide",
+						"offset": [
+							-160.0,
+							0.0
+						]
+					},
+					"speed": 2600.0,
+					"duration": 850,
+					"ignoreGrid": true
+				},
+				{
+					"t": {
+						"ms": 1450,
+						"add": [
+							"clip:piu_vanish",
+							"warn:piu_dash_lane",
+							"warn:piu_dash_fill",
+							"warn:piu_dash_lane"
+						]
+					},
+					"type": "fill",
+					"preset": "piu_dash_fill",
+					"gap": 10.0,
+					"bandPreset": "piu_dash_lane"
+				},
+				{
+					"t": {
+						"ms": 1500,
+						"add": [
+							"clip:piu_vanish",
+							"warn:piu_dash_lane",
+							"warn:piu_dash_fill",
+							"warn:piu_dash_lane",
+							"warn:piu_dash_fill"
+						]
+					},
+					"type": "teleport",
+					"target": {
+						"anchor": "NearestPlayerRandomSide",
+						"offset": [
+							260.0,
+							0.0
+						]
+					}
+				}
+			]
+		},
+		{
+			"id": "P11_Stab",
+			"tail": 500,
+			"actions": [
+				{
+					"t": 0,
+					"type": "log",
+					"text": "P11 찌르기"
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "wait",
+					"minMs": 500,
+					"maxMs": 2000
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "teleport",
+					"target": {
+						"anchor": "RandomSideAtPlayer",
+						"offset": [
+							150.0,
+							0.0
+						]
+					}
+				},
+				{
+					"t": {
+						"ms": 450,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_appear2"
+						]
+					},
+					"type": "row",
+					"preset": "piu_stab_pillar",
+					"altPreset": "piu_stab_pillar_crack",
+					"altEvery": 4,
+					"anchor": "SelfTowardCenter",
+					"startX": 110.0,
+					"stepX": 85.0,
+					"count": 13,
+					"stepMs": 55
+				}
+			]
+		}
+	]
+}

@@ -16,8 +16,6 @@
 #include "CSpriteSheet.h"
 #include "CTexture.h"
 #include "CTileGrid.h"
-#include "CClipFile.h"
-#include "CActionFile.h"
 #include "PiuVisual.h"
 #include <fstream>
 
@@ -32,7 +30,6 @@ namespace
 	constexpr float		PICKUP_FROM_HEIGHT	= 60.f;			/* 구슬이 튀어나오는 높이 (몸통) */
 	constexpr float		PICKUP_ARC_HEIGHT	= 120.f;		/* 포물선 꼭대기 (더해지는 높이) */
 	constexpr float		PICKUP_KEEP_SEC		= 2.f;			/* 수명이 지나도 서버 확정(TAKEN/EXPIRED)을 기다리는 시간 */
-	constexpr float		REVIVE_SEC			= 2.f;
 	constexpr float		SEND_INTERVAL		= 1.f / 30.f;	/* 내 위치를 보내는 간격 (방 틱과 같게) */
 	constexpr float		BOSS_FOLLOW_RATE	= 12.f;
 	constexpr float		BOSS_SNAP_DISTANCE	= 400.f;
@@ -41,74 +38,11 @@ namespace
 	constexpr float		BURST_SEC			= 0.35f;		/* 장판이 터질 때 번쩍임이 사라지는 시간 */
 	constexpr float		RING_WIDTH			= 3.f;			/* 장판 원 흰 테두리 두께 (정규화 바닥 공간) */
 	constexpr float		TRACK_INNER_RATIO	= 0.45f;		/* 추적 장판의 안쪽 원 크기 (바깥 원 대비). 안쪽이 다 차면 위치 고정 */
-	constexpr float		EFFECT_FPS			= 20.f;			/* 이펙트 img는 클립이 없어 프레임을 이 빠르기로 차례로 */
 	constexpr float		BOSS_TURN_DISTANCE	= 15.f;			/* 가장 가까운 플레이어가 이만큼 넘어가야 보스가 돌아봄 (떨림 방지) */
-
-	/* 보스 클립 이름 (Data/Clip/Piu.clip.json, 툴 Animation 탭) */
-	constexpr const wchar_t*	CLIP_IDLE		= L"piu_idle";
-	constexpr const wchar_t*	CLIP_APPEAR		= L"piu_appear";		/* 첫 등장에만 */
-	constexpr const wchar_t*	CLIP_APPEAR2	= L"piu_appear2";		/* 그 뒤 순간이동 등장 */
-	constexpr const wchar_t*	CLIP_VANISH		= L"piu_vanish";
-	constexpr const wchar_t*	CLIP_WALK		= L"piu_attack1";		/* 일반 이동이자 돌진 공격 */
-	constexpr const wchar_t*	CLIP_GROGGY		= L"piu_groggy";
-	constexpr const wchar_t*	CLIP_HOVER		= L"piu_hover";			/* 땅에 숨은 기둥 (89번 그림). 그리는 위치가 위아래로 흔들림 */
-
-	constexpr float		HOVER_HEIGHT		= 12.f;			/* 떠 있는 높이 (픽셀) */
-	constexpr float		HOVER_AMPLITUDE		= 6.f;			/* 위아래 흔들림 (픽셀) */
-	constexpr float		HOVER_HZ			= 0.9f;			/* 흔들림 빠르기 (1초에 몇 번) */
-
-	/* 패턴 -> 보스 클립 (PiuData Make_P*). 모든 패턴이 사라짐 -> 순간이동으로 시작하므로 나머지는 BOSS_TELEPORTED에서 이어서 */
-	/* vecTeleport 가 비면 순간이동해도 클립을 바꾸지 않음. pMoveClip 이 있으면 패턴 중 움직이는 동안 그 클립 (Update_BossMoveClip) */
-	struct PATTERN_LOOK
-	{
-		const char*						pPatternId{ nullptr };
-		vector<const wchar_t*>			vecStart;
-		vector<const wchar_t*>			vecTeleport;
-		vector<const wchar_t*>			vecEnd;
-		const wchar_t*					pMoveClip{ nullptr };
-		bool							isFaceCenter{ false };		/* 멈춰 있을 때 플레이어 대신 맵 가운데를 봄 (벽에서 앞으로 찌르기) */
-		bool							isUntargetable{ false };	/* 패턴 동안 평타가 닿지 않음 (땅에 숨기) */
-
-		/* 이 장판이 터지는 순간에 vecSync 의 pSyncClip 이 iSyncFrame 그림을 보이도록 미리 틀기 (휘두르기 + 큰 원) */
-		/* 앞에 걸리는 시간 = vecSync 에서 pSyncClip 앞 클립들 길이 + pSyncClip 시작부터 iSyncFrame 까지. 툴에서 칸 시간을 바꿔도 맞음 */
-		const char*						pSyncHazardId{ nullptr };
-		vector<const wchar_t*>			vecSync;
-		const wchar_t*					pSyncClip{ nullptr };
-		uint32							iSyncFrame{ 0 };
-	};
-
-	const vector<PATTERN_LOOK>& Get_PatternLooks()
-	{
-		static const vector<PATTERN_LOOK> s_vecLooks = {
-			{ "P1_Wongiok",		{ CLIP_VANISH }, { CLIP_APPEAR2, L"piu_cast", CLIP_IDLE },	{ CLIP_IDLE } },
-			{ "P6_Teleport",	{ CLIP_VANISH }, { CLIP_APPEAR2, L"piu_grab", CLIP_IDLE },	{ CLIP_IDLE } },
-			{ "P7_Rush",		{ CLIP_VANISH }, { CLIP_APPEAR2, CLIP_WALK },				{ CLIP_IDLE },	CLIP_WALK },
-			{ "P9_Spiral",		{ CLIP_VANISH }, { CLIP_APPEAR2, L"piu_stab" },				{ L"piu_stab_end", CLIP_IDLE } },
-			{ "P10_Dash",		{ CLIP_VANISH }, { CLIP_APPEAR2, CLIP_IDLE },				{ CLIP_IDLE },	L"piu_dash" },
-			{ "P11_Stab",		{ CLIP_VANISH }, { CLIP_APPEAR2, L"piu_rush", CLIP_IDLE },	{ CLIP_IDLE },	nullptr, true },
-			/* 땅에 숨기 : 사라짐 -> 기둥으로 솟음 -> 기둥(89번 그림) 반복하며 흔들림. 큰 원이 터질 때 휘두르기 60번 그림(휘둘러 퍼지는 칸) */
-			{ "P8_Burrow",		{ CLIP_VANISH, L"piu_hover_start", CLIP_HOVER }, {},			{ CLIP_IDLE },	nullptr, false, true,
-				"piu_burrow_circle", { L"piu_hover_end", L"piu_sweep", CLIP_IDLE }, L"piu_sweep", 60 },
-		};
-		return s_vecLooks;
-	}
-
-	const PATTERN_LOOK* Find_PatternLook(const std::string& strPatternId)
-	{
-		for (const PATTERN_LOOK& tLook : Get_PatternLooks())
-			if (strPatternId == tLook.pPatternId)
-				return &tLook;
-		return nullptr;
-	}
 
 	constexpr float		BOSS_MOVE_SPEED		= 60.f;			/* 이보다 빠르면 움직이는 중 (픽셀/초) */
 	constexpr float		BOSS_STOP_SPEED		= 20.f;			/* 이보다 느리면 멈춤 (사이 값은 그대로 : 떨림 방지) */
 	constexpr float		BOSS_VELOCITY_RATE	= 12.f;			/* 속도를 부드럽게 따라가는 빠르기 */
-
-	wstring To_EffectKind(const std::string& strId)		/* 장판 프리셋의 이펙트 ID (ASCII) -> 이펙트 종류 이름 */
-	{
-		return wstring(strId.begin(), strId.end());
-	}
 
 	/* 추적 장판의 두 단계 채움 (안쪽 원이 차면 고정, 바깥 원이 차면 충돌). HAZARD_FILL::Steady 면 일정하게 한 번에 */
 	bool Is_TwoStageFill(const Shared::COMPILED_HAZARD& tHazard)
@@ -125,12 +59,6 @@ namespace
 	constexpr const wchar_t*	WARN_CIRCLE_TAG		= L"SpriteSheet_warningfloor_circle1000";
 	constexpr float				WARN_TEX_HALF		= 500.f;							/* 테두리 반지름 (바깥 번짐 제외, 픽셀) */
 	constexpr float				WARN_TEX_DEPTH_SCALE	= Shared::FLOOR_DEPTH_SCALE;	/* 그림이 이미 세로로 눌려 있는 비율 */
-
-	/* 평타가 보스에게 닿는 범위 (방 좌표 픽셀). 바라보는 쪽 앞 HIT_FRONT, 뒤 HIT_BACK, 깊이 차이 HIT_DEPTH */
-	constexpr float		HIT_FRONT			= 150.f;
-	constexpr float		HIT_BACK			= 30.f;
-	constexpr float		HIT_DEPTH			= 30.f;
-	constexpr float		HIT_MAX_HEIGHT		= 80.f;
 
 	Float4 RGBA(float r, float g, float b, float a)	{ return Float4(r, g, b, a); }
 	Float4 Faded(Float4 vColor, float fAlpha)		{ vColor.w *= fAlpha; return vColor; }
@@ -334,16 +262,25 @@ HRESULT CPiuArena::Clone_Initialize(void* pArg)
 	/* 방 전체에 걸쳐 그려지므로 화면 밖 판정(컬링)은 끔 */
 	Set_IsRenderCulling(false);
 
-	/* 서버와 같은 함수로 같은 표를 만듦 (PiuData) : 받은 이벤트의 프리셋 ID로 시간, 대미지를 찾음 */
+	/* 방 파일 묶음 : 서버(DNF_Server)와 같은 파일, 같은 함수. 실행 위치(DNF_Client/Default) 기준 경로 */
 	std::string strError;
-	m_optHazardTable = Shared::CHazardTable::Create(Shared::Make_PiuHazardPresets(), Shared::PIU_TICK_MS, &strError);
+	m_optBundle = Shared::Load_RoomBundle(Shared::PIU_ROOM_PATH, &strError);
+	if (!m_optBundle)
+	{
+		OutputDebugStringA(("CPiuArena::Clone_Initialize Failed, room data. reason: " + strError + "\n").c_str());
+		MSG_BOX("CPiuArena::Clone_Initialize Failed, room data (Data/Room/Piu.room.json)");
+		return E_FAIL;
+	}
+
+	/* 받은 이벤트의 프리셋 ID로 시간, 대미지를 찾는 표 (서버와 같은 프리셋) */
+	m_optHazardTable = Shared::CHazardTable::Create(m_optBundle->vecHazards, Shared::PIU_TICK_MS, &strError);
 	if (!m_optHazardTable)
 	{
 		OutputDebugStringA(("CPiuArena::Clone_Initialize Failed, hazard table. reason: " + strError + "\n").c_str());
 		MSG_BOX("CPiuArena::Clone_Initialize Failed, hazard table");
 		return E_FAIL;
 	}
-	m_optPickupTable = Shared::CPickupTable::Create(Shared::Make_PiuPickupPresets(), Shared::PIU_TICK_MS, &strError);
+	m_optPickupTable = Shared::CPickupTable::Create(m_optBundle->tBossFile.vecPickups, Shared::PIU_TICK_MS, &strError);
 	if (!m_optPickupTable)
 	{
 		OutputDebugStringA(("CPiuArena::Clone_Initialize Failed, pickup table. reason: " + strError + "\n").c_str());
@@ -351,18 +288,10 @@ HRESULT CPiuArena::Clone_Initialize(void* pArg)
 		return E_FAIL;
 	}
 
-	/* 맵 파일 : 서버(DNF_Server)와 같은 파일, 같은 함수. 실행 위치(DNF_Client/Default) 기준 경로 */
-	m_optRoom = Shared::Load_PiuRoom(Shared::PIU_MAP_PATH, &strError);
-	if (!m_optRoom)
-	{
-		OutputDebugStringA(("CPiuArena::Clone_Initialize Failed, map. reason: " + strError + "\n").c_str());
-		MSG_BOX("CPiuArena::Clone_Initialize Failed, map (Data/Map/Piu.map.json)");
-		return E_FAIL;
-	}
-	RoomView::Set_Room(m_optRoom->tMap.Grid);
+	RoomView::Set_Room(m_optBundle->optMap->Grid);
 
-	/* 슬롯을 받기 전에도 이동 가능한 자리에 세워 둠 (기본 위치는 격자 가운데 = 보스 자리) */
-	m_vLastLocalPos = m_optRoom->arrPlayerStart[0];
+	/* 슬롯을 받기 전에도 이동 가능한 자리에 세워 둠 (첫 슬롯 시작 자리) */
+	m_vLastLocalPos = m_optBundle->arrPlayerStart[0];
 	Place_LocalPlayer(m_vLastLocalPos);
 
 	/* 내 동기화 변수. 바뀔 때만 서버로 감 */
@@ -370,7 +299,7 @@ HRESULT CPiuArena::Clone_Initialize(void* pArg)
 	m_varPosY		= m_pGameManager->Net_Register<float>(Proto::VarName::POS_Y, 0.f);
 	m_varPosZ		= m_pGameManager->Net_Register<float>(Proto::VarName::POS_Z, 0.f);
 	m_varFlip		= m_pGameManager->Net_Register<bool>(Proto::VarName::FLIP, false);
-	m_varHp			= m_pGameManager->Net_Register<float>(Proto::VarName::HP, PLAYER_MAX_HP);
+	m_varHp			= m_pGameManager->Net_Register<float>(Proto::VarName::HP, Get_Player().fMaxHp);
 	m_varPickupClaim= m_pGameManager->Net_Register<uint32_t>(Proto::VarName::PICKUP_CLAIM, 0u);
 	m_varInputTick	= m_pGameManager->Net_Register<uint32_t>(Proto::VarName::INPUT_TICK, 0u);
 	m_varBossDamage	= m_pGameManager->Net_Register<uint32_t>(Proto::VarName::BOSS_DMG, 0u);
@@ -460,14 +389,15 @@ HRESULT CPiuArena::Ready_Render()
 	return Ready_Background();
 }
 
-CPiuArena::SPRITE_SET CPiuArena::Load_SpriteSet(const wstring& wstrDir, const wstring& wstrImg) const
+CPiuArena::SPRITE_SET CPiuArena::Load_SpriteSet(const std::filesystem::path& SheetPath, bool isAdditive) const
 {
 	SPRITE_SET tSet{};
-	tSet.pSheet = m_pGameManager->ResourceManager_Get_Resource<CSpriteSheet>(PiuVisual::Sheet_Tag(wstrImg), false);
+	tSet.isAdditive = isAdditive;
+	tSet.pSheet = m_pGameManager->ResourceManager_Get_Resource<CSpriteSheet>(PiuVisual::Sheet_Tag(SheetPath), false);
 	if (nullptr == tSet.pSheet) return tSet;
 
 	/* 피벗 : sprite.json의 "pivot" (Packer에 넣은 값, 캔버스 픽셀). 시트 리소스는 피벗을 갖지 않아 파일에서 다시 읽음 */
-	std::ifstream tFile(std::filesystem::path(wstrDir + wstrImg + L".sprite.json"));
+	std::ifstream tFile(PiuVisual::Sheet_File(SheetPath));
 	try
 	{
 		const nlohmann::json tRoot = nlohmann::json::parse(tFile);
@@ -476,71 +406,36 @@ CPiuArena::SPRITE_SET CPiuArena::Load_SpriteSet(const wstring& wstrDir, const ws
 		else if (tRoot.contains("canvas"))
 			tSet.vPivot = Float2(tRoot.at("canvas").at(0).get<float>() * 0.5f, tRoot.at("canvas").at(1).get<float>() * 0.5f);
 	}
-	catch (const std::exception&) {}
-
-	/* 원작 이름 규칙 (툴 CSimulationTool과 같음) : "_d"로 끝나거나 "add"가 들어가면 더하기 섞기 */
-	tSet.isAdditive = (wstrImg.size() >= 2 && 0 == wstrImg.compare(wstrImg.size() - 2, 2, L"_d")) || wstring::npos != wstrImg.find(L"add");
+	catch (const std::exception& e)
+	{
+		OutputDebugStringA((std::string("CPiuArena::Load_SpriteSet Failed, pivot. reason: ") + e.what() + "\n").c_str());
+	}
 	return tSet;
 }
 
 void CPiuArena::Ready_PiuVisual()
 {
-	/* 본체 + 클립. 둘 중 하나라도 없으면 색 도형 보스 */
-	m_vBossFootSize = Shared::Make_PiuBossData().vFootSize;		/* 디버그 그리기용 (서버와 같은 데이터) */
-	m_tBossBody = Load_SpriteSet(PiuVisual::BODY_DIR, PiuVisual::BODY_IMG);
-	if (nullptr != m_tBossBody.pSheet)
-	{
-		vector<CLIP_DATA>	vecClips;
-		string				strError;
-		if (CClipFile::Load(PiuVisual::CLIP_PATH, vecClips, &strError))
-		{
-			/* Action 은 없어도 됨 (툴에서 칸별 시간을 안 고쳤으면 파일이 없음) */
-			vector<ACTION_DATA>	vecActions;
-			string				strActionError;
-			if (std::filesystem::exists(PiuVisual::ACTION_PATH) && !CActionFile::Load(PiuVisual::ACTION_PATH, vecActions, &strActionError))
-				OutputDebugStringA(("CPiuArena::Ready_PiuVisual, Action 읽기 실패, 클립의 일괄 칸 시간을 씀. reason: " + strActionError + "\n").c_str());
+	/* 본체 그림과 클립 시간표 (보스 파일 look.body, clip/action 파일). 그림이나 대기 클립이 없으면 색 도형 보스 */
+	const Shared::ROOM_BUNDLE& tBundle = *m_optBundle;
+	m_pClips = tBundle.optClips ? &*tBundle.optClips : nullptr;
+	if (!tBundle.BodySheetPath.empty())
+		m_tBossBody = Load_SpriteSet(tBundle.BodySheetPath, false);
+	Play_BossClips({ Get_Look().strIdle });
 
-			for (const CLIP_DATA& tClip : vecClips)
-			{
-				/* 툴 규칙 : Action 이름 앞부분 = 딸린 클립 이름 (CAnimTool Find_OwnerClip). 가장 길게 맞는 클립이 주인, 같은 클립이면 첫 Action */
-				const ACTION_DATA* pAction = nullptr;
-				for (const ACTION_DATA& tAction : vecActions)
-				{
-					if (0 != tAction.wstrName.compare(0, tClip.wstrName.size(), tClip.wstrName)) continue;
-					bool isLongerOwner = false;
-					for (const CLIP_DATA& tOther : vecClips)
-						if (tOther.wstrName.size() > tClip.wstrName.size() && 0 == tAction.wstrName.compare(0, tOther.wstrName.size(), tOther.wstrName))
-							isLongerOwner = true;
-					if (isLongerOwner) continue;
-					pAction = &tAction;
-					break;
-				}
-				m_umapBossClips[tClip.wstrName] = Make_BossClip(tClip, pAction);
-			}
-		}
-		else
-			OutputDebugStringA(("CPiuArena::Ready_PiuVisual, 보스 클립 없음 (Data/Clip/Piu.clip.json). reason: " + strError + "\n").c_str());
-	}
-	Play_BossClips({ CLIP_IDLE });
-
-	/* 이펙트 : 종류마다 일반("_n" 또는 접미사 없음) + 더하기("_d") */
-	for (const wchar_t* pKind : { L"bottomboom", L"bloodball_loop", L"bloodball_end", L"dashcrack" })
+	/* 이펙트 : 이펙트 표 한 줄마다 일반 + 더하기 그림 */
+	if (!tBundle.optEffects) return;
+	for (const Shared::EFFECT_DESC& tDesc : tBundle.optEffects->vecEffects)
 	{
-		const wstring wstrKind = pKind;
 		EFFECT_KIND tKind{};
-		tKind.tNormal = Load_SpriteSet(PiuVisual::EFFECT_DIR, wstrKind + L"_n");
-		if (nullptr == tKind.tNormal.pSheet)
-			tKind.tNormal = Load_SpriteSet(PiuVisual::EFFECT_DIR, wstrKind);
-		tKind.tAdd = Load_SpriteSet(PiuVisual::EFFECT_DIR, wstrKind + L"_d");
-
+		tKind.pDesc = &tDesc;
+		tKind.eLayer = (tDesc.eLayer == Shared::EFFECT_LAYER::Floor) ? RENDER_LAYER::Floor : RENDER_LAYER::Object;
+		if (!tDesc.strNormalImg.empty())	tKind.tNormal	= Load_SpriteSet(tBundle.optEffects->ImageDir / PiuVisual::To_Wide(tDesc.strNormalImg), false);
+		if (!tDesc.strAddImg.empty())		tKind.tAdd		= Load_SpriteSet(tBundle.optEffects->ImageDir / PiuVisual::To_Wide(tDesc.strAddImg), true);
 		if (tKind.tNormal.pSheet)	tKind.iFrameCnt = (std::max)(tKind.iFrameCnt, tKind.tNormal.pSheet->Get_FrameCnt());
 		if (tKind.tAdd.pSheet)		tKind.iFrameCnt = (std::max)(tKind.iFrameCnt, tKind.tAdd.pSheet->Get_FrameCnt());
 
-		/* 바닥에서 솟는 그림(폭발 기둥)은 캔버스 가운데가 아니라 그림 아래 끝이 바닥 점에 오게 */
-		/* Packer 피벗이 캔버스 가운데라 그대로 두면 기둥 아래 절반이 바닥 밑으로 내려감 */
-		tKind.eLayer = (wstrKind == L"dashcrack") ? RENDER_LAYER::Floor : RENDER_LAYER::Object;	/* 균열은 바닥에 붙음 */
-		tKind.isGroundAnchor = (wstrKind == L"bottomboom");
-		if (tKind.isGroundAnchor)
+		/* 바닥에서 솟는 그림 : 캔버스 가운데(Packer 피벗)가 아니라 모든 프레임의 그림 아래 끝을 바닥 점에 */
+		if (tDesc.ePivot == Shared::EFFECT_PIVOT::Bottom)
 		{
 			for (SPRITE_SET* pSet : { &tKind.tNormal, &tKind.tAdd })
 			{
@@ -554,23 +449,25 @@ void CPiuArena::Ready_PiuVisual()
 			}
 		}
 		if (tKind.iFrameCnt > 0)
-			m_umapEffects.emplace(wstrKind, tKind);
+			m_umapEffects.emplace(tDesc.strId, tKind);
+		else
+			OutputDebugStringA(("CPiuArena::Ready_PiuVisual, effect image not found (skip). id: " + tDesc.strId + "\n").c_str());
 	}
 }
 
-void CPiuArena::Play_BossClips(const vector<const wchar_t*>& vecClips)
+void CPiuArena::Play_BossClips(const vector<string>& vecClips)
 {
 	m_isBossHidden = false;		/* 숨은 뒤에는 순간이동(나타남 클립)이 와야 다시 보임 */
 	m_vecBossClipQueue.clear();
-	for (const wchar_t* pClip : vecClips)
-		if (m_umapBossClips.contains(pClip))
-			m_vecBossClipQueue.emplace_back(pClip);
+	for (const string& strClip : vecClips)
+		if (m_pClips && m_pClips->Find(strClip))
+			m_vecBossClipQueue.push_back(strClip);
 
 	/* 하나도 없으면 대기 클립 (그것도 없으면 그리지 않음 : Is_BossSpriteReady) */
 	if (m_vecBossClipQueue.empty())
-		m_vecBossClipQueue.emplace_back(CLIP_IDLE);
+		m_vecBossClipQueue.push_back(Get_Look().strIdle);
 
-	m_wstrBossClip = m_vecBossClipQueue.front();
+	m_strBossClip = m_vecBossClipQueue.front();
 	m_vecBossClipQueue.erase(m_vecBossClipQueue.begin());
 	m_fBossClipTime = 0.f;
 }
@@ -579,30 +476,28 @@ void CPiuArena::Update_BossClip(float DT)
 {
 	m_fBossClipTime += DT;
 
-	/* 반복하지 않는 클립이 끝났으면 다음 클립. 다음이 없으면 마지막 칸에 멈춰 있음 (사라짐 클립은 순간이동까지 이 상태) */
-	const auto iter = m_umapBossClips.find(m_wstrBossClip);
-	if (iter != m_umapBossClips.end() && !iter->second.isLoop && !m_vecBossClipQueue.empty()
-		&& m_fBossClipTime >= iter->second.Get_Length())
+	/* 반복하지 않는 클립이 끝났으면 다음 클립. 다음이 없으면 마지막 칸에 멈춰 있음 */
+	const Shared::CLIP_TIMING* pClip = m_pClips ? m_pClips->Find(m_strBossClip) : nullptr;
+	if (pClip && !pClip->isLoop && !m_vecBossClipQueue.empty() && m_fBossClipTime * 1000.f >= pClip->Get_LengthMs())
 	{
-		m_wstrBossClip = m_vecBossClipQueue.front();
+		m_strBossClip = m_vecBossClipQueue.front();
 		m_vecBossClipQueue.erase(m_vecBossClipQueue.begin());
 		m_fBossClipTime = 0.f;
 	}
 
 	/* 사라짐 클립이 끝나고 이어 틀 클립이 없으면 숨음 (마지막 칸·그림자를 남기지 않음). 순간이동 이벤트가 나타남 클립을 틀며 풀림 */
-	if (m_wstrBossClip == CLIP_VANISH && m_vecBossClipQueue.empty() && m_fBossClipTime >= Get_ClipSec(CLIP_VANISH))
+	if (m_strBossClip == Get_Look().strVanish && m_vecBossClipQueue.empty() && m_fBossClipTime >= Get_ClipSec(Get_Look().strVanish))
 		m_isBossHidden = true;
 
 	Update_BossMoveClip();
-
 	Update_BossFacing(false);
 }
 
 void CPiuArena::Update_BossFacing(bool isForce)
 {
 	/* 휘두르기·찌르기·시전 같은 동작(반복하지 않는 클립) 중에는 방향을 바꾸지 않음 : 동작 중간에 뒤집히면 끊겨 보임 */
-	const auto iterClip = m_umapBossClips.find(m_wstrBossClip);
-	if (!isForce && iterClip != m_umapBossClips.end() && !iterClip->second.isLoop)
+	const Shared::CLIP_TIMING* pClip = m_pClips ? m_pClips->Find(m_strBossClip) : nullptr;
+	if (!isForce && pClip && !pClip->isLoop)
 		return;
 
 	/* 바라보는 쪽 (원본 그림은 오른쪽을 봄) : 움직이는 중이면 가는 쪽, 벽에서 찌르는 패턴이면 맵 가운데, 아니면 가장 가까운 플레이어 */
@@ -611,7 +506,7 @@ void CPiuArena::Update_BossFacing(bool isForce)
 		m_isBossFacingLeft = m_vBossVelocity.fX < 0.f;
 		return;
 	}
-	if (const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern); nullptr != pLook && pLook->isFaceCenter)
+	if (const Shared::BOSS_PATTERN_LOOK* pLook = Get_PatternLook(); nullptr != pLook && pLook->isFaceCenter)
 	{
 		m_isBossFacingLeft = m_vBossPos.fX > RoomView::g_tFrame.Get_CenterX();
 		return;
@@ -631,114 +526,98 @@ void CPiuArena::Update_BossFacing(bool isForce)
 
 void CPiuArena::Update_BossMoveClip()
 {
-	/* 움직이는 동안 틀 클립 : 패턴 중이면 그 패턴의 것(없으면 바꾸지 않음), 패턴 사이(재정비 걷기)면 걷기 */
-	const PATTERN_LOOK*	pLook		= Find_PatternLook(m_strBossPattern);
-	const wchar_t*		pMoveClip	= m_strBossPattern.empty() ? CLIP_WALK : (nullptr != pLook ? pLook->pMoveClip : nullptr);
-	if (nullptr == pMoveClip || !m_umapBossClips.contains(pMoveClip)) return;
+	/* 움직이는 동안 틀 클립 : 패턴 중이면 그 패턴의 것(없으면 바꾸지 않음), 패턴 사이(재정비 걷기)면 look 의 walk */
+	const Shared::BOSS_PATTERN_LOOK*	pLook		= Get_PatternLook();
+	const string						strMove		= m_strBossPattern.empty() ? Get_Look().strWalk : (pLook ? pLook->strMoveClip : string());
+	if (strMove.empty() || !m_pClips || !m_pClips->Find(strMove)) return;
 
 	/* 대기 중에만 움직임 클립으로 (나타남·시전 같은 동작은 끊지 않음), 멈추면 대기로 */
 	const float fSpeed = std::sqrt(m_vBossVelocity.Dot(m_vBossVelocity));
-	if (fSpeed > BOSS_MOVE_SPEED && m_wstrBossClip == CLIP_IDLE)
-		Play_BossClips({ pMoveClip });
-	else if (fSpeed < BOSS_STOP_SPEED && m_wstrBossClip == pMoveClip)
-		Play_BossClips({ CLIP_IDLE });
+	if (fSpeed > BOSS_MOVE_SPEED && m_strBossClip == Get_Look().strIdle)
+		Play_BossClips({ strMove });
+	else if (fSpeed < BOSS_STOP_SPEED && m_strBossClip == strMove)
+		Play_BossClips({ Get_Look().strIdle });
+}
+
+bool CPiuArena::Is_BossSpriteReady() const
+{
+	return nullptr != m_tBossBody.pSheet && nullptr != m_pClips && nullptr != m_pClips->Find(Get_Look().strIdle);
 }
 
 uint32 CPiuArena::Get_BossFrame() const
 {
-	const auto iter = m_umapBossClips.find(m_wstrBossClip);
-	if (iter == m_umapBossClips.end() || iter->second.vecFrames.empty()) return 0;
-
-	const BOSS_CLIP&	tClip	= iter->second;
-	const float			fLength	= tClip.Get_Length();
-	float				fTime	= m_fBossClipTime;
-	/* 반복 : 끝을 넘으면 반복 시작 칸(iLoopFrom)부터 끝까지를 돎. 앞부분은 처음 한 번만 */
-	const float			fLoopStart	= tClip.Get_LoopStart();
-	if (tClip.isLoop && fTime >= fLength && fLength > fLoopStart)
-		fTime = fLoopStart + std::fmod(fTime - fLoopStart, fLength - fLoopStart);
-
-	/* 끝나는 시각이 지금보다 뒤인 첫 칸. 다 지났으면(반복 아님) 마지막 칸 */
-	const auto		iterEnd	= std::upper_bound(tClip.vecEndSec.begin(), tClip.vecEndSec.end(), fTime);
-	const size_t	iIndex	= (std::min)(static_cast<size_t>(iterEnd - tClip.vecEndSec.begin()), tClip.vecFrames.size() - 1);
-	return tClip.vecFrames[iIndex];
+	const Shared::CLIP_TIMING* pClip = m_pClips ? m_pClips->Find(m_strBossClip) : nullptr;
+	if (nullptr == pClip || pClip->vecFrames.empty()) return 0;
+	return pClip->vecFrames[pClip->Get_StepAt(m_fBossClipTime * 1000.f)];
 }
 
 Float2 CPiuArena::Get_BossDrawPos() const
 {
+	const Shared::BOSS_LOOK& tLook = Get_Look();
 	Float2 vPos = RoomView::To_Engine(m_vBossPos);
-	if (m_wstrBossClip == CLIP_HOVER)
-		vPos.y += HOVER_HEIGHT + std::sin(m_fBossClipTime * Shared::PI * 2.f * HOVER_HZ) * HOVER_AMPLITUDE;
+	if (!tLook.strHover.empty() && m_strBossClip == tLook.strHover)
+		vPos.y += tLook.fHoverHeight + std::sin(m_fBossClipTime * Shared::PI * 2.f * tLook.fHoverHz) * tLook.fHoverAmplitude;
 	return vPos;
 }
 
-float CPiuArena::Get_ClipSec(const wchar_t* pClip) const
+float CPiuArena::Get_ClipSec(const string& strClip) const
 {
-	const auto iter = m_umapBossClips.find(pClip);
-	return iter == m_umapBossClips.end() ? 0.f : iter->second.Get_Length();
+	const std::optional<float> optMs = m_pClips ? m_pClips->Get_LengthMs(strClip) : std::nullopt;
+	return optMs ? *optMs * 0.001f : 0.f;
 }
 
-float CPiuArena::Get_ClipSecToFrame(const wchar_t* pClip, uint32 iFrame) const
+float CPiuArena::Get_ClipSecToFrame(const string& strClip, uint32 iFrame) const
 {
-	const auto iter = m_umapBossClips.find(pClip);
-	if (iter == m_umapBossClips.end()) return 0.f;
-
-	const BOSS_CLIP& tClip = iter->second;
-	for (size_t i = 0; i < tClip.vecFrames.size(); ++i)
-		if (tClip.vecFrames[i] == iFrame)
-			return i == 0 ? 0.f : tClip.vecEndSec[i - 1];
-	return 0.f;		/* 그 그림이 없으면 클립 시작에 맞춤 */
+	const std::optional<float> optMs = m_pClips ? m_pClips->Get_MsToFrame(strClip, iFrame) : std::nullopt;
+	return optMs ? *optMs * 0.001f : 0.f;		/* 그 그림이 없으면 클립 시작에 맞춤 */
 }
 
 bool CPiuArena::Is_BossUntargetable() const
 {
-	/* 땅에 숨은 동안만 (사라짐 ~ 기둥). 모습을 드러낸 뒤 휘두르는 동안은 맞음 */
-	const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern);
-	if (nullptr == pLook || !pLook->isUntargetable) return false;
-	return m_wstrBossClip == CLIP_VANISH || m_wstrBossClip == L"piu_hover_start" || m_wstrBossClip == CLIP_HOVER;
+	/* 패턴 look 의 untargetable 클립 동안만 (예 : 땅에 숨은 동안). 모습을 드러낸 뒤에는 맞음 */
+	const Shared::BOSS_PATTERN_LOOK* pLook = Get_PatternLook();
+	return nullptr != pLook && std::find(pLook->vecUntargetableClips.begin(), pLook->vecUntargetableClips.end(), m_strBossClip) != pLook->vecUntargetableClips.end();
 }
 
-CPiuArena::BOSS_CLIP CPiuArena::Make_BossClip(const CLIP_DATA& tClip, const ACTION_DATA* pAction)
+void CPiuArena::Spawn_Effect(const string& strEffectId, const Shared::VEC2& vPos, float fHeight)
 {
-	BOSS_CLIP tOut;
-	tOut.vecFrames	= tClip.vecFrames;
-	tOut.isLoop		= tClip.isLoop;
-	tOut.iLoopFrom	= tClip.iLoopFrom;
-
-	/* 칸별 시간은 칸 수가 맞을 때만 (툴이 칸 수 불일치를 오류로 보여 줌). 배속은 칸별 시간이 없어도 적용 */
-	const float	fClipMs		= tClip.fFPS > 0.f ? 1000.f / tClip.fFPS : 100.f;
-	const bool	hasFrameMs	= nullptr != pAction && pAction->vecFrameMs.size() == tClip.vecFrames.size();
-	const float	fSpeed		= nullptr != pAction && pAction->fSpeedRate > 0.f ? pAction->fSpeedRate : 1.f;
-
-	float fAccSec = 0.f;
-	for (size_t i = 0; i < tClip.vecFrames.size(); ++i)
-	{
-		const float fMs = hasFrameMs ? pAction->vecFrameMs[i] : fClipMs;
-		fAccSec += (std::max)(fMs, 1.f) * 0.001f / fSpeed;
-		tOut.vecEndSec.push_back(fAccSec);
-	}
-	return tOut;
-}
-
-void CPiuArena::Spawn_Effect(const wstring& wstrKind, const Shared::VEC2& vPos, float fHeight)
-{
-	const auto iter = m_umapEffects.find(wstrKind);
-	if (iter == m_umapEffects.end()) return;		/* 그림이 없으면 조용히 건너뜀 */
-	m_vecEffects.push_back(EFFECT_VIEW{ &iter->second, vPos, fHeight, 0.f });
+	if (strEffectId.empty()) return;
+	const auto iter = m_umapEffects.find(strEffectId);
+	if (iter == m_umapEffects.end()) return;		/* 그림이 없으면 조용히 건너뜀 (Ready_PiuVisual 에서 이미 알림) */
+	const bool isFlip = iter->second.pDesc->isFlipWithBoss && m_isBossFacingLeft;
+	m_vecEffects.push_back(EFFECT_VIEW{ &iter->second, vPos, fHeight, 0.f, isFlip });
 }
 
 void CPiuArena::Update_Effects(float DT)
 {
 	for (EFFECT_VIEW& tEffect : m_vecEffects)
 		tEffect.fAge += DT;
-	std::erase_if(m_vecEffects, [](const EFFECT_VIEW& tEffect) { return tEffect.fAge * EFFECT_FPS >= static_cast<float>(tEffect.pKind->iFrameCnt); });
+	std::erase_if(m_vecEffects, [](const EFFECT_VIEW& tEffect)
+	{
+		return !tEffect.pKind->pDesc->isLoop && tEffect.fAge * tEffect.pKind->pDesc->fFps >= static_cast<float>(tEffect.pKind->iFrameCnt);
+	});
+}
+
+uint32 CPiuArena::Get_EffectFrame(const EFFECT_KIND& tKind, float fAge) const
+{
+	const uint32 iFrame = static_cast<uint32>(fAge * tKind.pDesc->fFps);
+	return (tKind.pDesc->isLoop && tKind.iFrameCnt > 0) ? iFrame % tKind.iFrameCnt : iFrame;
+}
+
+HRESULT CPiuArena::Draw_Effect(const EFFECT_VIEW& tEffect, const Float2& vEnginePos, float fZ, float fAlpha)
+{
+	const EFFECT_KIND&	tKind	= *tEffect.pKind;
+	const uint32		iFrame	= Get_EffectFrame(tKind, tEffect.fAge);
+	const float			fScale	= tKind.pDesc->fScale;
+	if (FAILED(Draw_Sprite(tKind.tNormal, iFrame, vEnginePos, fZ, tEffect.isFlip, fAlpha, "Sprite", fScale)))			return E_FAIL;
+	return Draw_Sprite(tKind.tAdd, iFrame, vEnginePos, fZ - 0.01f, tEffect.isFlip, fAlpha, "Sprite", fScale);
 }
 
 HRESULT CPiuArena::Ready_Background()
 {
 	/* 맵 툴이 맵 파일 옆에 저장한 배경 정보 (<이름>.map.editor.json). 그림 경로는 이 파일이 있는 폴더 기준, 위치는 방 좌표 */
 	/* 원작 그림이라 커밋하지 않음 : 없으면 배경 없이(검은 바탕) 진행 */
-	const std::string			strMapPath		= Shared::PIU_MAP_PATH;
-	const std::filesystem::path	tEditorPath		= strMapPath.substr(0, strMapPath.size() - std::string(".json").size()) + ".editor.json";
+	const std::filesystem::path	tEditorPath		= std::filesystem::path(m_optBundle->MapPath).replace_extension(".editor.json");
 
 	std::ifstream tEditorFile(tEditorPath);
 	if (!tEditorFile.is_open())
@@ -853,7 +732,7 @@ void CPiuArena::Update_LocalPlayer()
 	const uint8_t iSlot = Get_MySlot();
 	if (iSlot != Shared::INVALID_SLOT && iSlot != m_iPlacedSlot)
 	{
-		m_vLastLocalPos = m_optRoom->arrPlayerStart[iSlot];
+		m_vLastLocalPos = m_optBundle->arrPlayerStart[iSlot];
 		Place_LocalPlayer(m_vLastLocalPos);
 		m_iPlacedSlot = iSlot;
 	}
@@ -861,7 +740,7 @@ void CPiuArena::Update_LocalPlayer()
 	/* 막힌 칸(계단, 석상, 격자 밖)으로 못 들어가게. 발밑 한 점으로 봄 */
 	/* 막히면 x만 움직인 자리, y만 움직인 자리를 차례로 시도 (벽을 따라 미끄러짐), 둘 다 막히면 제자리 */
 	/* ponytail: 점 하나로 봄. 발밑 박스(Move_WithSlide)로 바꾸면 벽에 몸이 반쯤 들어가는 것도 막힘 */
-	const Shared::CTileGrid&	tGrid	= m_optRoom->tMap.Grid;
+	const Shared::CTileGrid&	tGrid	= m_optBundle->optMap->Grid;
 	const Float4				vPos	= m_pLocalPlayer->Get_Component<CTransform>()->Get_State_ToStore(STATE::POSITION);
 	const Shared::VEC2			vNow	= RoomView::To_Room(vPos.x, vPos.y);
 
@@ -952,7 +831,7 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 
 		/* 생길 때 이펙트 (프리셋 데이터. 예: 찌르기 균열) */
 		if (!pHazard->tData.strSpawnEffectId.empty())
-			Spawn_Effect(To_EffectKind(pHazard->tData.strSpawnEffectId), pSpawn->tGeometry.vCenter, 0.f);
+			Spawn_Effect(pHazard->tData.strSpawnEffectId, pSpawn->tGeometry.vCenter, 0.f);
 	}
 	else if (const auto* pCancel = std::get_if<Shared::HAZARD_CANCELLED_EVENT>(&tEvent.data))
 	{
@@ -985,12 +864,12 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 		{
 			if (tView.iId != pTaken->iId || pTaken->iSlot != iMySlot) continue;
 			if (tView.pPickup->tData.eEffect == Shared::PICKUP_EFFECT::HealPercent && m_fReviveLeft <= 0.f)
-				m_varHp = (std::min)(PLAYER_MAX_HP, m_varHp.Get() + PLAYER_MAX_HP * tView.pPickup->tData.fEffectValue / 100.f);
+				m_varHp = (std::min)(Get_Player().fMaxHp, m_varHp.Get() + Get_Player().fMaxHp * tView.pPickup->tData.fEffectValue / 100.f);
 			/* ponytail: Barrier는 데이터만 있음. 효과는 잡기 패턴이 생길 때 */
 		}
 		for (const PICKUP_VIEW& tView : m_vecPickups)
 			if (tView.iId == pTaken->iId)
-				Spawn_Effect(L"bloodball_end", tView.vPos, tView.pPickup->tData.fFloatHeight);
+				Spawn_Effect(tView.pPickup->tData.strEndEffectId, tView.vPos, tView.pPickup->tData.fFloatHeight);
 		std::erase_if(m_vecPickups, [&](const PICKUP_VIEW& tView) { return tView.iId == pTaken->iId; });
 	}
 	else if (const auto* pExpired = std::get_if<Shared::PICKUP_EXPIRED_EVENT>(&tEvent.data))
@@ -998,7 +877,7 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 		/* 아무도 못 주움 = 보스가 흡수 */
 		for (const PICKUP_VIEW& tView : m_vecPickups)
 			if (tView.iId == pExpired->iId)
-				Spawn_Effect(L"bloodball_end", tView.vPos, tView.pPickup->tData.fFloatHeight);
+				Spawn_Effect(tView.pPickup->tData.strEndEffectId, tView.vPos, tView.pPickup->tData.fFloatHeight);
 		std::erase_if(m_vecPickups, [&](const PICKUP_VIEW& tView) { return tView.iId == pExpired->iId; });
 	}
 	else if (const auto* pDrained = std::get_if<Shared::PLAYER_DRAINED_EVENT>(&tEvent.data))
@@ -1007,7 +886,7 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 			m_arrDrainFlash[pDrained->iSlot] = 0.5f;
 		/* 흡수로는 죽지 않게 1은 남김 */
 		if (pDrained->iSlot == iMySlot && m_fReviveLeft <= 0.f)
-			m_varHp = (std::max)(1.f, m_varHp.Get() - PLAYER_MAX_HP * pDrained->fHpPercent / 100.f);
+			m_varHp = (std::max)(1.f, m_varHp.Get() - Get_Player().fMaxHp * pDrained->fHpPercent / 100.f);
 	}
 	else if (const auto* pGauge = std::get_if<Shared::GIMMICK_GAUGE_EVENT>(&tEvent.data))
 	{
@@ -1032,31 +911,31 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 		Update_BossFacing(true);				/* 나타남 클립은 반복이 아니라 그 동안 돌아보지 않으므로 지금 정함 */
 		/* 맵(격자) 밖으로 순간이동 = 화면 밖에서 등장해 들어오는 동작 (가로지르기) : 나타남 없이 바로 움직임 클립 */
 		bool isOffMap = false;
-		if (m_optRoom)
+		if (m_optBundle->optMap)
 		{
-			const Shared::CTileGrid&	tGrid	= m_optRoom->tMap.Grid;
+			const Shared::CTileGrid&	tGrid	= m_optBundle->optMap->Grid;
 			const Shared::VEC2			vMin	= tGrid.Get_Origin();
 			const float					fSize	= tGrid.Get_TileSize();
 			isOffMap = pTeleport->vPos.fX < vMin.fX || pTeleport->vPos.fX > vMin.fX + fSize * tGrid.Get_Width()
 					|| pTeleport->vPos.fY < vMin.fY || pTeleport->vPos.fY > vMin.fY + fSize * tGrid.Get_Height();
 		}
-		const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern);
-		if (nullptr == pLook)										Play_BossClips({ CLIP_APPEAR2, CLIP_IDLE });
-		else if (isOffMap && nullptr != pLook->pMoveClip)			Play_BossClips({ pLook->pMoveClip });
+		const Shared::BOSS_PATTERN_LOOK* pLook = Get_PatternLook();
+		if (nullptr == pLook)										Play_BossClips({ Get_Look().strAppear, Get_Look().strIdle });
+		else if (isOffMap && !pLook->strMoveClip.empty())			Play_BossClips({ pLook->strMoveClip });
 		else if (!pLook->vecTeleport.empty())						Play_BossClips(pLook->vecTeleport);
 	}
 	else if (const auto* pStarted = std::get_if<Shared::PATTERN_STARTED_EVENT>(&tEvent.data))
 	{
-		/* 패턴 -> 보스 클립 (PATTERN_LOOK). 사라지는 클립부터, 나타남은 BOSS_TELEPORTED */
+		/* 패턴 -> 보스 클립 (보스 파일 look). 사라지는 클립부터, 나타남은 BOSS_TELEPORTED */
 		m_strBossPattern = pStarted->strPatternID;
-		if (const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern))
+		if (const Shared::BOSS_PATTERN_LOOK* pLook = Get_PatternLook())
 			Play_BossClips(pLook->vecStart);
 	}
 	else if (std::holds_alternative<Shared::PATTERN_ENDED_EVENT>(tEvent.data))
 	{
-		const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern);
+		const Shared::BOSS_PATTERN_LOOK* pLook = Get_PatternLook();
 		m_strBossPattern.clear();
-		Play_BossClips(nullptr != pLook ? pLook->vecEnd : vector<const wchar_t*>{ CLIP_IDLE });
+		Play_BossClips((nullptr != pLook && !pLook->vecEnd.empty()) ? pLook->vecEnd : vector<string>{ Get_Look().strIdle });
 	}
 	/* 나머지(입장·퇴장, 보스 상태 바뀜)는 서버 변수(boss.state)로 봄 */
 }
@@ -1090,9 +969,10 @@ void CPiuArena::Update_Boss(float DT)
 	/* 큰 상태가 바뀌면 클립 : 처음 나타남 = 첫 등장 클립, 그로기·사망 = 그로기 클립, 전투로 돌아오면 대기 */
 	if (m_iBossState != m_iPrevBossState)
 	{
-		if (m_iPrevBossState == 0xFFu)												Play_BossClips({ CLIP_APPEAR, CLIP_IDLE });
-		else if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Combat))	Play_BossClips({ CLIP_IDLE });
-		else																		Play_BossClips({ CLIP_GROGGY, CLIP_IDLE });
+		const Shared::BOSS_LOOK& tLook = Get_Look();
+		if (m_iPrevBossState == 0xFFu)												Play_BossClips({ tLook.strAppearFirst, tLook.strIdle });
+		else if (m_iBossState == static_cast<uint32_t>(Shared::BOSS_STATE::Combat))	Play_BossClips({ tLook.strIdle });
+		else																		Play_BossClips({ tLook.strGroggy, tLook.strIdle });
 		m_iPrevBossState = m_iBossState;
 	}
 
@@ -1142,7 +1022,7 @@ void CPiuArena::Update_Hazards(float DT)
 			/* 판정은 내 캐릭터만 (D14). 나에게 안 보이는 장판은 나를 때리지 않음 */
 			if (optMe && iMySlot != Shared::INVALID_SLOT && Is_VisibleToMe(tView.iVisibleMask))
 			{
-				const Shared::HAZARD_TARGET tTarget{ optMe->vPos, PLAYER_RADIUS, optMe->fHeight };
+				const Shared::HAZARD_TARGET tTarget{ optMe->vPos, Get_Player().fRadius, optMe->fHeight };
 				if (Shared::Is_HitByHazard(*tView.pHazard, tView.tGeometry, iTick, tTarget))
 					Apply_Damage(tView.pHazard->tData.fDamage);
 			}
@@ -1152,19 +1032,19 @@ void CPiuArena::Update_Hazards(float DT)
 		/* 터지는 순간에 맞춘 보스 클립 : 남은 시간이 앞에 걸리는 시간보다 짧아지면 틀기 */
 		if (!tView.isSyncPlayed)
 		{
-			const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern);
-			if (nullptr != pLook && nullptr != pLook->pSyncHazardId && tView.pHazard->tData.strId == pLook->pSyncHazardId)
+			const Shared::BOSS_PATTERN_LOOK* pLook = Get_PatternLook();
+			if (nullptr != pLook && !pLook->strSyncHazard.empty() && tView.pHazard->tData.strId == pLook->strSyncHazard)
 			{
-				float fLeadSec = Get_ClipSecToFrame(pLook->pSyncClip, pLook->iSyncFrame);
-				for (const wchar_t* pClip : pLook->vecSync)
+				float fLeadSec = Get_ClipSecToFrame(pLook->strSyncClip, pLook->iSyncFrame);
+				for (const string& strClip : pLook->vecSyncClips)
 				{
-					if (0 == std::wcscmp(pClip, pLook->pSyncClip)) break;
-					fLeadSec += Get_ClipSec(pClip);
+					if (strClip == pLook->strSyncClip) break;
+					fLeadSec += Get_ClipSec(strClip);
 				}
 				if (tView.fAge >= tView.pHazard->iWarnTicks * TICK_SEC - fLeadSec)
 				{
 					tView.isSyncPlayed = true;
-					Play_BossClips(pLook->vecSync);
+					Play_BossClips(pLook->vecSyncClips);
 				}
 			}
 		}
@@ -1174,7 +1054,7 @@ void CPiuArena::Update_Hazards(float DT)
 		if (!tView.isImpactShown && !strImpact.empty() && tView.fAge >= tView.pHazard->iWarnTicks * TICK_SEC)
 		{
 			tView.isImpactShown = true;
-			Spawn_Effect(To_EffectKind(strImpact), tView.tGeometry.vCenter, 0.f);
+			Spawn_Effect(strImpact, tView.tGeometry.vCenter, 0.f);
 		}
 	}
 
@@ -1201,7 +1081,7 @@ void CPiuArena::Update_Pickups(float DT)
 		if (m_fReviveLeft > 0.f) continue;
 
 		/* 감지는 내 위치로, 확정은 서버 (D37) : 신청 ID와 그때의 방 틱을 변수로 보냄 */
-		if (Shared::Is_TouchingPickup(*tView.pPickup, tView.vPos, optMe->vPos, PLAYER_RADIUS))
+		if (Shared::Is_TouchingPickup(*tView.pPickup, tView.vPos, optMe->vPos, Get_Player().fRadius))
 		{
 			tView.isClaimed		= true;
 			m_varInputTick		= Get_EstimatedRoomTick();
@@ -1249,16 +1129,17 @@ void CPiuArena::Update_BossHit()
 	if (Get_MySlot() == Shared::INVALID_SLOT) return;
 
 	const std::optional<PLAYER_VIEW> optMe = Get_LocalView();
-	if (!optMe || optMe->fHeight > HIT_MAX_HEIGHT) return;
+	const Shared::PLAYER_COMBAT_DATA& tPlayer = Get_Player();
+	if (!optMe || optMe->fHeight > tPlayer.fHitMaxHeight) return;
 
 	/* 바라보는 쪽 앞에 있는지 (원본 그림은 오른쪽을 봄. 왼쪽을 보면 RIGHT 축이 -X) */
 	const bool	isLeft	= m_pLocalPlayer->Get_Component<CTransform>()->Get_State_ToStore(STATE::RIGHT).x < 0.f;
 	const float	fFront	= (m_vBossPos.fX - optMe->vPos.fX) * (isLeft ? -1.f : 1.f);
-	if (fFront < -HIT_BACK || fFront > HIT_FRONT) return;
-	if (std::abs(m_vBossPos.fY - optMe->vPos.fY) > HIT_DEPTH) return;
+	if (fFront < -tPlayer.fHitBack || fFront > tPlayer.fHitFront) return;
+	if (std::abs(m_vBossPos.fY - optMe->vPos.fY) > tPlayer.fHitDepth) return;
 
 	/* 누적값이라 같은 값이 여러 번 가도 서버는 늘어난 만큼만 반영 (E0) */
-	m_varBossDamage += BOSS_HIT_DAMAGE;
+	m_varBossDamage += tPlayer.iHitDamage;
 }
 
 void CPiuArena::Update_Hp(float DT)
@@ -1268,7 +1149,7 @@ void CPiuArena::Update_Hp(float DT)
 	if (m_fReviveLeft <= 0.f) return;
 	m_fReviveLeft -= DT;
 	if (m_fReviveLeft <= 0.f)
-		m_varHp = PLAYER_MAX_HP;
+		m_varHp = Get_Player().fMaxHp;
 }
 
 void CPiuArena::Publish_LocalVars(float DT)
@@ -1322,7 +1203,7 @@ void CPiuArena::Reset_Room()
 	m_fBossHp		= 1.f;
 	m_fBossHpTrail	= 1.f;
 	m_iPlacedSlot	= Shared::INVALID_SLOT;		/* 다음 Update_LocalPlayer가 시작 위치로 옮김 */
-	m_varHp			= PLAYER_MAX_HP;
+	m_varHp			= Get_Player().fMaxHp;
 	CPlayerState::Set_SpeedRatio(1.f);
 }
 
@@ -1333,7 +1214,7 @@ void CPiuArena::Apply_Damage(float fDamage)
 	m_varHp		= (std::max)(0.f, m_varHp.Get() - fDamage);
 	m_fHitFlash	= 0.15f;
 	if (m_varHp.Get() <= 0.f)
-		m_fReviveLeft = REVIVE_SEC;
+		m_fReviveLeft = Get_Player().fReviveSec;
 }
 
 void CPiuArena::Place_LocalPlayer(const Shared::VEC2& vPos)
@@ -1632,10 +1513,7 @@ HRESULT CPiuArena::Render_FloorFx()
 	for (const EFFECT_VIEW& tEffect : m_vecEffects)
 	{
 		if (tEffect.pKind->eLayer != RENDER_LAYER::Floor) continue;
-		const uint32 iFrame = static_cast<uint32>(tEffect.fAge * EFFECT_FPS);
-		const Float2 vPos	= RoomView::To_Engine(tEffect.vPos);
-		if (FAILED(Draw_Sprite(tEffect.pKind->tNormal, iFrame, vPos, RoomView::FLOOR_Z, false, 1.f, "Sprite")))	return E_FAIL;
-		if (FAILED(Draw_Sprite(tEffect.pKind->tAdd, iFrame, vPos, RoomView::FLOOR_Z, false, 1.f, "Sprite")))		return E_FAIL;
+		if (FAILED(Draw_Effect(tEffect, RoomView::To_Engine(tEffect.vPos), RoomView::FLOOR_Z, 1.f)))	return E_FAIL;
 	}
 
 	/* 발밑 표시 : HP를 빼앗김(빨간 빛), 둔화(보라 고리) */
@@ -1652,14 +1530,14 @@ HRESULT CPiuArena::Render_FloorFx()
 	return S_OK;
 }
 
-HRESULT CPiuArena::Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass)
+HRESULT CPiuArena::Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass, float fScale)
 {
 	const SPRITE_FRAME* pFrame = tSet.pSheet ? tSet.pSheet->Get_Frame(iFrame) : nullptr;
 	if (nullptr == pFrame) return S_OK;		/* 빈 프레임 */
 
 	/* 주인(발밑) 행렬 : 좌우 반전은 x 배율 -1 (CCharacter::Move와 같은 방식, 셰이더는 NONCULL) */
 	Float4x4 matOwner{};
-	XMStoreFloat4x4(&matOwner, XMMatrixScaling(isFlip ? -1.f : 1.f, 1.f, 1.f) * XMMatrixTranslation(vEnginePos.x, vEnginePos.y, fZ));
+	XMStoreFloat4x4(&matOwner, XMMatrixScaling(isFlip ? -fScale : fScale, fScale, 1.f) * XMMatrixTranslation(vEnginePos.x, vEnginePos.y, fZ));
 	const Float4x4 matFrame = tSet.pSheet->Get_FrameWorld(*pFrame, matOwner, tSet.vPivot);
 
 	return Draw_Fx(XMLoadFloat4x4(&matFrame), tSet.isAdditive ? "SpriteAdd" : pPass, Float4(1.f, 1.f, 1.f, fAlpha), Float4(0.f, 0.f, 0.f, 1.f),
@@ -1687,17 +1565,9 @@ HRESULT CPiuArena::Render_ObjectFx()
 	for (const EFFECT_VIEW& tEffect : m_vecEffects)
 	{
 		if (tEffect.pKind->eLayer != RENDER_LAYER::Object) continue;
-		const uint32	iFrame	= static_cast<uint32>(tEffect.fAge * EFFECT_FPS);
 		const Float2	vBase	= RoomView::To_Engine(tEffect.vPos);
-		const Float2	vPos	= Float2(vBase.x, vBase.y + tEffect.fHeight);
-		const float		fZ		= RoomView::Depth_Z(tEffect.vPos.fY) - 0.05f;
-		if (FAILED(Draw_Sprite(tEffect.pKind->tNormal, iFrame, vPos, fZ, false, 1.f, "Sprite")))		return E_FAIL;
-		if (FAILED(Draw_Sprite(tEffect.pKind->tAdd, iFrame, vPos, fZ - 0.01f, false, 1.f, "Sprite")))	return E_FAIL;
+		if (FAILED(Draw_Effect(tEffect, Float2(vBase.x, vBase.y + tEffect.fHeight), RoomView::Depth_Z(tEffect.vPos.fY) - 0.05f, 1.f)))	return E_FAIL;
 	}
-
-	/* 구슬 : 원작 그림(bloodball_loop)이 있으면 그것, 없으면 계산한 분홍 구슬 */
-	const auto iterOrb = m_umapEffects.find(L"bloodball_loop");
-	const EFFECT_KIND* pOrbKind = iterOrb != m_umapEffects.end() ? &iterOrb->second : nullptr;
 
 	/* 구슬 : 공중에 뜬 분홍 구슬 (원작 "생명구슬"). 빛(더하기) -> 몸통 -> 반짝임 */
 	for (const PICKUP_VIEW& tView : m_vecPickups)
@@ -1722,12 +1592,12 @@ HRESULT CPiuArena::Render_ObjectFx()
 		const Float2	vEngine		= RoomView::To_Engine(vFloor);
 		const float		fZ			= RoomView::Depth_Z(vFloor.fY) - 0.01f;
 
-		if (nullptr != pOrbKind)
+		/* 줍기 프리셋의 visual 이펙트(반복)가 있으면 그 그림, 없으면 계산한 분홍 구슬 */
+		const auto iterOrb = m_umapEffects.find(tView.pPickup->tData.strVisualId);
+		if (iterOrb != m_umapEffects.end())
 		{
-			const uint32 iFrame = static_cast<uint32>(tView.fAge * EFFECT_FPS) % pOrbKind->iFrameCnt;
-			const Float2 vPos	= Float2(vEngine.x, vEngine.y + fHeight);
-			if (FAILED(Draw_Sprite(pOrbKind->tNormal, iFrame, vPos, fZ, false, fAlpha, "Sprite")))			return E_FAIL;
-			if (FAILED(Draw_Sprite(pOrbKind->tAdd, iFrame, vPos, fZ - 0.01f, false, fAlpha, "Sprite")))		return E_FAIL;
+			const EFFECT_VIEW tOrb{ &iterOrb->second, vFloor, fHeight, tView.fAge, false };
+			if (FAILED(Draw_Effect(tOrb, Float2(vEngine.x, vEngine.y + fHeight), fZ, fAlpha)))	return E_FAIL;
 			continue;
 		}
 
@@ -1888,7 +1758,7 @@ void CPiuArena::Render_BossShape(CShapeDrawer& tDraw)
 
 void CPiuArena::Render_Debug(CShapeDrawer& tDraw)
 {
-	if (!m_isDebugView || !m_optRoom) return;
+	if (!m_isDebugView || !m_optBundle->optMap) return;
 
 	/* 모든 것 앞 (카메라 쪽 z). 방 좌표 사각형 -> 엔진 좌표 */
 	constexpr float	DEBUG_Z		= 1.f;
@@ -1908,7 +1778,7 @@ void CPiuArena::Render_Debug(CShapeDrawer& tDraw)
 	};
 
 	/* 타일 : 막힌 칸은 빨간 면, 모든 칸 경계는 옅은 선 */
-	const Shared::CTileGrid&	tGrid	= m_optRoom->tMap.Grid;
+	const Shared::CTileGrid&	tGrid	= m_optBundle->optMap->Grid;
 	const Shared::VEC2			vOrigin	= tGrid.Get_Origin();
 	const float					fTile	= tGrid.Get_TileSize();
 	const float					fRight	= vOrigin.fX + fTile * tGrid.Get_Width();
@@ -1938,20 +1808,21 @@ void CPiuArena::Render_Debug(CShapeDrawer& tDraw)
 	/* 플레이어 : 발밑 판정 원 (장판·구슬). 나는 평타가 보스에 닿는 범위도 (Update_BossHit) */
 	for (uint8_t iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
 		if (const std::optional<PLAYER_VIEW> optView = Get_SlotView(iSlot))
-			tDraw.Floor_Arc(optView->vPos, PLAYER_RADIUS - 2.f, PLAYER_RADIUS, 0.f, Shared::PI * 2.f, DEBUG_Z, RGBA(0.2f, 0.9f, 1.f, 1.f));
+			tDraw.Floor_Arc(optView->vPos, Get_Player().fRadius - 2.f, Get_Player().fRadius, 0.f, Shared::PI * 2.f, DEBUG_Z, RGBA(0.2f, 0.9f, 1.f, 1.f));
 	if (const std::optional<PLAYER_VIEW> optMe = Get_LocalView(); optMe && nullptr != m_pLocalPlayer)
 	{
 		const bool	isLeft	= m_pLocalPlayer->Get_Component<CTransform>()->Get_State_ToStore(STATE::RIGHT).x < 0.f;
-		const float	fFrom	= isLeft ? optMe->vPos.fX - HIT_FRONT : optMe->vPos.fX - HIT_BACK;
-		const float	fTo		= isLeft ? optMe->vPos.fX + HIT_BACK : optMe->vPos.fX + HIT_FRONT;
-		Room_Box(fFrom, optMe->vPos.fY - HIT_DEPTH, fTo, optMe->vPos.fY + HIT_DEPTH, RGBA(0.2f, 0.9f, 1.f, 0.8f));
+		const Shared::PLAYER_COMBAT_DATA& tPlayer = Get_Player();
+		const float	fFrom	= isLeft ? optMe->vPos.fX - tPlayer.fHitFront : optMe->vPos.fX - tPlayer.fHitBack;
+		const float	fTo		= isLeft ? optMe->vPos.fX + tPlayer.fHitBack : optMe->vPos.fX + tPlayer.fHitFront;
+		Room_Box(fFrom, optMe->vPos.fY - tPlayer.fHitDepth, fTo, optMe->vPos.fY + tPlayer.fHitDepth, RGBA(0.2f, 0.9f, 1.f, 0.8f));
 	}
 
 	/* 보스 발밑 상자 (서버 이동 충돌과 같은 크기). 숨었거나 맞지 않는 동안은 회색 */
 	if (m_isBossShown)
 	{
 		const Float4 vColor = (m_isBossHidden || Is_BossUntargetable()) ? RGBA(0.6f, 0.6f, 0.6f, 0.8f) : RGBA(1.f, 0.4f, 1.f, 1.f);
-		const Shared::VEC2 vHalf = m_vBossFootSize * 0.5f;
+		const Shared::VEC2 vHalf = m_optBundle->tBoss.vFootSize * 0.5f;
 		Room_Box(m_vBossPos.fX - vHalf.fX, m_vBossPos.fY - vHalf.fY, m_vBossPos.fX + vHalf.fX, m_vBossPos.fY + vHalf.fY, vColor);
 	}
 }
@@ -1982,12 +1853,12 @@ void CPiuArena::Render_Objects(CShapeDrawer& tDraw)
 		tDraw.Rect(vFoot.x - 30.f, fY, vFoot.x - 30.f + 60.f * std::clamp(fRatio, 0.f, 1.f), fY + 6.f, 0.9f, RGBA(0.2f, 0.9f, 0.3f, 1.f));
 	};
 	if (const std::optional<PLAYER_VIEW> optMe = Get_LocalView())
-		Draw_HeadBar(*optMe, m_varHp.Get() / PLAYER_MAX_HP);
+		Draw_HeadBar(*optMe, m_varHp.Get() / Get_Player().fMaxHp);
 	for (const auto& [iKey, pRemote] : m_umapRemotes)
 	{
 		if (!pRemote->Is_Placed()) continue;
-		const float fHp = m_pGameManager->Net_Get<float>(iKey, Proto::VarName::HP, PLAYER_MAX_HP);
-		Draw_HeadBar(PLAYER_VIEW{ pRemote->Get_ShownFloorPos(), pRemote->Get_ShownHeight() }, fHp / PLAYER_MAX_HP);
+		const float fHp = m_pGameManager->Net_Get<float>(iKey, Proto::VarName::HP, Get_Player().fMaxHp);
+		Draw_HeadBar(PLAYER_VIEW{ pRemote->Get_ShownFloorPos(), pRemote->Get_ShownHeight() }, fHp / Get_Player().fMaxHp);
 	}
 }
 
@@ -2026,7 +1897,7 @@ void CPiuArena::Render_Hud(CShapeDrawer& tDraw)
 		if (m_fReviveLeft > 0.f)		vColor = RGBA(0.4f, 0.4f, 0.4f, 1.f);
 		else if (m_fHitFlash > 0.f)		vColor = RGBA(1.f, 0.2f, 0.2f, 1.f);
 		tDraw.Rect(fLeft - 2.f, fBottom - 2.f, fLeft + 302.f, fBottom + 18.f, 0.f, RGBA(0.f, 0.f, 0.f, 0.7f));
-		tDraw.Rect(fLeft, fBottom, fLeft + 300.f * (m_varHp.Get() / PLAYER_MAX_HP), fBottom + 16.f, 0.f, vColor);
+		tDraw.Rect(fLeft, fBottom, fLeft + 300.f * (m_varHp.Get() / Get_Player().fMaxHp), fBottom + 16.f, 0.f, vColor);
 	}
 
 	/* 둔화 : 연타 진행(굵은 막대)과 남은 시간(얇은 막대). 아래 가운데 */
