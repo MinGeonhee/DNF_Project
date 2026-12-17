@@ -277,9 +277,8 @@ namespace
 	}
 
 	/* 장판 테두리 (정규화 공간 두께 fWidth) */
-	void Draw_HazardLine(CShapeDrawer& tDraw, const Shared::HAZARD_GEOMETRY& tGeo, float fWidth, const Float4& vColor)
+	void Draw_HazardLine(CShapeDrawer& tDraw, const Shared::HAZARD_GEOMETRY& tGeo, float fWidth, const Float4& vColor, float fZ = RoomView::FLOOR_Z)
 	{
-		const float fZ = RoomView::FLOOR_Z;
 		switch (tGeo.eShape)
 		{
 		case Shared::HAZARD_SHAPE::Circle:
@@ -487,6 +486,7 @@ CPiuArena::SPRITE_SET CPiuArena::Load_SpriteSet(const wstring& wstrDir, const ws
 void CPiuArena::Ready_PiuVisual()
 {
 	/* 본체 + 클립. 둘 중 하나라도 없으면 색 도형 보스 */
+	m_vBossFootSize = Shared::Make_PiuBossData().vFootSize;		/* 디버그 그리기용 (서버와 같은 데이터) */
 	m_tBossBody = Load_SpriteSet(PiuVisual::BODY_DIR, PiuVisual::BODY_IMG);
 	if (nullptr != m_tBossBody.pSheet)
 	{
@@ -827,6 +827,9 @@ void CPiuArena::Update(float DT)
 	Update_Hp(DT);
 	Publish_LocalVars(DT);
 	Update_Camera();
+
+	if (m_pGameManager->InputManager_GetButtonDown(KEY_TYPE::F11))
+		m_isDebugView = !m_isDebugView;
 
 	Super::Update(DT);
 }
@@ -1438,6 +1441,7 @@ HRESULT CPiuArena::Render_Translucent(const XMMATRIX& matView, const XMMATRIX& m
 	/* 반투명 Object : 마름모 몸통·머리 위 HP (색 도형) -> 이펙트·구슬·빛 (셰이더). 깊이 검사로 앞의 캐릭터에 가려짐 */
 	Begin_Batch(matView, matProj, m_pDepthWrite.Get());
 	Render_Objects(tDraw);
+	Render_Debug(tDraw);
 	tDraw.Flush();
 	m_pBatch->End();
 
@@ -1869,6 +1873,76 @@ void CPiuArena::Render_BossShape(CShapeDrawer& tDraw)
 		tDraw.Circle(Float2(vFoot.x + 11.f, vFoot.y + 180.f), 6.f, fZ - 0.01f, RGBA(1.f, 0.2f, 0.2f, 1.f));
 	}
 
+}
+
+void CPiuArena::Render_Debug(CShapeDrawer& tDraw)
+{
+	if (!m_isDebugView || !m_optRoom) return;
+
+	/* 모든 것 앞 (카메라 쪽 z). 방 좌표 사각형 -> 엔진 좌표 */
+	constexpr float	DEBUG_Z		= 1.f;
+	constexpr float	LINE		= 1.f;		/* 선 굵기의 절반 (픽셀) */
+	auto Room_Rect = [&](float fLeft, float fTop, float fRight, float fBottom, const Float4& vColor)
+	{
+		const Float2 vLT = RoomView::To_Engine(Shared::VEC2{ fLeft, fTop });
+		const Float2 vRB = RoomView::To_Engine(Shared::VEC2{ fRight, fBottom });
+		tDraw.Rect(vLT.x, vRB.y, vRB.x, vLT.y, DEBUG_Z, vColor);
+	};
+	auto Room_Box = [&](float fLeft, float fTop, float fRight, float fBottom, const Float4& vColor)
+	{
+		Room_Rect(fLeft, fTop - LINE, fRight, fTop + LINE, vColor);
+		Room_Rect(fLeft, fBottom - LINE, fRight, fBottom + LINE, vColor);
+		Room_Rect(fLeft - LINE, fTop, fLeft + LINE, fBottom, vColor);
+		Room_Rect(fRight - LINE, fTop, fRight + LINE, fBottom, vColor);
+	};
+
+	/* 타일 : 막힌 칸은 빨간 면, 모든 칸 경계는 옅은 선 */
+	const Shared::CTileGrid&	tGrid	= m_optRoom->tMap.Grid;
+	const Shared::VEC2			vOrigin	= tGrid.Get_Origin();
+	const float					fTile	= tGrid.Get_TileSize();
+	const float					fRight	= vOrigin.fX + fTile * tGrid.Get_Width();
+	const float					fBottom	= vOrigin.fY + fTile * tGrid.Get_Height();
+	for (int32_t y = 0; y < tGrid.Get_Height(); ++y)
+		for (int32_t x = 0; x < tGrid.Get_Width(); ++x)
+			if (tGrid.Is_Blocked(Shared::CELL_COORD{ x, y }))
+				Room_Rect(vOrigin.fX + fTile * x, vOrigin.fY + fTile * y, vOrigin.fX + fTile * (x + 1), vOrigin.fY + fTile * (y + 1), RGBA(1.f, 0.1f, 0.1f, 0.35f));
+	const Float4 vGridColor = RGBA(1.f, 1.f, 1.f, 0.18f);
+	for (int32_t x = 0; x <= tGrid.Get_Width(); ++x)
+		Room_Rect(vOrigin.fX + fTile * x - 0.5f, vOrigin.fY, vOrigin.fX + fTile * x + 0.5f, fBottom, vGridColor);
+	for (int32_t y = 0; y <= tGrid.Get_Height(); ++y)
+		Room_Rect(vOrigin.fX, vOrigin.fY + fTile * y - 0.5f, fRight, vOrigin.fY + fTile * y + 0.5f, vGridColor);
+
+	/* 장판 판정 모양 (경고 숨김 장판 포함). 노랑 = 경고 중, 빨강 = 판정 중 */
+	for (const HAZARD_VIEW& tView : m_vecHazards)
+	{
+		if (tView.isCancelled) continue;
+		const HAZARD_LOOK tLook = Get_HazardLook(tView);
+		Draw_HazardLine(tDraw, tLook.tGeometry, 2.f, tLook.isActive ? RGBA(1.f, 0.2f, 0.2f, 1.f) : RGBA(1.f, 0.9f, 0.1f, 0.9f), DEBUG_Z);
+	}
+
+	/* 구슬 줍기 범위 */
+	for (const PICKUP_VIEW& tView : m_vecPickups)
+		tDraw.Floor_Arc(tView.vPos, tView.pPickup->tData.fRadius - 2.f, tView.pPickup->tData.fRadius, 0.f, Shared::PI * 2.f, DEBUG_Z, RGBA(0.3f, 1.f, 0.3f, 1.f));
+
+	/* 플레이어 : 발밑 판정 원 (장판·구슬). 나는 평타가 보스에 닿는 범위도 (Update_BossHit) */
+	for (uint8_t iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+		if (const std::optional<PLAYER_VIEW> optView = Get_SlotView(iSlot))
+			tDraw.Floor_Arc(optView->vPos, PLAYER_RADIUS - 2.f, PLAYER_RADIUS, 0.f, Shared::PI * 2.f, DEBUG_Z, RGBA(0.2f, 0.9f, 1.f, 1.f));
+	if (const std::optional<PLAYER_VIEW> optMe = Get_LocalView(); optMe && nullptr != m_pLocalPlayer)
+	{
+		const bool	isLeft	= m_pLocalPlayer->Get_Component<CTransform>()->Get_State_ToStore(STATE::RIGHT).x < 0.f;
+		const float	fFrom	= isLeft ? optMe->vPos.fX - HIT_FRONT : optMe->vPos.fX - HIT_BACK;
+		const float	fTo		= isLeft ? optMe->vPos.fX + HIT_BACK : optMe->vPos.fX + HIT_FRONT;
+		Room_Box(fFrom, optMe->vPos.fY - HIT_DEPTH, fTo, optMe->vPos.fY + HIT_DEPTH, RGBA(0.2f, 0.9f, 1.f, 0.8f));
+	}
+
+	/* 보스 발밑 상자 (서버 이동 충돌과 같은 크기). 숨었거나 맞지 않는 동안은 회색 */
+	if (m_isBossShown)
+	{
+		const Float4 vColor = (m_isBossHidden || Is_BossUntargetable()) ? RGBA(0.6f, 0.6f, 0.6f, 0.8f) : RGBA(1.f, 0.4f, 1.f, 1.f);
+		const Shared::VEC2 vHalf = m_vBossFootSize * 0.5f;
+		Room_Box(m_vBossPos.fX - vHalf.fX, m_vBossPos.fY - vHalf.fY, m_vBossPos.fX + vHalf.fX, m_vBossPos.fY + vHalf.fY, vColor);
+	}
 }
 
 void CPiuArena::Render_Objects(CShapeDrawer& tDraw)

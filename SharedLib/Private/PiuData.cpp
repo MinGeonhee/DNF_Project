@@ -360,7 +360,7 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	HAZARD_PRESET pillar{};                 // P11: 찌르기 기둥. 경고 없이 터질 때만 판정
 	pillar.strId = "piu_stab_pillar";
 	pillar.eKind = HAZARD_KIND::Circle;
-	pillar.fRadius = 50.f;
+	pillar.fRadius = 85.f;                  // 기둥 간격(85)보다 넓게 겹쳐 띠처럼 (깊이로는 약 ±25픽셀)
 	pillar.iWarnMs = 450;
 	pillar.fDamage = 80.f;
 	pillar.strVisualId = HAZARD_VISUAL_NONE;

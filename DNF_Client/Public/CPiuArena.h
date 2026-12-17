@@ -210,6 +210,7 @@ private:
 	void				Render_BossShape(CShapeDrawer& tDraw);	/* 불투명 Object (색 도형) : 그림이 없을 때 임시 보스 */
 	void				Render_Objects(CShapeDrawer& tDraw);	/* Object·Ui (색 도형) : 마름모 몸통, 머리 위 HP */
 	void				Render_Hud(CShapeDrawer& tDraw);
+	void				Render_Debug(CShapeDrawer& tDraw);	/* F11 : 타일(막힌 칸), 판정 모양 (플레이어 발밑 원·평타 범위, 보스 발밑 상자, 장판 판정 모양, 구슬) */
 
 	void				Begin_Batch(const XMMATRIX& matView, const XMMATRIX& matProj, ID3D11DepthStencilState* pDepthState);
 	/* Shader_RoomFx 한 번 그리기. pPass = Sprite, Disc, DiscAdd, DiscSolid. vShape는 셰이더 g_vFxShape 주석 참고 */
@@ -304,7 +305,9 @@ private:
 	uint32_t							m_iPrevBossState{ 0xFF };
 	bool								m_isBossFacingLeft{ false };
 	Shared::VEC2						m_vBossPrevPos{};			/* 지난 프레임 위치 (움직임 빠르기·방향) */
-	bool								m_isBossHidden{ false };	/* 사라짐 클립이 끝나 숨은 상태 (그리지 않음, 맞지 않음). 다음 클립을 틀면 풀림 */
+	bool								m_isBossHidden{ false };
+	bool								m_isDebugView{ false };		/* F11 로 켜고 끔 (Render_Debug) */
+	Shared::VEC2						m_vBossFootSize{};			/* 보스 발밑 상자 (BOSS_DATA::vFootSize, 디버그 그리기용) */	/* 사라짐 클립이 끝나 숨은 상태 (그리지 않음, 맞지 않음). 다음 클립을 틀면 풀림 */
 	Shared::VEC2						m_vBossVelocity{};			/* 화면에 그리는 위치 기준 속도 (픽셀/초, 부드럽게) */
 
 	/* 이펙트 */
