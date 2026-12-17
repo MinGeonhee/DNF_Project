@@ -351,7 +351,7 @@ namespace
 	constexpr ImU32			COLOR_TL_CURSOR		= IM_COL32(230, 80, 70, 255);	// 지금 경과 틱
 
 	// 액션 종류 이름 (ACTION_DATA의 variant 순서)
-	constexpr const char*	ACTION_TYPE_NAMES[]	= { "로그", "순간이동", "추적", "지점 이동", "이동 정지", "장판 생성", "난수 대기" };
+	constexpr const char*	ACTION_TYPE_NAMES[]	= { "로그", "순간이동", "추적", "지점 이동", "이동 정지", "장판 생성", "난수 대기", "장판 채우기" };
 	static_assert(std::size(ACTION_TYPE_NAMES) == std::variant_size_v<Shared::ACTION_DATA>, "액션 종류 이름 수가 ACTION_DATA와 다르다");
 
 	// 종류를 바꾸면 그 종류의 기본값으로 바꾼다 (속도 0은 변환에서 거부되므로 쓸 수 있는 값으로)
@@ -373,6 +373,7 @@ namespace
 			return tSpawn;
 		}
 		case 6:		return Shared::WAIT_RANDOM_ACTION{ 500, 2000 };
+		case 7:		return Shared::FILL_HAZARD_ACTION{ "circle", 200.f, 100.f };
 		default:	return Shared::LOG_ACTION{ "새 액션" };
 		}
 	}
@@ -427,7 +428,12 @@ namespace
 			if constexpr (std::is_same_v<T, Shared::LOG_ACTION>)
 				return Input_String("##Log", tAction.strText, fFont * 14.f);
 			else if constexpr (std::is_same_v<T, Shared::TELEPORT_ACTION>)
-				return Edit_MoveTarget(tAction.tTarget, fFont);
+			{
+				bool bChanged = Edit_MoveTarget(tAction.tTarget, fFont);
+				ImGui::SameLine();
+				bChanged |= ImGui::Checkbox("격자 무시##Teleport", &tAction.isIgnoreGrid);
+				return bChanged;
+			}
 			else if constexpr (std::is_same_v<T, Shared::CHASE_ACTION>)
 			{
 				bool bChanged = Edit_Speed("속도##Chase", tAction.fSpeed, fFont);
@@ -444,6 +450,8 @@ namespace
 				bChanged |= Edit_Speed("속도##MoveTo", tAction.fSpeed, fFont);
 				ImGui::SameLine();
 				bChanged |= Edit_DurationMs(tAction.iDurationMs, fFont);
+				ImGui::SameLine();
+				bChanged |= ImGui::Checkbox("격자 무시##MoveTo", &tAction.isIgnoreGrid);
 				return bChanged;
 			}
 			else if constexpr (std::is_same_v<T, Shared::STOP_MOVE_ACTION>)
@@ -498,6 +506,28 @@ namespace
 				ImGui::PopID();
 				ImGui::SameLine();
 				bChanged |= Edit_Speed("높이##Source", tAction.fSourceHeight, fFont);
+				return bChanged;
+			}
+			else if constexpr (std::is_same_v<T, Shared::FILL_HAZARD_ACTION>)
+			{
+				bool bChanged = false;
+				ImGui::SetNextItemWidth(fFont * 6.f);
+				if (ImGui::BeginCombo("##FillPreset", tAction.strPresetId.c_str()))
+				{
+					for (const Shared::HAZARD_PRESET& tPreset : vecPresets)
+					{
+						if (ImGui::Selectable(tPreset.strId.c_str(), tPreset.strId == tAction.strPresetId))
+						{
+							tAction.strPresetId = tPreset.strId;
+							bChanged = true;
+						}
+					}
+					ImGui::EndCombo();
+				}
+				ImGui::SameLine();
+				bChanged |= Edit_Speed("간격##Fill", tAction.fSpacing, fFont);
+				ImGui::SameLine();
+				bChanged |= Edit_Speed("띠 절반##Fill", tAction.fGapHalfDepth, fFont);
 				return bChanged;
 			}
 			else if constexpr (std::is_same_v<T, Shared::WAIT_RANDOM_ACTION>)

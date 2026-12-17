@@ -47,6 +47,7 @@ struct MOVE_TARGET
 struct TELEPORT_ACTION
 {
 	MOVE_TARGET tTarget;
+	bool        isIgnoreGrid{ false };     // true = 막힌 칸·격자 밖이어도 옮김 (맵 밖에서 나타나는 가로지르기)
 };
 struct CHASE_ACTION
 {
@@ -59,6 +60,7 @@ struct MOVE_TO_ACTION
 	MOVE_TARGET tTarget;
 	float fSpeed{ 0.f };
 	uint32_t iDurationMs{ 0 }; // 도착하거나 Duration이 끝나면 멈춤
+	bool isIgnoreGrid{ false }; // true = 격자 충돌 없이 곧게 (맵 밖에서 맵 밖으로 가로지르기)
 };
 struct STOP_MOVE_ACTION {};
 
@@ -87,10 +89,18 @@ struct SPAWN_HAZARD_ACTION
 };
 #pragma endregion
 
+// 맵(격자) 전체에 같은 장판을 촘촘히 깔고, 보스 깊이(y) 둘레 띠만 비움 (가로지르기가 지나간 줄 = 안전지대). 모두 같은 틱에 생겨 한 번에 터짐
+struct FILL_HAZARD_ACTION
+{
+	std::string strPresetId;
+	float       fSpacing{ 0.f };       // 중심 사이 거리 (정규화 바닥 공간. 깊이는 화면 비율로 줄어듦)
+	float       fGapHalfDepth{ 0.f };  // 보스 y에서 첫 줄 중심까지 (월드 깊이). 띠 절반 + 장판 반지름(깊이)이면 띠에 닿지 않음
+};
+
 using ACTION_DATA = std::variant<
 	LOG_ACTION, TELEPORT_ACTION, CHASE_ACTION,
 	MOVE_TO_ACTION, STOP_MOVE_ACTION, SPAWN_HAZARD_ACTION,
-	WAIT_RANDOM_ACTION
+	WAIT_RANDOM_ACTION, FILL_HAZARD_ACTION
 >;
 
 struct TIMELINE_ACTION

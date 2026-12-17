@@ -1030,9 +1030,20 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 		m_vBossVelocity	= {};
 		m_isBossShown	= true;
 		Update_BossFacing(true);				/* 나타남 클립은 반복이 아니라 그 동안 돌아보지 않으므로 지금 정함 */
+		/* 맵(격자) 밖으로 순간이동 = 화면 밖에서 등장해 들어오는 동작 (가로지르기) : 나타남 없이 바로 움직임 클립 */
+		bool isOffMap = false;
+		if (m_optRoom)
+		{
+			const Shared::CTileGrid&	tGrid	= m_optRoom->tMap.Grid;
+			const Shared::VEC2			vMin	= tGrid.Get_Origin();
+			const float					fSize	= tGrid.Get_TileSize();
+			isOffMap = pTeleport->vPos.fX < vMin.fX || pTeleport->vPos.fX > vMin.fX + fSize * tGrid.Get_Width()
+					|| pTeleport->vPos.fY < vMin.fY || pTeleport->vPos.fY > vMin.fY + fSize * tGrid.Get_Height();
+		}
 		const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern);
-		if (nullptr == pLook)						Play_BossClips({ CLIP_APPEAR2, CLIP_IDLE });
-		else if (!pLook->vecTeleport.empty())		Play_BossClips(pLook->vecTeleport);
+		if (nullptr == pLook)										Play_BossClips({ CLIP_APPEAR2, CLIP_IDLE });
+		else if (isOffMap && nullptr != pLook->pMoveClip)			Play_BossClips({ pLook->pMoveClip });
+		else if (!pLook->vecTeleport.empty())						Play_BossClips(pLook->vecTeleport);
 	}
 	else if (const auto* pStarted = std::get_if<Shared::PATTERN_STARTED_EVENT>(&tEvent.data))
 	{

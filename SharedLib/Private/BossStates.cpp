@@ -117,7 +117,7 @@ namespace
 				VEC2{ *result - tContext.Runtime.vFootSize * 0.5f},
 				VEC2{*result + tContext.Runtime.vFootSize * 0.5f} };
 
-			if (Is_BoxBlocked(tBox, *tContext.Input.pGrid))
+			if (!tTeleport.isIgnoreGrid && Is_BoxBlocked(tBox, *tContext.Input.pGrid))
 			{
 				tContext.vecOutEvents.push_back(LOG_EVENT{
 					"teleport skipped, blocked. pos: "
@@ -148,9 +148,41 @@ namespace
 				*result,
 				tMoveTo.fSpeed,
 				0,
-				Make_EndTick(tContext.Input.iTick, tMoveTo.iDurationMs, tContext.Runtime.iTickMs) });
+				Make_EndTick(tContext.Input.iTick, tMoveTo.iDurationMs, tContext.Runtime.iTickMs),
+				tMoveTo.isIgnoreGrid });
 		}
 		void operator()(const STOP_MOVE_ACTION&) const { tContext.Runtime.Mover.Stop(); }
+		void operator()(const FILL_HAZARD_ACTION& tFill) const {
+			// 보스 y 둘레 띠를 비우고 위아래로 줄을 쌓음. 열은 격자 왼쪽부터 같은 간격. 막힌 칸 위 자리는 건너뜀
+			const CTileGrid& grid = *tContext.Input.pGrid;
+			const float fLeft	= grid.Get_Origin().fX;
+			const float fRight	= fLeft + grid.Get_Width() * grid.Get_TileSize();
+			const float fTop	= grid.Get_Origin().fY;
+			const float fBottom	= fTop + grid.Get_Height() * grid.Get_TileSize();
+			const float fStepX	= tFill.fSpacing;
+			const float fStepY	= From_FloorSpace(VEC2{ 0.f, tFill.fSpacing }).fY;
+			const float fBandY	= tContext.Runtime.vPos.fY;
+
+			for (float fSign : { -1.f, 1.f })
+			{
+				for (float fY = fBandY + fSign * tFill.fGapHalfDepth; fY >= fTop - fStepY * 0.5f && fY <= fBottom + fStepY * 0.5f; fY += fSign * fStepY)
+				{
+					for (float fX = fLeft + fStepX * 0.5f; fX < fRight; fX += fStepX)
+					{
+						const VEC2 vPos{ fX, fY };
+						if (grid.Is_BlockedAt(vPos))
+							continue;
+						HAZARD_SPAWN_REQUEST request{};
+						request.strPresetId = tFill.strPresetId;
+						request.iOwnerRunId = tContext.Runtime.iCurrentRunId;
+						request.vPos = vPos;
+						request.vTarget = vPos;
+						request.vSourcePos = vPos;
+						tContext.vecOutRequests.push_back(request);
+					}
+				}
+			}
+		}
 		void operator()(const WAIT_RANDOM_ACTION& tWait) const {
 			const uint32_t iMs = std::uniform_int_distribution<uint32_t>(tWait.iMinMs, tWait.iMaxMs)(tContext.Rng);
 			tContext.Runtime.Runner.Add_Delay(Ms_To_Ticks(iMs, tContext.Runtime.iTickMs));

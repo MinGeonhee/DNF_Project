@@ -180,59 +180,56 @@ namespace
 		return p;
 	}
 
-	// P10 가로지르기 (분석 10번, 영상 2:11~2:23): 플레이어 깊이의 벽으로 순간이동 → 벽에서 벽까지 가로 장판(세로로 가운데부터 참)
-	// → 다 차면 반대편 벽으로 돌진 → 지나간 줄의 위아래에 원이 순서대로 터짐. 방향을 바꿔 한 번 더
+	// P10 가로지르기 (분석 10번, 영상 2:11~2:23): 맵 밖(플레이어 깊이)에서 가로 장판이 차면 반대편 맵 밖까지 가로지름
+	// → 지나간 띠 밖 맵 전체에 큰 원이 깔려 한 번에 터짐 → 터지자마자 반대 방향으로 다시. 화면 밖이라 사이 동작이 없음
+	// → 끝나면 플레이어 옆으로 나타남 (클라: 맵 밖 순간이동은 바로 돌진 클립, 맵 안은 나타남 클립)
 	PATTERN_DATA Make_P10()
 	{
-		constexpr float		WALL_MARGIN		= 120.f;	// 벽 끝에서 안쪽
-		constexpr uint32_t	LANE_WARN_MS	= 2500;		// 영상: 테두리 → 돌진 약 3.3초 (순간이동 시간 포함)
-		constexpr uint32_t	DASH_MS			= 550;
-		constexpr float		DASH_SPEED		= 2200.f;
-		constexpr uint32_t	RUN_GAP_MS		= 5500;		// 영상: 두 번째 돌진까지 약 5.5초
-		constexpr float		BURST_ROW_Y		= 50.f + 60.f + 8.f;	// 장판 반폭 + 원 반지름 + 여유 (정규화)
-		constexpr int		BURST_COUNT		= 7;
-		constexpr float		BURST_STEP_X	= 160.f;
+		constexpr int		RUN_COUNT		= 2;		// 분석: 연속 2번, 좌우 번갈아
+		constexpr float		OFF_MAP			= 160.f;	// 격자 끝에서 바깥으로 (화면 밖에서 나타나고 사라짐)
+		constexpr uint32_t	LANE_WARN_MS	= 2000;		// 가로 장판이 다 찰 때까지
+		constexpr uint32_t	DASH_MS			= 650;		// 맵 밖 → 맵 밖 (약 1620픽셀)
+		constexpr float		DASH_SPEED		= 2600.f;
+		constexpr uint32_t	FILL_WARN_MS	= 900;		// piu_dash_fill 경고 (프리셋과 같게)
+		constexpr float		LANE_HALF_DEPTH	= 75.f;		// 띠 절반 = 세로 3칸 (월드). 프리셋 fHalfWidth 는 이 값의 정규화
+		constexpr float		FILL_RADIUS		= 120.f;	// piu_dash_fill 반지름 (정규화)
+		constexpr float		FILL_SPACING	= 200.f;	// 원 중심 간격 (지름 240보다 좁게 겹침)
 
 		PATTERN_DATA p{};
 		p.strID = "P10_Dash";
 		p.vecActions.push_back({ 0, LOG_ACTION{ "P10 가로지르기" } });
 
-		constexpr uint32_t	DEPTH_MOVE_MS	= 450;		// 두 번째: 선 벽에서 플레이어 깊이로 빠르게 옮김 (돌진 클립)
-
-		Push_Teleport(p, Target(MOVE_ANCHOR::RandomSideAtPlayer, VEC2{ WALL_MARGIN, 0.f }));
+		// 사라짐 → 숨기 → 맵 밖 (무작위 쪽, 플레이어 깊이)
+		p.vecActions.push_back({ VANISH_MS, WAIT_RANDOM_ACTION{ HIDE_MIN_MS, HIDE_MAX_MS } });
 		uint32_t iRunMs = TELEPORT_MS;
-		for (int iRun = 0; iRun < 2; ++iRun, iRunMs += RUN_GAP_MS)
+		for (int iRun = 0; iRun < RUN_COUNT; ++iRun)
 		{
-			// 두 번째는 순간이동 없이 지금 선 벽에서 깊이만 맞춤 → 반대 방향으로 돌진 (좌우 번갈아)
-			if (iRun > 0)
-			{
-				p.vecActions.push_back({ iRunMs, MOVE_TO_ACTION{ Target(MOVE_ANCHOR::SelfAtPlayerDepth), 600.f, DEPTH_MOVE_MS } });
-				iRunMs += DEPTH_MOVE_MS;
-			}
+			// 첫 번째는 무작위 쪽 맵 밖, 그 다음은 지금 선 맵 밖에서 깊이만 맞춤 (보이지 않으므로 순간이동)
+			TELEPORT_ACTION tStart{ Target((iRun == 0) ? MOVE_ANCHOR::RandomSideAtPlayer : MOVE_ANCHOR::SelfAtPlayerDepth,
+				VEC2{ (iRun == 0) ? -OFF_MAP : 0.f, 0.f }), true };
+			p.vecActions.push_back({ iRunMs, tStart });
 
 			SPAWN_HAZARD_ACTION lane{};
 			lane.strPresetId = "piu_dash_lane";
 			lane.tPos = Target(MOVE_ANCHOR::Self);
-			lane.tTarget = Target(MOVE_ANCHOR::OppositeSide, VEC2{ WALL_MARGIN, 0.f });
+			lane.tTarget = Target(MOVE_ANCHOR::OppositeSide, VEC2{ -OFF_MAP, 0.f });
 			p.vecActions.push_back({ iRunMs + 50, lane });
 
 			const uint32_t iDashMs = iRunMs + 50 + LANE_WARN_MS;
-			p.vecActions.push_back({ iDashMs, MOVE_TO_ACTION{ Target(MOVE_ANCHOR::OppositeSide, VEC2{ WALL_MARGIN, 0.f }), DASH_SPEED, DASH_MS + 200 } });
+			MOVE_TO_ACTION tDash{ Target(MOVE_ANCHOR::OppositeSide, VEC2{ -OFF_MAP, 0.f }), DASH_SPEED, DASH_MS + 200, true };
+			p.vecActions.push_back({ iDashMs, tDash });
 
-			// 도착한 쪽에서 출발한 쪽으로 위아래 두 줄이 차례로 (보스는 이제 벽 쪽이라 "가운데 쪽" = 지나온 길)
-			const uint32_t iBurstMs = iDashMs + DASH_MS;
-			for (int i = 0; i < BURST_COUNT; ++i)
-			{
-				const float fX = 60.f + BURST_STEP_X * i;
-				for (float fSign : { -1.f, 1.f })
-				{
-					const VEC2 vOffset{ fX, From_FloorSpace(VEC2{ 0.f, BURST_ROW_Y * fSign }).fY };
-					p.vecActions.push_back({ iBurstMs + 90u * i, Hazard_At("piu_dash_burst", Target(MOVE_ANCHOR::SelfTowardCenter, vOffset)) });
-				}
-			}
+			// 지나간 띠 밖 전체. 띠에 닿지 않게 첫 줄 = 띠 절반 + 원 반지름(깊이)
+			const uint32_t iFillMs = iDashMs + DASH_MS;
+			p.vecActions.push_back({ iFillMs, FILL_HAZARD_ACTION{ "piu_dash_fill", FILL_SPACING,
+				LANE_HALF_DEPTH + From_FloorSpace(VEC2{ 0.f, FILL_RADIUS }).fY } });
+
+			iRunMs = iFillMs + FILL_WARN_MS + 50;		// 터지자마자 다음
 		}
-		const uint32_t iLastBurstMs = TELEPORT_MS + RUN_GAP_MS + DEPTH_MOVE_MS + 50 + LANE_WARN_MS + DASH_MS + 90 * (BURST_COUNT - 1);
-		p.iLengthMs = iLastBurstMs + 900 + 300;
+
+		// 플레이어 옆으로 나타나며 끝
+		p.vecActions.push_back({ iRunMs, TELEPORT_ACTION{ Target(MOVE_ANCHOR::NearestPlayerRandomSide, VEC2{ 260.f, 0.f }) } });
+		p.iLengthMs = iRunMs + APPEAR_MS + 300;
 		return p;
 	}
 
@@ -336,26 +333,26 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	spiral.strVisualId = "circle";
 	vecPresets.push_back(spiral);
 
-	HAZARD_PRESET lane{};                   // P10: 벽에서 벽까지 가로 장판. 다 차는 순간부터 돌진이 지나가는 동안 판정
+	HAZARD_PRESET lane{};                   // P10: 맵 밖에서 맵 밖까지 가로 장판. 다 차는 순간부터 돌진이 지나가는 동안 판정
 	lane.strId = "piu_dash_lane";
 	lane.eKind = HAZARD_KIND::Line;
-	lane.fHalfWidth = 50.f;                 // 플레이어 판정 지름(40)의 약 2.5배 폭
-	lane.iWarnMs = 2500;
-	lane.iActiveMs = 550;
+	lane.fHalfWidth = To_FloorSpace(VEC2{ 0.f, 75.f }).fY;	// 세로 3칸 반경 (월드 75, Make_P10 LANE_HALF_DEPTH)
+	lane.iWarnMs = 2000;
+	lane.iActiveMs = 650;
 	lane.fDamage = 90.f;
 	lane.eFill = HAZARD_FILL::InsideOut;    // 가운데 줄에서 위아래로 참
 	lane.strVisualId = "box";
 	vecPresets.push_back(lane);
 
-	HAZARD_PRESET burst{};                  // P10: 지나간 줄 위아래 폭발
-	burst.strId = "piu_dash_burst";
-	burst.eKind = HAZARD_KIND::Circle;
-	burst.fRadius = 60.f;
-	burst.iWarnMs = 900;
-	burst.fDamage = 70.f;
-	burst.strVisualId = "circle";           // 분석글은 장판 없이 이펙트만. 피할 단서가 없어 경고 원을 그림 (HAZARD_VISUAL_NONE으로 바꾸면 원작대로)
-	burst.strImpactEffectId = "bottomboom";
-	vecPresets.push_back(burst);
+	HAZARD_PRESET fill{};                   // P10: 지나간 띠 밖 맵 전체에 깔려 한 번에 터지는 원
+	fill.strId = "piu_dash_fill";
+	fill.eKind = HAZARD_KIND::Circle;
+	fill.fRadius = 120.f;                   // 예전 폭발 원(60)의 2배. Make_P10 FILL_RADIUS
+	fill.iWarnMs = 900;                     // Make_P10 FILL_WARN_MS
+	fill.fDamage = 70.f;
+	fill.strVisualId = "circle";
+	fill.strImpactEffectId = "bottomboom";
+	vecPresets.push_back(fill);
 
 	HAZARD_PRESET pillar{};                 // P11: 찌르기 기둥. 경고 없이 터질 때만 판정
 	pillar.strId = "piu_stab_pillar";

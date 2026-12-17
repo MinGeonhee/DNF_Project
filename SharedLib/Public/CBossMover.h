@@ -24,6 +24,7 @@ struct MOVE_ORDER
 	float       fSpeed{ 0.f };          // 초당 월드 픽셀
 	float       fStopDist{ 0.f };       // 목표와 이 거리 안이면 멈춤
 	uint32_t    iEndTick{ 0 };          // 이 틱이 되면 멈춤. 0 = 제한 없음
+	bool        isIgnoreGrid{ false };  // true = 격자 충돌 없이 곧게 (맵 밖 가로지르기)
 };
 
 class CBossMover

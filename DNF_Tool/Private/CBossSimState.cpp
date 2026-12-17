@@ -270,6 +270,11 @@ std::string Tool::Describe_TimelineAction(const Shared::ACTION_DATA& tData)
 			return "MoveTo " + Describe_Target(tMoveTo.tTarget) + szText;
 		},
 		[](const Shared::STOP_MOVE_ACTION&) -> std::string { return "StopMove"; },
+		[](const Shared::FILL_HAZARD_ACTION& tFill) -> std::string {
+			char szText[96]{};
+			sprintf_s(szText, " gap%.0f band%.0f", tFill.fSpacing, tFill.fGapHalfDepth);
+			return "FillHazard " + tFill.strPresetId + szText;
+		},
 		[](const Shared::WAIT_RANDOM_ACTION& tWait) -> std::string {
 			char szText[64]{};
 			sprintf_s(szText, "WaitRandom %u~%ums", tWait.iMinMs, tWait.iMaxMs);

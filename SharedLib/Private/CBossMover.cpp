@@ -41,6 +41,11 @@ void CBossMover::Step(VEC2& vPos, VEC2 vFootSize, float fTickSec, const BOSS_STE
 
 	const float fStep = (std::min)(m_tOrder.fSpeed * fTickSec, fDist - m_tOrder.fStopDist);
 	const VEC2 vDelta = vDiff * (fStep / fDist);
+	if (m_tOrder.isIgnoreGrid)
+	{
+		vPos += vDelta;
+		return;
+	}
 
 	const VEC2 vHalf = vFootSize * 0.5f;
 	const AABB2 tBox{ vPos - vHalf, vPos + vHalf };
