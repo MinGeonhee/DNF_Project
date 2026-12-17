@@ -8,6 +8,7 @@
 #include "CCharacter.h"
 #include "CAvatar.h"
 #include "CCharacterFile.h"
+#include <algorithm>
 #include "CClipFile.h"
 #include "CAction.h"
 #include "CActionFile.h"
@@ -290,6 +291,10 @@ HRESULT CLoader::Loading_Title()
 		}
 		else
 			OutputDebugStringA(("CLoader::Loading_Title Failed, room data. reason: " + strError + "\n").c_str());
+
+		/* 같은 그림을 여러 이펙트가 쓸 수 있음 (보스 줄기 반복·플레이어 줄기 = tentacle_loop) : 한 번만 등록. 같은 태그를 두 번 넣으면 Add_Resource 가 실패 */
+		std::sort(vecPiuSheets.begin(), vecPiuSheets.end());
+		vecPiuSheets.erase(std::unique(vecPiuSheets.begin(), vecPiuSheets.end()), vecPiuSheets.end());
 
 		for (const std::filesystem::path& SheetPath : vecPiuSheets)
 		{
