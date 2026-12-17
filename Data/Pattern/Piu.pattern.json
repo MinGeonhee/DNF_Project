@@ -125,10 +125,10 @@
 					"startX": 100.0,
 					"stepX": 175.0,
 					"count": 7,
-					"stepMs": 240,
+					"stepMs": 700,
 					"randomLanes": 5,
-					"repeat": 30,
-					"repeatMs": 500
+					"repeat": 17,
+					"repeatMs": 800
 				}
 			]
 		},
