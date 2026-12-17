@@ -27,7 +27,7 @@ struct PAIN_GIMMICK_DATA
 };
 
 // 패턴과 상관없이 전투 중 주기적으로 장판을 만듦 (피우 마름모 투사체). 그로기·사망 중에는 쉬고, 패턴이 끊겨도 취소되지 않음
-//  주기 : 처음 iFirstDelayMs 뒤, 그다음은 [iIntervalMinMs, iIntervalMaxMs] 무작위. 한 번에 iCount 개를 iStepMs 간격으로
+//  주기 : 처음 iFirstDelayMs 뒤, 그다음은 [iIntervalMinMs, iIntervalMaxMs] 무작위. 한 번에 iCount 개를 iStepMs(~iStepMaxMs 무작위) 간격으로
 //  i 번째는 출발점이 vSourceStep × i 만큼 옮겨지고, 출발 높이는 vecSourceHeights 를 돌아가며 (비면 tSpawn 값)
 struct AMBIENT_SPAWN_DATA
 {
@@ -37,6 +37,7 @@ struct AMBIENT_SPAWN_DATA
 	uint32_t				iIntervalMaxMs{ 0 };
 	uint32_t				iCount{ 1 };
 	uint32_t				iStepMs{ 0 };
+	uint32_t				iStepMaxMs{ 0 };		// > iStepMs 면 무더기 안 간격을 [iStepMs, iStepMaxMs] 에서 하나씩 무작위
 	VEC2					vSourceStep{};
 	std::vector<float>		vecSourceHeights;
 };

@@ -111,7 +111,9 @@ std::optional<BOSS_FILE> Load_BossFile(const std::filesystem::path& Path, std::s
 				a.iIntervalMinMs	= tInterval.is_array() ? tInterval.at(0).get<uint32_t>() : tInterval.get<uint32_t>();
 				a.iIntervalMaxMs	= tInterval.is_array() ? tInterval.at(1).get<uint32_t>() : a.iIntervalMinMs;
 				a.iCount			= j.value("count", 1u);
-				a.iStepMs			= j.value("stepMs", 0u);
+				const JSON tStep	= j.value("stepMs", JSON(0u));
+				a.iStepMs			= tStep.is_array() ? tStep.at(0).get<uint32_t>() : tStep.get<uint32_t>();
+				a.iStepMaxMs		= tStep.is_array() ? tStep.at(1).get<uint32_t>() : 0u;
 				a.vSourceStep		= Get_Vec2(j, "sourceStep");
 				a.vecSourceHeights	= j.value("sourceHeights", std::vector<float>{});
 				if (a.iIntervalMinMs == 0 || a.iIntervalMaxMs < a.iIntervalMinMs || a.iCount == 0)
@@ -267,7 +269,8 @@ bool Save_BossFile(const std::filesystem::path& Path, const BOSS_FILE& t, std::s
 			if (a.iIntervalMaxMs > a.iIntervalMinMs)	j["intervalMs"] = ORDERED_JSON::array({ a.iIntervalMinMs, a.iIntervalMaxMs });
 			else									j["intervalMs"] = a.iIntervalMinMs;
 			j["count"] = a.iCount;
-			j["stepMs"] = a.iStepMs;
+			if (a.iStepMaxMs > a.iStepMs)	j["stepMs"] = ORDERED_JSON::array({ a.iStepMs, a.iStepMaxMs });
+			else							j["stepMs"] = a.iStepMs;
 			if (a.vSourceStep.fX != 0.f || a.vSourceStep.fY != 0.f)	j["sourceStep"] = To_Json(a.vSourceStep);
 			if (!a.vecSourceHeights.empty())						j["sourceHeights"] = a.vecSourceHeights;
 			r["ambient"].push_back(std::move(j));

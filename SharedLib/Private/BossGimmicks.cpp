@@ -133,8 +133,16 @@ void CAmbientSpawner::Step(BOSS_CONTEXT& tCtx, bool bActive)
 
 	if (tCtx.Input.iTick >= *m_iNextTick)
 	{
+		// 무더기 안 간격 : 최대가 있으면 하나씩 [iStepMs, iStepMaxMs] 무작위로 쌓음
+		uint32_t iOffsetMs = 0;
 		for (uint32_t i = 0; i < m_tData.iCount; ++i)
-			m_vecPending.push_back({ tCtx.Input.iTick + Ms_To_Ticks(m_tData.iStepMs * i, m_iTickMs), i });
+		{
+			if (i > 0)
+				iOffsetMs += m_tData.iStepMaxMs > m_tData.iStepMs
+					? std::uniform_int_distribution<uint32_t>(m_tData.iStepMs, m_tData.iStepMaxMs)(tCtx.Rng)
+					: m_tData.iStepMs;
+			m_vecPending.push_back({ tCtx.Input.iTick + Ms_To_Ticks(iOffsetMs, m_iTickMs), i });
+		}
 		m_iNextTick = tCtx.Input.iTick + Pick_IntervalTicks(tCtx);
 	}
 

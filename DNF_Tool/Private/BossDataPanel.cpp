@@ -1126,6 +1126,9 @@ namespace
 			bChanged |= Drag_Count("한 번에", a.iCount, fFont * 3.f);
 			ImGui::SameLine();
 			bChanged |= Drag_Ms("간격ms", a.iStepMs, fFont * 4.f);
+			ImGui::SameLine();
+			bChanged |= Drag_Ms("간격 최대ms", a.iStepMaxMs, fFont * 4.f);
+			ImGui::SetItemTooltip("간격보다 크면 하나씩 [간격, 최대] 에서 무작위. 0 = 고정");
 			ImGui::SetNextItemWidth(fFont * 7.f);
 			bChanged |= ImGui::DragFloat2("출발 한 칸", &a.vSourceStep.fX, 1.f, 0.f, 0.f, "%.0f");
 			ImGui::SameLine();
