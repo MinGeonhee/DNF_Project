@@ -141,10 +141,6 @@ HRESULT CEffectTool::Initialize(const CToolContext& tContext)
 	if (FAILED(m_pDevice->CreateBlendState(&tBlendDesc, m_pAdditiveBlend.GetAddressOf())))
 		return E_FAIL;
 
-	m_tNormal.pSet = CAnimSpriteSet::Create(m_pDevice, m_pContext);
-	m_tAdd.pSet = CAnimSpriteSet::Create(m_pDevice, m_pContext);
-	NULLPTR_RETURN_EFAIL(m_tNormal.pSet);
-	NULLPTR_RETURN_EFAIL(m_tAdd.pSet);
 
 	// 기본 파일이 있으면 바로 연다 (없으면 빈 표에서 시작)
 	std::error_code tError;
@@ -188,7 +184,13 @@ HRESULT CEffectTool::Save()
 	if (m_tFilePath.empty())
 		return Save_As() ? S_OK : E_FAIL;
 
+	// 읽을 때 같은 검사로 실패할 표는 쓰지 않는다 (클라가 시작하지 못함)
 	std::string strError;
+	if (!Shared::Validate_EffectRefs(m_tTable, &strError))
+	{
+		m_strMessage = "저장하지 않았습니다 (조각·이어 틀기 오류): " + strError;
+		return E_FAIL;
+	}
 	if (!Shared::Save_EffectFile(m_tFilePath, m_tTable, &strError))
 	{
 		m_strMessage = "저장 실패: " + strError;
@@ -272,6 +274,7 @@ bool CEffectTool::Open_File(const path& tPath)
 	m_iSelected = 0;
 	m_iIdEditOf = SIZE_MAX;
 	m_iPreviewOf = SIZE_MAX;
+	Clear_PreviewEffects();
 	Scan_Usage();
 	return true;
 }
@@ -411,7 +414,15 @@ void CEffectTool::Draw_PropertyPanel()
 			m_strMessage = "ID 를 바꾸지 않았습니다 (비었거나 겹침): " + m_strIdEdit;
 		else
 		{
-			m_strMessage = "ID 를 바꿨습니다. 장판·보스 파일의 사용처는 직접 고쳐야 합니다: " + tDesc.strId + " -> " + m_strIdEdit;
+			m_strMessage = "ID 를 바꿨습니다 (이 표의 조각·이어 틀기는 함께 바뀜). 장판·보스 파일의 사용처는 보스 데이터 창에서 고칩니다: " + tDesc.strId + " -> " + m_strIdEdit;
+			for (Shared::EFFECT_DESC& tOther : m_tTable.vecEffects)
+			{
+				for (Shared::EFFECT_PART& tPart : tOther.vecParts)
+					if (tPart.strEffectId == tDesc.strId)
+						tPart.strEffectId = m_strIdEdit;
+				if (tOther.strNextId == tDesc.strId)
+					tOther.strNextId = m_strIdEdit;
+			}
 			tDesc.strId = m_strIdEdit;
 			Mark_Dirty();
 		}
@@ -498,9 +509,97 @@ void CEffectTool::Draw_PropertyPanel()
 	ImGui::SetItemTooltip("투사체(장판 projectileEffect)로 쓸 때만 : 그림이 가리키는 쪽. 0 = 오른쪽, 90 = 위, -90 = 아래.\n"
 		"클라는 이 방향이 날아가는 쪽을 보게 돌린다. 미리보기의 노란 화살표가 이 방향");
 
-	const int32 iFrameCnt = Get_PreviewFrameCount();
+	const int32 iFrameCnt = Get_PreviewEffect(tDesc).iFrameCnt;
 	if (iFrameCnt > 0)
 		ImGui::TextDisabled("프레임 %d, 길이 %.2f초", iFrameCnt, static_cast<float>(iFrameCnt) / tDesc.fFps);
+
+	Draw_PartsPanel(tDesc);
+}
+
+void CEffectTool::Draw_PartsPanel(Shared::EFFECT_DESC& tDesc)
+{
+	ImGui::SeparatorText("묶음 (다른 이펙트 함께·이어 틀기)");
+	const float fFont = ImGui::GetFontSize();
+
+	std::vector<std::string> vecOtherIds;
+	for (const Shared::EFFECT_DESC& tOther : m_tTable.vecEffects)
+		if (tOther.strId != tDesc.strId)
+			vecOtherIds.push_back(tOther.strId);
+
+	auto fnCombo = [&](const char* pLabel, std::string& strValue, bool bAllowEmpty) -> bool
+	{
+		bool bChanged = false;
+		ImGui::SetNextItemWidth(fFont * 9.f);
+		if (ImGui::BeginCombo(pLabel, strValue.empty() ? "(없음)" : strValue.c_str()))
+		{
+			if (bAllowEmpty && ImGui::Selectable("(없음)", strValue.empty()))
+			{
+				strValue.clear();
+				bChanged = true;
+			}
+			for (const std::string& strId : vecOtherIds)
+				if (ImGui::Selectable(strId.c_str(), strId == strValue))
+				{
+					strValue = strId;
+					bChanged = true;
+				}
+			ImGui::EndCombo();
+		}
+		return bChanged;
+	};
+
+	// 조각 : 같은 자리에서 delayMs 뒤에 다른 이펙트 (0 = 동시)
+	std::optional<size_t> optRemove;
+	for (size_t i = 0; i < tDesc.vecParts.size(); ++i)
+	{
+		Shared::EFFECT_PART& tPart = tDesc.vecParts[i];
+		ImGui::PushID(static_cast<int32>(i));
+		bool bChanged = fnCombo("##Part", tPart.strEffectId, false);
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(fFont * 7.f);
+		bChanged |= ImGui::DragFloat2("오프셋", &tPart.vOffset.fX, 1.f, 0.f, 0.f, "%.0f");
+		ImGui::SetItemTooltip("화면 픽셀. x 오른쪽, y 위. 부모 크기를 따르고, 부모가 뒤집히면 x 도 뒤집힌다");
+		ImGui::SameLine();
+		int32 iDelay = static_cast<int32>(tPart.iDelayMs);
+		ImGui::SetNextItemWidth(fFont * 4.f);
+		if (ImGui::DragInt("지연ms", &iDelay, 5.f, 0, 60000))
+		{
+			tPart.iDelayMs = static_cast<uint32>((std::max)(iDelay, 0));
+			bChanged = true;
+		}
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(fFont * 3.f);
+		bChanged |= ImGui::DragFloat("크기", &tPart.fScale, 0.01f, 0.05f, 8.f, "%.2f");
+		ImGui::SameLine();
+		if (ImGui::SmallButton("x"))
+			optRemove = i;
+		if (bChanged)
+			Mark_Dirty();
+		ImGui::PopID();
+	}
+	if (optRemove)
+	{
+		tDesc.vecParts.erase(tDesc.vecParts.begin() + static_cast<ptrdiff_t>(*optRemove));
+		Mark_Dirty();
+	}
+	ImGui::BeginDisabled(vecOtherIds.empty());
+	if (ImGui::Button("조각 추가"))
+	{
+		tDesc.vecParts.push_back(Shared::EFFECT_PART{ vecOtherIds.front(), {}, 0, 1.f });
+		Mark_Dirty();
+	}
+	ImGui::EndDisabled();
+	ImGui::SetItemTooltip("이 이펙트가 생길 때 다른 이펙트도 같은 자리에서 튼다. 지연 0 = 동시, 아니면 그만큼 뒤에");
+
+	// 이어 틀기 : 자기가 끝나면 (반복이면 끝나지 않아 쓰이지 않음)
+	if (fnCombo("끝나면 이어 틀기", tDesc.strNextId, true))
+		Mark_Dirty();
+	if (tDesc.isLoop && !tDesc.strNextId.empty())
+		ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(COLOR_ERROR_TEXT), "반복 이펙트는 끝나지 않아 이어 틀 것이 나오지 않습니다");
+
+	std::string strError;
+	if (!Shared::Validate_EffectRefs(m_tTable, &strError))
+		ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(COLOR_ERROR_TEXT), "%s", strError.c_str());
 }
 
 void CEffectTool::Draw_UsagePanel()
@@ -540,9 +639,26 @@ void CEffectTool::Draw_PreviewWindow()
 		return;
 	}
 
-	Refresh_PreviewSheets();
+	// 이미지 폴더가 바뀌면 그림을 모두 다시 읽음
+	if (m_tPreviewImageDir != m_tTable.ImageDir)
+	{
+		Clear_PreviewEffects();
+		m_tPreviewImageDir = m_tTable.ImageDir;
+	}
 	const Shared::EFFECT_DESC* pDesc = m_iSelected < m_tTable.vecEffects.size() ? &m_tTable.vecEffects[m_iSelected] : nullptr;
-	const int32 iFrameCnt = Get_PreviewFrameCount();
+	if (m_iPreviewOf != m_iSelected)
+	{
+		m_iPreviewOf = m_iSelected;
+		m_fAge = 0.f;
+	}
+
+	// 묶음을 시간표로 펼침 (조각·이어 틀기 포함). 고리가 있으면 깊이 제한에서 멈춤
+	std::vector<PREVIEW_INSTANCE> vecInstances;
+	float fEndSec = 0.f;
+	if (nullptr != pDesc)
+		Collect_Instances(*pDesc, 0.f, 0.f, 0.f, 1.f, false, 0, vecInstances, fEndSec);
+	const bool	bHasLoop	= std::any_of(vecInstances.begin(), vecInstances.end(), [](const PREVIEW_INSTANCE& t) { return t.pDesc->isLoop; });
+	const float	fCycleSec	= bHasLoop ? (std::max)(fEndSec, 2.f) : fEndSec + m_fLoopRestSec;	// 반복이 섞이면 넉넉히 보여 주고 처음부터
 
 	// 조작
 	if (ImGui::Button(m_bPlaying ? "멈춤" : "재생"))
@@ -561,35 +677,26 @@ void CEffectTool::Draw_PreviewWindow()
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.f);
 	ImGui::SliderFloat("반복 쉼(초)", &m_fLoopRestSec, 0.f, 2.f, "%.1f");
-	ImGui::SetItemTooltip("반복이 아닌 이펙트는 끝난 뒤 이만큼 비우고 다시 튼다 (미리보기만)");
+	ImGui::SetItemTooltip("끝나고 이만큼 비우고 다시 튼다 (미리보기만)");
 
-	// 지금 프레임 : 클라 CPiuArena::Get_EffectFrame 과 같은 규칙 (age × fps, 반복이면 나머지)
-	int32 iFrame = -1;
-	if (nullptr != pDesc && iFrameCnt > 0)
+	const float fTime = fCycleSec > 0.f ? fmodf(m_fAge, fCycleSec) : 0.f;
+	float fShown = fTime;
+	ImGui::SetNextItemWidth(-1.f);
+	if (fCycleSec > 0.f && ImGui::SliderFloat("##Time", &fShown, 0.f, fCycleSec, "%.2f초"))
 	{
-		const float fLengthSec = static_cast<float>(iFrameCnt) / pDesc->fFps;
-		if (pDesc->isLoop)
-			iFrame = static_cast<int32>(m_fAge * pDesc->fFps) % iFrameCnt;
-		else
-		{
-			const float fCycle = fLengthSec + m_fLoopRestSec;
-			const float fLocal = fmodf(m_fAge, (std::max)(fCycle, 0.001f));
-			iFrame = fLocal < fLengthSec ? (std::min)(static_cast<int32>(fLocal * pDesc->fFps), iFrameCnt - 1) : -1;
-		}
-
-		int32 iShown = (std::max)(iFrame, 0);
-		ImGui::SetNextItemWidth(-1.f);
-		if (ImGui::SliderInt("##Frame", &iShown, 0, iFrameCnt - 1, "프레임 %d"))
-		{
-			m_bPlaying = false;
-			m_fAge = (static_cast<float>(iShown) + 0.5f) / pDesc->fFps;
-			iFrame = iShown;
-		}
+		m_bPlaying = false;
+		m_fAge = fShown;
 	}
+	if (vecInstances.size() > 1)
+		ImGui::TextDisabled("묶음 : 그릴 것 %zu 개, 반복 아닌 것이 끝나는 때 %.2f초", vecInstances.size(), fEndSec);
 
-	for (const PREVIEW_SHEET* pSheet : { &m_tNormal, &m_tAdd })
-		if (!pSheet->strError.empty())
-			ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(COLOR_ERROR_TEXT), "%s", pSheet->strError.c_str());
+	for (const PREVIEW_INSTANCE& tInstance : vecInstances)
+	{
+		const PREVIEW_EFFECT& tEffect = Get_PreviewEffect(*tInstance.pDesc);
+		for (const PREVIEW_SHEET* pSheet : { &tEffect.tNormal, &tEffect.tAdd })
+			if (!pSheet->strError.empty())
+				ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(COLOR_ERROR_TEXT), "%s", pSheet->strError.c_str());
+	}
 
 	// 그림판 : 가운데 아래쪽이 바닥 점 (이펙트가 생기는 자리). 월드 y 는 아래가 + (CAnimSpriteSet 규칙)
 	const ImVec2 vMin = ImGui::GetCursorScreenPos();
@@ -605,37 +712,48 @@ void CEffectTool::Draw_PreviewWindow()
 	const ImVec2 vOrigin = ImVec2(vMin.x + vSize.x * 0.5f, vMin.y + vSize.y * 0.7f);
 	pDrawList->AddLine(ImVec2(vMin.x, vOrigin.y), ImVec2(vMax.x, vOrigin.y), PREVIEW_GROUND);
 
-	if (nullptr != pDesc && iFrame >= 0)
+	// 펼친 순서대로 그림 (클라도 생긴 순서대로 그림). 프레임 = 시작부터 지난 초 × fps (클라 Get_EffectFrame 과 같은 규칙)
+	auto fnDraw = [&](const PREVIEW_SHEET& tSheet, int32 iFrame, const PREVIEW_INSTANCE& tInstance, bool bAdditive)
 	{
-		const bool bFlip = pDesc->isFlipWithBoss && m_bBossFacingLeft;
-		const float fScale = pDesc->fScale * m_fZoom;
-		auto fnDraw = [&](const PREVIEW_SHEET& tSheet, bool bAdditive)
+		TOOL_SPRITE_DRAW tDraw;
+		if (!tSheet.pSet || !tSheet.pSet->Is_Loaded() || !tSheet.pSet->Build_DrawCmd(iFrame, 0.f, 0.f, tInstance.bFlip, tDraw))
+			return;
+		const float fScale = tInstance.pDesc->fScale * tInstance.fScale * m_fZoom;
+		// 1x1 사각형의 네 모서리 (위쪽 정점 y = +0.5 가 v0. CToolSpriteRenderer 와 같은 규칙)
+		const XMMATRIX matWorld = XMLoadFloat4x4(&tDraw.matWorld) * XMMatrixScaling(fScale, fScale, 1.f);
+		const XMFLOAT2 arrLocal[4] = { { -0.5f, 0.5f }, { 0.5f, 0.5f }, { 0.5f, -0.5f }, { -0.5f, -0.5f } };
+		const ImVec2 arrUV[4] = {
+			ImVec2(tDraw.vUVRect.x, tDraw.vUVRect.y), ImVec2(tDraw.vUVRect.z, tDraw.vUVRect.y),
+			ImVec2(tDraw.vUVRect.z, tDraw.vUVRect.w), ImVec2(tDraw.vUVRect.x, tDraw.vUVRect.w) };
+		// 조각 오프셋은 y 위가 + 라 화면에서는 뺀다
+		const ImVec2 vBase = ImVec2(vOrigin.x + tInstance.fOffsetX * m_fZoom, vOrigin.y - tInstance.fOffsetY * m_fZoom);
+		ImVec2 arrScreen[4]{};
+		for (size_t i = 0; i < 4; ++i)
 		{
-			TOOL_SPRITE_DRAW tDraw;
-			if (!tSheet.pSet->Is_Loaded() || !tSheet.pSet->Build_DrawCmd(iFrame, 0.f, 0.f, bFlip, tDraw))
-				return;
-			// 1x1 사각형의 네 모서리 (위쪽 정점 y = +0.5 가 v0. CToolSpriteRenderer 와 같은 규칙)
-			const XMMATRIX matWorld = XMLoadFloat4x4(&tDraw.matWorld) * XMMatrixScaling(fScale, fScale, 1.f);
-			const XMFLOAT2 arrLocal[4] = { { -0.5f, 0.5f }, { 0.5f, 0.5f }, { 0.5f, -0.5f }, { -0.5f, -0.5f } };
-			const ImVec2 arrUV[4] = {
-				ImVec2(tDraw.vUVRect.x, tDraw.vUVRect.y), ImVec2(tDraw.vUVRect.z, tDraw.vUVRect.y),
-				ImVec2(tDraw.vUVRect.z, tDraw.vUVRect.w), ImVec2(tDraw.vUVRect.x, tDraw.vUVRect.w) };
-			ImVec2 arrScreen[4]{};
-			for (size_t i = 0; i < 4; ++i)
-			{
-				XMFLOAT3 vWorld{};
-				XMStoreFloat3(&vWorld, XMVector3TransformCoord(XMVectorSet(arrLocal[i].x, arrLocal[i].y, 0.f, 1.f), matWorld));
-				arrScreen[i] = ImVec2(vOrigin.x + vWorld.x, vOrigin.y + vWorld.y);
-			}
-			if (bAdditive)
-				pDrawList->AddCallback(Set_ImGuiBlendState, m_pAdditiveBlend.Get());
-			pDrawList->AddImageQuad(ImTextureRef(reinterpret_cast<ImTextureID>(tDraw.pSRV)),
-				arrScreen[0], arrScreen[1], arrScreen[2], arrScreen[3], arrUV[0], arrUV[1], arrUV[2], arrUV[3]);
-			if (bAdditive)
-				pDrawList->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
-		};
-		if (m_bShowNormal)	fnDraw(m_tNormal, false);
-		if (m_bShowAdd)		fnDraw(m_tAdd, true);
+			XMFLOAT3 vWorld{};
+			XMStoreFloat3(&vWorld, XMVector3TransformCoord(XMVectorSet(arrLocal[i].x, arrLocal[i].y, 0.f, 1.f), matWorld));
+			arrScreen[i] = ImVec2(vBase.x + vWorld.x, vBase.y + vWorld.y);
+		}
+		if (bAdditive)
+			pDrawList->AddCallback(Set_ImGuiBlendState, m_pAdditiveBlend.Get());
+		pDrawList->AddImageQuad(ImTextureRef(reinterpret_cast<ImTextureID>(tDraw.pSRV)),
+			arrScreen[0], arrScreen[1], arrScreen[2], arrScreen[3], arrUV[0], arrUV[1], arrUV[2], arrUV[3]);
+		if (bAdditive)
+			pDrawList->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
+	};
+	for (const PREVIEW_INSTANCE& tInstance : vecInstances)
+	{
+		const PREVIEW_EFFECT& tEffect = Get_PreviewEffect(*tInstance.pDesc);
+		const float fLocal = fTime - tInstance.fStartSec;
+		if (fLocal < 0.f || tEffect.iFrameCnt <= 0)
+			continue;
+		int32 iFrame = static_cast<int32>(fLocal * tInstance.pDesc->fFps);
+		if (tInstance.pDesc->isLoop)
+			iFrame %= tEffect.iFrameCnt;
+		else if (iFrame >= tEffect.iFrameCnt)
+			continue;		// 끝남
+		if (m_bShowNormal)	fnDraw(tEffect.tNormal, iFrame, tInstance, false);
+		if (m_bShowAdd)		fnDraw(tEffect.tAdd, iFrame, tInstance, true);
 	}
 
 	// 앞쪽 방향 화살표 (투사체로 쓸 때 날아가는 쪽이 됨). 화면은 y 아래가 + 라 위(+90)는 -y
@@ -655,27 +773,60 @@ void CEffectTool::Draw_PreviewWindow()
 	ImGui::End();
 }
 
-void CEffectTool::Refresh_PreviewSheets()
+void CEffectTool::Collect_Instances(const Shared::EFFECT_DESC& tDesc, float fStartSec, float fOffsetX, float fOffsetY, float fScale,
+									bool bParentFlip, uint32_t iDepth, std::vector<PREVIEW_INSTANCE>& vecOut, float& fOutEndSec)
 {
-	const Shared::EFFECT_DESC* pDesc = m_iSelected < m_tTable.vecEffects.size() ? &m_tTable.vecEffects[m_iSelected] : nullptr;
-	const bool bChanged = m_iPreviewOf != m_iSelected || m_tPreviewImageDir != m_tTable.ImageDir
-		|| (nullptr != pDesc && (pDesc->strNormalImg != m_tNormal.strLoadedImg || pDesc->strAddImg != m_tAdd.strLoadedImg));
-	if (!bChanged)
+	constexpr uint32_t MAX_DEPTH = 8;	// 클라 EFFECT_TREE_DEPTH 와 같은 값
+	if (iDepth > MAX_DEPTH)
 		return;
 
-	m_iPreviewOf = m_iSelected;
-	m_tPreviewImageDir = m_tTable.ImageDir;
-	m_fAge = 0.f;
-	Load_PreviewSheet(m_tNormal, pDesc ? pDesc->strNormalImg : std::string());
-	Load_PreviewSheet(m_tAdd, pDesc ? pDesc->strAddImg : std::string());
+	const bool		bFlip		= bParentFlip || (tDesc.isFlipWithBoss && m_bBossFacingLeft);
+	const int32_t	iFrameCnt	= Get_PreviewEffect(tDesc).iFrameCnt;
+	const float		fLengthSec	= iFrameCnt > 0 ? static_cast<float>(iFrameCnt) / tDesc.fFps : 0.f;
+	if (iFrameCnt > 0)
+		vecOut.push_back(PREVIEW_INSTANCE{ &tDesc, fStartSec, fOffsetX, fOffsetY, fScale, bFlip });
+	fOutEndSec = (std::max)(fOutEndSec, fStartSec + fLengthSec);
 
-	// 피벗 기준 Bottom : 두 그림의 아래 끝 중 큰 값을 바닥 점에 (클라는 그림마다 따로 맞춤. 보통 두 그림의 캔버스가 같아 결과가 같다)
-	for (PREVIEW_SHEET* pSheet : { &m_tNormal, &m_tAdd })
+	// 이어 틀기 : 반복이 아니면 자기 길이 뒤에 (그림이 없으면 바로)
+	if (!tDesc.strNextId.empty() && !tDesc.isLoop)
+		if (const Shared::EFFECT_DESC* pNext = m_tTable.Find(tDesc.strNextId))
+			Collect_Instances(*pNext, fStartSec + fLengthSec, fOffsetX, fOffsetY, fScale, bFlip, iDepth + 1, vecOut, fOutEndSec);
+
+	for (const Shared::EFFECT_PART& tPart : tDesc.vecParts)
 	{
-		if (!pSheet->pSet->Is_Loaded()) continue;
-		const bool bBottom = nullptr != pDesc && pDesc->ePivot == Shared::EFFECT_PIVOT::Bottom && pSheet->fBottomY > 0.f;
-		pSheet->pSet->Set_PivotOffset(0, bBottom ? static_cast<int32_t>(pSheet->fBottomY) - pSheet->pSet->Get_FilePivotY() : 0);
+		const Shared::EFFECT_DESC* pPart = m_tTable.Find(tPart.strEffectId);
+		if (nullptr == pPart) continue;
+		Collect_Instances(*pPart, fStartSec + tPart.iDelayMs * 0.001f,
+			fOffsetX + (bFlip ? -tPart.vOffset.fX : tPart.vOffset.fX) * fScale, fOffsetY + tPart.vOffset.fY * fScale,
+			fScale * tPart.fScale, bFlip, iDepth + 1, vecOut, fOutEndSec);
 	}
+}
+
+CEffectTool::PREVIEW_EFFECT& CEffectTool::Get_PreviewEffect(const Shared::EFFECT_DESC& tDesc)
+{
+	PREVIEW_EFFECT& tEffect = m_umapPreview[tDesc.strId];
+	if (nullptr == tEffect.tNormal.pSet)	tEffect.tNormal.pSet = CAnimSpriteSet::Create(m_pDevice, m_pContext);
+	if (nullptr == tEffect.tAdd.pSet)		tEffect.tAdd.pSet = CAnimSpriteSet::Create(m_pDevice, m_pContext);
+
+	const bool bChanged = tDesc.strNormalImg != tEffect.tNormal.strLoadedImg || tDesc.strAddImg != tEffect.tAdd.strLoadedImg
+		|| tDesc.ePivot != tEffect.eLoadedPivot;
+	if (!bChanged)
+		return tEffect;
+
+	tEffect.eLoadedPivot = tDesc.ePivot;
+	if (tDesc.strNormalImg != tEffect.tNormal.strLoadedImg)	Load_PreviewSheet(tEffect.tNormal, tDesc.strNormalImg);
+	if (tDesc.strAddImg != tEffect.tAdd.strLoadedImg)		Load_PreviewSheet(tEffect.tAdd, tDesc.strAddImg);
+
+	// 피벗 기준 Bottom : 그림마다 모든 프레임 아래 끝을 바닥 점에 (클라 CPiuArena::Ready_PiuVisual 과 같은 규칙)
+	tEffect.iFrameCnt = 0;
+	for (PREVIEW_SHEET* pSheet : { &tEffect.tNormal, &tEffect.tAdd })
+	{
+		if (nullptr == pSheet->pSet || !pSheet->pSet->Is_Loaded()) continue;
+		const bool bBottom = tDesc.ePivot == Shared::EFFECT_PIVOT::Bottom && pSheet->fBottomY > 0.f;
+		pSheet->pSet->Set_PivotOffset(0, bBottom ? static_cast<int32_t>(pSheet->fBottomY) - pSheet->pSet->Get_FilePivotY() : 0);
+		tEffect.iFrameCnt = (std::max)(tEffect.iFrameCnt, pSheet->pSet->Get_FrameCount());
+	}
+	return tEffect;
 }
 
 void CEffectTool::Load_PreviewSheet(PREVIEW_SHEET& tSheet, const std::string& strImg)
@@ -695,6 +846,16 @@ void CEffectTool::Load_PreviewSheet(PREVIEW_SHEET& tSheet, const std::string& st
 		return;
 	}
 	tSheet.fBottomY = Read_BottomY(tJson);
+}
+
+void CEffectTool::Clear_PreviewEffects()
+{
+	for (auto& [strId, tEffect] : m_umapPreview)
+	{
+		Safe_Release(tEffect.tNormal.pSet);
+		Safe_Release(tEffect.tAdd.pSet);
+	}
+	m_umapPreview.clear();
 }
 
 bool CEffectTool::Pick_Image(std::string& strOutImg)
@@ -781,18 +942,9 @@ bool CEffectTool::Is_IdUnique(const std::string& strId, size_t iExcept) const
 	return true;
 }
 
-int32_t CEffectTool::Get_PreviewFrameCount() const
-{
-	int32_t iCount = 0;
-	if (m_tNormal.pSet && m_tNormal.pSet->Is_Loaded())	iCount = (std::max)(iCount, m_tNormal.pSet->Get_FrameCount());
-	if (m_tAdd.pSet && m_tAdd.pSet->Is_Loaded())		iCount = (std::max)(iCount, m_tAdd.pSet->Get_FrameCount());
-	return iCount;
-}
-
 void CEffectTool::Free()
 {
 	__super::Free();
 
-	Safe_Release(m_tNormal.pSet);
-	Safe_Release(m_tAdd.pSet);
+	Clear_PreviewEffects();
 }

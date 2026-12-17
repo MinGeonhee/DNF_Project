@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include "SharedLib_Macro.h"
+#include "SharedMath.h"
 
 // 이펙트 표 (Data/Effect/<보스>.effect.json). 툴 Effect 탭이 저장하고 클라·툴이 읽는다. 서버는 쓰지 않는다 (그리기 전용).
 // 장판 프리셋(spawnEffect, impactEffect)·줍기 프리셋(visual)은 이 표의 ID 로 이펙트를 가리킨다. 형식은 Docs/FORMAT.md 8절
@@ -22,6 +23,15 @@ enum class EFFECT_PIVOT : uint8_t
 	Bottom,		// 모든 프레임의 그림 아래 끝을 바닥 점에 (바닥에서 솟는 그림)
 };
 
+// 묶음 이펙트의 한 조각 : 다른 이펙트를 이 자리에서 iDelayMs 뒤에 틂 (동시 = 0)
+struct EFFECT_PART
+{
+	std::string		strEffectId;
+	VEC2			vOffset{};				// 화면 픽셀 (x 오른쪽, y 위). 부모 크기·뒤집기를 따라감
+	uint32_t		iDelayMs{ 0 };
+	float			fScale{ 1.f };			// 부모 크기에 곱함
+};
+
 struct EFFECT_DESC
 {
 	std::string		strId;					// 장판·줍기 프리셋이 가리키는 이름
@@ -33,6 +43,8 @@ struct EFFECT_DESC
 	float			fScale{ 1.f };
 	bool			isLoop{ false };		// true = 계속 반복 (떠 있는 구슬 등. 지우는 쪽이 따로 있음)
 	bool			isFlipWithBoss{ false };	// true = 생길 때 보스가 왼쪽을 보면 좌우 뒤집음 (찌르기 균열 등)
+	std::vector<EFFECT_PART>	vecParts;		// 함께 틀 다른 이펙트 (자기 그림이 없어도 됨 = 묶음만)
+	std::string		strNextId;				// 자기가 끝나면 같은 자리에서 이어 틀 이펙트 (반복이면 쓰지 않음)
 	float			fForwardDeg{ 0.f };			// 투사체로 쓸 때 그림의 앞쪽 방향 (도. 0 = 오른쪽, 90 = 위, -90 = 아래). 이 방향이 날아가는 쪽을 보게 돌림
 };
 
@@ -54,6 +66,8 @@ struct EFFECT_TABLE
 inline constexpr const char* EFFECT_LAYER_NAMES[] = { "Floor", "Object" };
 inline constexpr const char* EFFECT_PIVOT_NAMES[] = { "Sheet", "Bottom" };
 
+// 조각(parts)·이어 틀(next) ID 가 표에 있고 고리가 없는지. Load 가 부르고, 툴은 저장 전에 부른다
+bool						Validate_EffectRefs(const EFFECT_TABLE& tTable, std::string* pOutError = nullptr);
 std::optional<EFFECT_TABLE>	Load_EffectFile(const std::filesystem::path& Path, std::string* pOutError = nullptr);
 bool						Save_EffectFile(const std::filesystem::path& Path, const EFFECT_TABLE& tTable, std::string* pOutError = nullptr);
 

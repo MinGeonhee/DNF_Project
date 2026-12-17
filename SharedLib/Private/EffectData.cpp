@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "EffectData.h"
 #include "JsonCommon.h"
+#include <functional>
 
 NS_BEGIN(Shared)
 
@@ -21,6 +22,55 @@ namespace
 				return static_cast<ENUM>(i);
 		throw DATA_ERROR{ std::string("unknown ") + pKey + ". value: " + strName };
 	}
+}
+
+bool Validate_EffectRefs(const EFFECT_TABLE& tTable, std::string* pOutError)
+{
+	// 조각·이어 틀 ID 가 표에 있는지, 자기 자신으로 돌아오는 고리가 없는지 (있으면 클라가 끝없이 틂)
+	for (const EFFECT_DESC& t : tTable.vecEffects)
+	{
+		for (const EFFECT_PART& p : t.vecParts)
+			if (nullptr == tTable.Find(p.strEffectId))
+			{
+				Set_Error(pOutError, "effect part not found. id: " + t.strId + " // part: " + p.strEffectId);
+				return false;
+			}
+		if (!t.strNextId.empty() && nullptr == tTable.Find(t.strNextId))
+		{
+			Set_Error(pOutError, "effect next not found. id: " + t.strId + " // next: " + t.strNextId);
+			return false;
+		}
+	}
+
+	// 깊이 우선 : 0 = 안 봄, 1 = 보는 중, 2 = 끝
+	std::vector<int> vecState(tTable.vecEffects.size(), 0);
+	auto Index_Of = [&](const std::string& strId) -> size_t
+	{
+		for (size_t i = 0; i < tTable.vecEffects.size(); ++i)
+			if (tTable.vecEffects[i].strId == strId)
+				return i;
+		return tTable.vecEffects.size();
+	};
+	std::string strCycleAt;
+	std::function<bool(size_t)> fnVisit = [&](size_t i) -> bool
+	{
+		if (vecState[i] == 2) return true;
+		if (vecState[i] == 1) { strCycleAt = tTable.vecEffects[i].strId; return false; }
+		vecState[i] = 1;
+		const EFFECT_DESC& t = tTable.vecEffects[i];
+		for (const EFFECT_PART& p : t.vecParts)
+			if (!fnVisit(Index_Of(p.strEffectId))) return false;
+		if (!t.strNextId.empty() && !fnVisit(Index_Of(t.strNextId))) return false;
+		vecState[i] = 2;
+		return true;
+	};
+	for (size_t i = 0; i < tTable.vecEffects.size(); ++i)
+		if (!fnVisit(i))
+		{
+			Set_Error(pOutError, "effect refers back to itself (parts/next cycle). id: " + strCycleAt);
+			return false;
+		}
+	return true;
 }
 
 std::optional<EFFECT_TABLE> Load_EffectFile(const std::filesystem::path& Path, std::string* pOutError)
@@ -49,14 +99,30 @@ std::optional<EFFECT_TABLE> Load_EffectFile(const std::filesystem::path& Path, s
 			t.isLoop		= j.value("loop", false);
 			t.isFlipWithBoss = j.value("flipWithBoss", false);
 			t.fForwardDeg	= j.value("forwardDeg", 0.f);
-			if (t.strNormalImg.empty() && t.strAddImg.empty())
-				throw DATA_ERROR{ "effect has no image. id: " + t.strId };
+			t.strNextId		= j.value("next", std::string());
+			if (j.contains("parts"))
+			{
+				for (const JSON& p : j.at("parts"))
+				{
+					EFFECT_PART tPart;
+					tPart.strEffectId	= p.at("effect").get<std::string>();
+					tPart.vOffset		= Get_Vec2(p, "offset");
+					tPart.iDelayMs		= p.value("delayMs", 0u);
+					tPart.fScale		= p.value("scale", 1.f);
+					t.vecParts.push_back(std::move(tPart));
+				}
+			}
+			if (t.strNormalImg.empty() && t.strAddImg.empty() && t.vecParts.empty())
+				throw DATA_ERROR{ "effect has no image and no parts. id: " + t.strId };
 			if (t.fFps <= 0.f)
 				throw DATA_ERROR{ "fps must be positive. id: " + t.strId };
 			if (tTable.Find(t.strId))
 				throw DATA_ERROR{ "duplicate effect id. id: " + t.strId };
 			tTable.vecEffects.push_back(std::move(t));
 		}
+		std::string strRefError;
+		if (!Validate_EffectRefs(tTable, &strRefError))
+			throw DATA_ERROR{ strRefError };
 		return tTable;
 	}
 	catch (const JSON::exception& e)
@@ -90,6 +156,21 @@ bool Save_EffectFile(const std::filesystem::path& Path, const EFFECT_TABLE& tTab
 		j["flipWithBoss"] = t.isFlipWithBoss;
 		if (t.fForwardDeg != 0.f)
 			j["forwardDeg"] = t.fForwardDeg;
+		if (!t.strNextId.empty())
+			j["next"] = t.strNextId;
+		if (!t.vecParts.empty())
+		{
+			j["parts"] = ORDERED_JSON::array();
+			for (const EFFECT_PART& tPart : t.vecParts)
+			{
+				ORDERED_JSON p;
+				p["effect"] = tPart.strEffectId;
+				if (tPart.vOffset.fX != 0.f || tPart.vOffset.fY != 0.f)	p["offset"] = To_Json(tPart.vOffset);
+				if (tPart.iDelayMs != 0)								p["delayMs"] = tPart.iDelayMs;
+				if (tPart.fScale != 1.f)								p["scale"] = tPart.fScale;
+				j["parts"].push_back(std::move(p));
+			}
+		}
 		tRoot["effects"].push_back(std::move(j));
 	}
 	return Write_File(Path, tRoot, "Save_EffectFile", pOutError);

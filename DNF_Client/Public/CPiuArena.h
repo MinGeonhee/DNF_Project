@@ -117,6 +117,22 @@ private:
 		float				fHeight{ 0.f };
 		float				fAge{ 0.f };
 		bool				isFlip{ false };	/* 생길 때 보스가 왼쪽을 보고 있었음 (EFFECT_DESC::isFlipWithBoss) */
+		Float2				vOffset{};			/* 묶음 조각 : 바닥 점에서 화면 픽셀 (x 오른쪽, y 위) */
+		float				fScale{ 1.f };		/* 묶음 조각 : 부모 크기 누적 (자기 표의 scale 은 따로 곱함) */
+		uint32				iDepth{ 0 };		/* 묶음 깊이 (parts·next 를 따라간 수) */
+	};
+
+	/* 묶음 조각 중 delayMs 가 남아 아직 틀지 않은 것 */
+	struct EFFECT_PENDING
+	{
+		string				strEffectId;
+		Shared::VEC2		vPos{};
+		float				fHeight{ 0.f };
+		Float2				vOffset{};
+		float				fScale{ 1.f };
+		bool				isFlip{ false };
+		float				fDelayLeft{ 0.f };	/* 초 */
+		uint32				iDepth{ 0 };
 	};
 
 	/* 한 플레이어가 내 화면에서 서 있는 곳 */
@@ -174,6 +190,8 @@ private:
 	const Shared::PLAYER_COMBAT_DATA&	Get_Player() const		{ return m_optBundle->tRoom.tPlayer; }
 
 	void				Spawn_Effect(const string& strEffectId, const Shared::VEC2& vPos, float fHeight);
+	/* 이펙트 하나 + 그 조각(parts, delayMs 0 은 바로, 나머지는 대기열) . 깊이 제한으로 데이터 고리에도 멈춤 */
+	void				Spawn_EffectTree(const string& strEffectId, const Shared::VEC2& vPos, float fHeight, const Float2& vOffset, float fScale, bool isParentFlip, uint32 iDepth);
 	void				Update_Effects(float DT);
 	void				Reset_Room();									/* 서버 방이 처음부터 다시 시작함 (R 키) */
 	void				Apply_Damage(float fDamage);
@@ -304,6 +322,7 @@ private:
 	/* 이펙트 */
 	unordered_map<string, EFFECT_KIND>	m_umapEffects;				/* 이펙트 표 ID -> 그림 */
 	vector<EFFECT_VIEW>					m_vecEffects;
+	vector<EFFECT_PENDING>				m_vecPendingEffects;
 	uint32								m_iWarnFrame{ 0 };			/* 바탕으로 쓸 프레임 (그림 영역이 가장 큰 것) */
 	Float2								m_vWarnCenter{};			/* 모든 프레임을 합친 그림 영역의 가운데 (캔버스 픽셀) */
 public:

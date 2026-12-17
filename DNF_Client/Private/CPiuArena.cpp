@@ -38,6 +38,7 @@ namespace
 	constexpr float		BURST_SEC			= 0.35f;		/* 장판이 터질 때 번쩍임이 사라지는 시간 */
 	constexpr float		RING_WIDTH			= 3.f;			/* 장판 원 흰 테두리 두께 (정규화 바닥 공간) */
 	constexpr float		TRACK_INNER_RATIO	= 0.45f;		/* 추적 장판의 안쪽 원 크기 (바깥 원 대비). 안쪽이 다 차면 위치 고정 */
+	constexpr uint32	EFFECT_TREE_DEPTH	= 8;			/* 묶음 이펙트(parts·next)를 따라가는 최대 깊이. 표는 고리를 거부하지만 한 번 더 막음 */
 	constexpr float		BOSS_TURN_DISTANCE	= 15.f;			/* 가장 가까운 플레이어가 이만큼 넘어가야 보스가 돌아봄 (떨림 방지) */
 
 	constexpr float		BOSS_MOVE_SPEED		= 60.f;			/* 이보다 빠르면 움직이는 중 (픽셀/초) */
@@ -448,10 +449,11 @@ void CPiuArena::Ready_PiuVisual()
 					pSet->vPivot.y = fBottom;
 			}
 		}
-		if (tKind.iFrameCnt > 0)
+		/* 그림이 없어도 조각·이어 틀 것만 있는 묶음 이펙트는 둔다 (그리지 않고 조각만 틂) */
+		if (tKind.iFrameCnt > 0 || !tDesc.vecParts.empty() || !tDesc.strNextId.empty())
 			m_umapEffects.emplace(tDesc.strId, tKind);
-		else
-			OutputDebugStringA(("CPiuArena::Ready_PiuVisual, effect image not found (skip). id: " + tDesc.strId + "\n").c_str());
+		if (tKind.iFrameCnt == 0 && (!tDesc.strNormalImg.empty() || !tDesc.strAddImg.empty()))
+			OutputDebugStringA(("CPiuArena::Ready_PiuVisual, effect image not found (skip image). id: " + tDesc.strId + "\n").c_str());
 	}
 }
 
@@ -581,21 +583,63 @@ bool CPiuArena::Is_BossUntargetable() const
 
 void CPiuArena::Spawn_Effect(const string& strEffectId, const Shared::VEC2& vPos, float fHeight)
 {
-	if (strEffectId.empty()) return;
+	Spawn_EffectTree(strEffectId, vPos, fHeight, Float2(0.f, 0.f), 1.f, false, 0);
+}
+
+void CPiuArena::Spawn_EffectTree(const string& strEffectId, const Shared::VEC2& vPos, float fHeight, const Float2& vOffset, float fScale, bool isParentFlip, uint32 iDepth)
+{
+	if (strEffectId.empty() || iDepth > EFFECT_TREE_DEPTH) return;
 	const auto iter = m_umapEffects.find(strEffectId);
 	if (iter == m_umapEffects.end()) return;		/* 그림이 없으면 조용히 건너뜀 (Ready_PiuVisual 에서 이미 알림) */
-	const bool isFlip = iter->second.pDesc->isFlipWithBoss && m_isBossFacingLeft;
-	m_vecEffects.push_back(EFFECT_VIEW{ &iter->second, vPos, fHeight, 0.f, isFlip });
+	const EFFECT_KIND&			tKind	= iter->second;
+	const Shared::EFFECT_DESC&	tDesc	= *tKind.pDesc;
+	const bool					isFlip	= isParentFlip || (tDesc.isFlipWithBoss && m_isBossFacingLeft);
+
+	if (tKind.iFrameCnt > 0)
+		m_vecEffects.push_back(EFFECT_VIEW{ &tKind, vPos, fHeight, 0.f, isFlip, vOffset, fScale, iDepth });
+	else if (!tDesc.strNextId.empty())
+		Spawn_EffectTree(tDesc.strNextId, vPos, fHeight, vOffset, fScale, isFlip, iDepth + 1);	/* 그릴 게 없으면 바로 다음 */
+
+	/* 조각 : 오프셋은 부모 크기를 따르고, 부모가 뒤집혔으면 좌우가 바뀜 */
+	for (const Shared::EFFECT_PART& tPart : tDesc.vecParts)
+	{
+		const Float2	vPartOffset	= Float2(vOffset.x + (isFlip ? -tPart.vOffset.fX : tPart.vOffset.fX) * fScale, vOffset.y + tPart.vOffset.fY * fScale);
+		const float		fPartScale	= fScale * tPart.fScale;
+		if (0 == tPart.iDelayMs)
+			Spawn_EffectTree(tPart.strEffectId, vPos, fHeight, vPartOffset, fPartScale, isFlip, iDepth + 1);
+		else
+			m_vecPendingEffects.push_back(EFFECT_PENDING{ tPart.strEffectId, vPos, fHeight, vPartOffset, fPartScale, isFlip, tPart.iDelayMs * 0.001f, iDepth + 1 });
+	}
 }
 
 void CPiuArena::Update_Effects(float DT)
 {
 	for (EFFECT_VIEW& tEffect : m_vecEffects)
 		tEffect.fAge += DT;
-	std::erase_if(m_vecEffects, [](const EFFECT_VIEW& tEffect)
+
+	/* 끝난 것 지우고, 이어 틀 것(next)을 같은 자리에서. 지우는 중에 넣지 않게 모아 둠 */
+	vector<EFFECT_VIEW> vecFinished;
+	std::erase_if(m_vecEffects, [&vecFinished](const EFFECT_VIEW& tEffect)
 	{
-		return !tEffect.pKind->pDesc->isLoop && tEffect.fAge * tEffect.pKind->pDesc->fFps >= static_cast<float>(tEffect.pKind->iFrameCnt);
+		const bool isEnd = !tEffect.pKind->pDesc->isLoop && tEffect.fAge * tEffect.pKind->pDesc->fFps >= static_cast<float>(tEffect.pKind->iFrameCnt);
+		if (isEnd && !tEffect.pKind->pDesc->strNextId.empty())
+			vecFinished.push_back(tEffect);
+		return isEnd;
 	});
+	for (const EFFECT_VIEW& tEffect : vecFinished)
+		Spawn_EffectTree(tEffect.pKind->pDesc->strNextId, tEffect.vPos, tEffect.fHeight, tEffect.vOffset, tEffect.fScale, tEffect.isFlip, tEffect.iDepth + 1);
+
+	/* 늦게 틀 조각 */
+	vector<EFFECT_PENDING> vecReady;
+	std::erase_if(m_vecPendingEffects, [DT, &vecReady](EFFECT_PENDING& tPending)
+	{
+		tPending.fDelayLeft -= DT;
+		if (tPending.fDelayLeft > 0.f) return false;
+		vecReady.push_back(tPending);
+		return true;
+	});
+	for (const EFFECT_PENDING& tPending : vecReady)
+		Spawn_EffectTree(tPending.strEffectId, tPending.vPos, tPending.fHeight, tPending.vOffset, tPending.fScale, tPending.isFlip, tPending.iDepth);
 }
 
 uint32 CPiuArena::Get_EffectFrame(const EFFECT_KIND& tKind, float fAge) const
@@ -608,9 +652,10 @@ HRESULT CPiuArena::Draw_Effect(const EFFECT_VIEW& tEffect, const Float2& vEngine
 {
 	const EFFECT_KIND&	tKind	= *tEffect.pKind;
 	const uint32		iFrame	= Get_EffectFrame(tKind, tEffect.fAge);
-	const float			fScale	= tKind.pDesc->fScale;
-	if (FAILED(Draw_Sprite(tKind.tNormal, iFrame, vEnginePos, fZ, tEffect.isFlip, fAlpha, "Sprite", fScale, fRotRad)))			return E_FAIL;
-	return Draw_Sprite(tKind.tAdd, iFrame, vEnginePos, fZ - 0.01f, tEffect.isFlip, fAlpha, "Sprite", fScale, fRotRad);
+	const float			fScale	= tKind.pDesc->fScale * tEffect.fScale;
+	const Float2		vPos	= Float2(vEnginePos.x + tEffect.vOffset.x, vEnginePos.y + tEffect.vOffset.y);
+	if (FAILED(Draw_Sprite(tKind.tNormal, iFrame, vPos, fZ, tEffect.isFlip, fAlpha, "Sprite", fScale, fRotRad)))			return E_FAIL;
+	return Draw_Sprite(tKind.tAdd, iFrame, vPos, fZ - 0.01f, tEffect.isFlip, fAlpha, "Sprite", fScale, fRotRad);
 }
 
 const CPiuArena::EFFECT_KIND* CPiuArena::Find_ProjectileEffect(const HAZARD_VIEW& tView) const
@@ -1986,6 +2031,7 @@ void CPiuArena::Free()
 	}
 	m_umapEffects.clear();
 	m_vecEffects.clear();
+	m_vecPendingEffects.clear();
 
 	__super::Free();
 }

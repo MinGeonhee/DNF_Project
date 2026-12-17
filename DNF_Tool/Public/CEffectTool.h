@@ -40,6 +40,26 @@ private:
 		float				fBottomY{ 0.f };		// 모든 프레임의 그림 아래 끝 (캔버스 y). Bottom 피벗용
 	};
 
+	// 이펙트 하나의 미리보기 그림 두 장. 묶음(parts·next)을 그리려고 ID 마다 들고, 그림 이름·피벗 기준이 바뀌면 다시 읽는다
+	struct PREVIEW_EFFECT
+	{
+		PREVIEW_SHEET		tNormal;
+		PREVIEW_SHEET		tAdd;
+		Shared::EFFECT_PIVOT	eLoadedPivot{ Shared::EFFECT_PIVOT::Sheet };
+		int32_t				iFrameCnt{ 0 };
+	};
+
+	// 미리보기 한 번에 그릴 것 하나 (묶음을 시간표로 펼친 결과). 오프셋은 화면 픽셀 (x 오른쪽, y 위)
+	struct PREVIEW_INSTANCE
+	{
+		const Shared::EFFECT_DESC*	pDesc{ nullptr };
+		float				fStartSec{ 0.f };
+		float				fOffsetX{ 0.f };
+		float				fOffsetY{ 0.f };
+		float				fScale{ 1.f };
+		bool				bFlip{ false };
+	};
+
 	enum class PENDING { NONE, OPEN, RELOAD };
 	void					Request(PENDING ePending);
 	void					Execute(PENDING ePending);
@@ -52,15 +72,19 @@ private:
 	void					Draw_UsagePanel();
 	void					Draw_PreviewWindow();
 
-	// 고른 이펙트의 그림을 (이름이 바뀌었으면) 다시 읽고 피벗 기준을 맞춘다
-	void					Refresh_PreviewSheets();
+	void					Draw_PartsPanel(Shared::EFFECT_DESC& tDesc);
+	// 이펙트의 미리보기 그림 (없으면 읽고, 이름·피벗 기준이 바뀌었으면 다시 읽음)
+	PREVIEW_EFFECT&			Get_PreviewEffect(const Shared::EFFECT_DESC& tDesc);
 	void					Load_PreviewSheet(PREVIEW_SHEET& tSheet, const std::string& strImg);
+	void					Clear_PreviewEffects();
+	// 묶음을 시간표로 펼친다 (클라 CPiuArena::Spawn_EffectTree 와 같은 규칙). fOutEndSec = 반복이 아닌 것이 모두 끝나는 때
+	void					Collect_Instances(const Shared::EFFECT_DESC& tDesc, float fStartSec, float fOffsetX, float fOffsetY, float fScale,
+											  bool bParentFlip, uint32_t iDepth, std::vector<PREVIEW_INSTANCE>& vecOut, float& fOutEndSec);
 	// 그림 파일을 골라 이미지 폴더 기준 이름(확장자 없이)으로 돌려준다
 	bool					Pick_Image(std::string& strOutImg);
 	// 장판·보스 파일을 읽어 각 이펙트 ID 를 누가 쓰는지 모은다 (같은 폴더 묶음 Data/Hazard, Data/Boss)
 	void					Scan_Usage();
 	bool					Is_IdUnique(const std::string& strId, size_t iExcept) const;
-	int32_t					Get_PreviewFrameCount() const;
 	void					Mark_Dirty() { m_bDirty = true; }
 
 private:
@@ -83,9 +107,8 @@ private:
 	std::string				m_strUsageError;
 
 	// 미리보기
-	PREVIEW_SHEET			m_tNormal;
-	PREVIEW_SHEET			m_tAdd;
-	size_t					m_iPreviewOf{ SIZE_MAX };	// 미리보기가 어느 줄 것인지
+	std::unordered_map<std::string, PREVIEW_EFFECT>	m_umapPreview;	// 이펙트 ID -> 그림 (소유)
+	size_t					m_iPreviewOf{ SIZE_MAX };	// 미리보기가 어느 줄 것인지 (바뀌면 처음부터)
 	path					m_tPreviewImageDir;
 	bool					m_bPlaying{ true };
 	float					m_fAge{ 0.f };				// 재생 시간 (초). 프레임 = age × fps
