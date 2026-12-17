@@ -293,9 +293,13 @@ namespace
 		{
 			const float fX = tGeo.vHalfSize.fX, fY = tGeo.vHalfSize.fY;
 			const Shared::VEC2 vSide{ -tGeo.vAxis.fY, tGeo.vAxis.fX };
-			tDraw.Floor_Rect(tGeo.vCenter, tGeo.vAxis, -fX, fX, fWidth * 0.5f, fZ, vColor);		/* 가운데 선은 쓰지 않음 : 위아래 변만 */
-			tDraw.Floor_Rect(tGeo.vCenter + vSide * (fY - fWidth * 0.5f), tGeo.vAxis, -fX, fX, fWidth * 0.5f, fZ, vColor);
-			tDraw.Floor_Rect(tGeo.vCenter - vSide * (fY - fWidth * 0.5f), tGeo.vAxis, -fX, fX, fWidth * 0.5f, fZ, vColor);
+			/* 바깥 상자 네 변만 (가운데 선 없음). 변 위치는 정규화 공간 오프셋이라 월드로 바꿔 더함 (채움 상자와 같은 크기) */
+			const Shared::VEC2 vToTop	= Shared::From_FloorSpace(vSide * (fY - fWidth * 0.5f));
+			const Shared::VEC2 vToEnd	= Shared::From_FloorSpace(tGeo.vAxis * (fX - fWidth * 0.5f));
+			tDraw.Floor_Rect(tGeo.vCenter + vToTop, tGeo.vAxis, -fX, fX, fWidth * 0.5f, fZ, vColor);
+			tDraw.Floor_Rect(tGeo.vCenter - vToTop, tGeo.vAxis, -fX, fX, fWidth * 0.5f, fZ, vColor);
+			tDraw.Floor_Rect(tGeo.vCenter + vToEnd, vSide, -fY, fY, fWidth * 0.5f, fZ, vColor);
+			tDraw.Floor_Rect(tGeo.vCenter - vToEnd, vSide, -fY, fY, fWidth * 0.5f, fZ, vColor);
 			break;
 		}
 		case Shared::HAZARD_SHAPE::Sector:
