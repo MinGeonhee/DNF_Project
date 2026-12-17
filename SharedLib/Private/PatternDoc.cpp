@@ -83,6 +83,11 @@ namespace
 			t.fStepX			= j.value("stepX", 0.f);
 			t.iCount			= j.value("count", 0u);
 			t.iStepMs			= j.value("stepMs", 0u);
+			t.iRandomLanes		= j.value("randomLanes", 0u);
+			t.iRepeat			= (std::max)(1u, j.value("repeat", 1u));
+			t.iRepeatMs			= j.value("repeatMs", 0u);
+			if (t.iRandomLanes > 255)
+				throw DATA_ERROR{ "row randomLanes must be <= 255. preset: " + t.strPresetId };
 			return t;
 		}
 		if (strType == "scatter")
@@ -184,6 +189,8 @@ namespace
 			if (!t.strAltPresetId.empty()) { j["altPreset"] = t.strAltPresetId; j["altEvery"] = t.iAltEvery; }
 			j["anchor"] = Enum_To_Name(MOVE_ANCHOR_NAMES, t.eAnchor);
 			j["startX"] = t.fStartX; j["stepX"] = t.fStepX; j["count"] = t.iCount; j["stepMs"] = t.iStepMs;
+			if (t.iRandomLanes > 0)	j["randomLanes"] = t.iRandomLanes;
+			if (t.iRepeat > 1)		{ j["repeat"] = t.iRepeat; j["repeatMs"] = t.iRepeatMs; }
 		}
 		void operator()(const DOC_SCATTER& t) const
 		{
@@ -273,6 +280,7 @@ namespace
 		const PATTERN_BUILD_CONTEXT&	tContext;
 		PATTERN_DATA&					tOut;
 		uint32_t						iEndMs{ 0 };
+		uint32_t						iNextLaneGroup{ 1 };	// 무작위 줄 묶음 번호 (0 = 묶지 않음)
 
 		void Push(uint32_t iMs, ACTION_DATA tData, uint32_t iLastsMs = 0)
 		{
@@ -396,11 +404,20 @@ namespace
 		}
 		void operator()(const DOC_ROW& t) const
 		{
-			for (uint32_t i = 0; i < t.iCount; ++i)
+			for (uint32_t r = 0; r < t.iRepeat; ++r)
 			{
-				const bool isAlt = !t.strAltPresetId.empty() && t.iAltEvery > 0 && (i % t.iAltEvery) == 0;
-				const MOVE_TARGET tPos{ t.eAnchor, VEC2{ t.fStartX + t.fStepX * static_cast<float>(i), 0.f } };
-				b.Push_Spawn(iMs + t.iStepMs * i, b.Spawn_At(isAlt ? t.strAltPresetId : t.strPresetId, tPos));
+				// 무작위 줄이면 줄(반복)마다 새 묶음 번호 : 실행할 때 묶음마다 줄을 하나 고름
+				const uint32_t iGroup = t.iRandomLanes > 0 ? b.iNextLaneGroup++ : 0;
+				const uint32_t iStart = iMs + t.iRepeatMs * r;
+				for (uint32_t i = 0; i < t.iCount; ++i)
+				{
+					const bool isAlt = !t.strAltPresetId.empty() && t.iAltEvery > 0 && (i % t.iAltEvery) == 0;
+					const MOVE_TARGET tPos{ t.eAnchor, VEC2{ t.fStartX + t.fStepX * static_cast<float>(i), 0.f } };
+					SPAWN_HAZARD_ACTION tSpawn = b.Spawn_At(isAlt ? t.strAltPresetId : t.strPresetId, tPos);
+					tSpawn.iLaneGroup = iGroup;
+					tSpawn.iLaneCount = static_cast<uint8_t>(t.iRandomLanes);
+					b.Push_Spawn(iStart + t.iStepMs * i, tSpawn);
+				}
 			}
 		}
 		void operator()(const DOC_SCATTER& t) const

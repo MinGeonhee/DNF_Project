@@ -3,6 +3,7 @@
 #include "FloorSpace.h"
 #include <cmath>
 #include <cfloat>
+#include <algorithm>
 
 NS_BEGIN(Shared)
 
@@ -15,6 +16,32 @@ namespace
 			return 0;
 
 		return iNowTick + Ms_To_Ticks(iDurationMs, iTickMs);
+	}
+
+	// vTarget 에서 가까운 칸 가운데부터 보며, 발밑 박스가 막히지 않는 첫 자리 (격자 안). 없으면 nullopt
+	std::optional<VEC2> Find_NearestFree(VEC2 vTarget, VEC2 vFootSize, const CTileGrid& grid)
+	{
+		const float	fTile	= grid.Get_TileSize();
+		const VEC2	vOrigin	= grid.Get_Origin();
+		std::optional<VEC2> optBest;
+		float fBestDistSq = FLT_MAX;
+		for (int32_t y = 0; y < grid.Get_Height(); ++y)
+		{
+			for (int32_t x = 0; x < grid.Get_Width(); ++x)
+			{
+				const VEC2 vCenter{ vOrigin.fX + (static_cast<float>(x) + 0.5f) * fTile, vOrigin.fY + (static_cast<float>(y) + 0.5f) * fTile };
+				const VEC2 vDiff = vCenter - vTarget;
+				const float fDistSq = vDiff.Dot(vDiff);
+				if (fDistSq >= fBestDistSq)
+					continue;
+				const AABB2 tBox{ vCenter - vFootSize * 0.5f, vCenter + vFootSize * 0.5f };
+				if (Is_BoxBlocked(tBox, grid))
+					continue;
+				fBestDistSq = fDistSq;
+				optBest = vCenter;
+			}
+		}
+		return optBest;
 	}
 
 	std::optional<VEC2> Resolve_Target(MOVE_TARGET tTarget, BOSS_CONTEXT& tContext)
@@ -178,8 +205,9 @@ namespace
 			std::optional<VEC2> result = Resolve_Target(tTeleport.tTarget, tContext);
 			if (result == std::nullopt)
 			{
-				tContext.vecOutEvents.push_back(LOG_EVENT{ "teleport skipped,  no target" });
-				return;
+				// 목표가 없어도(플레이어 없음 등) 제자리에서 나타남 : 사라짐 클립 뒤 클라가 숨은 채로 남지 않게
+				tContext.vecOutEvents.push_back(LOG_EVENT{ "teleport no target, appear in place" });
+				result = tContext.Runtime.vPos;
 			}
 			AABB2 tBox{
 				VEC2{ *result - tContext.Runtime.vFootSize * 0.5f},
@@ -187,11 +215,11 @@ namespace
 
 			if (!tTeleport.isIgnoreGrid && Is_BoxBlocked(tBox, *tContext.Input.pGrid))
 			{
+				// 막힌 칸·격자 밖(벽에 붙은 플레이어 옆 등) : 칸 가운데를 가까운 순서로 보며 발밑이 막히지 않는 첫 자리
+				const std::optional<VEC2> optFree = Find_NearestFree(*result, tContext.Runtime.vFootSize, *tContext.Input.pGrid);
 				tContext.vecOutEvents.push_back(LOG_EVENT{
-					"teleport skipped, blocked. pos: "
-					+ std::to_string(result->fX)
-					+ ", " + std::to_string(result->fY) });
-				return;
+					"teleport blocked, moved to nearest free. pos: " + std::to_string(result->fX) + ", " + std::to_string(result->fY) });
+				result = optFree.value_or(tContext.Runtime.vPos);
 			}
 			tContext.Runtime.vPos = *result;
 			tContext.Runtime.Mover.Stop();
@@ -296,6 +324,29 @@ namespace
 			} break;
 			}
 
+			// 무작위 줄 : 같은 묶음은 같은 줄 (처음 생길 때 고름). 줄 가운데 깊이로 옮김
+			if (tSpawn.iLaneCount > 0 && tSpawn.eTrack == HAZARD_TRACK::None)
+			{
+				std::vector<std::pair<uint32_t, int32_t>>& vecGroups = tContext.Runtime.vecLaneGroups;
+				auto iter = std::find_if(vecGroups.begin(), vecGroups.end(), [&](const auto& tPair) { return tPair.first == tSpawn.iLaneGroup; });
+				int32_t iLane = 0;
+				if (iter != vecGroups.end() && tSpawn.iLaneGroup != 0)
+					iLane = iter->second;
+				else
+				{
+					const int32_t iCount = static_cast<int32_t>(tSpawn.iLaneCount);
+					iLane = std::uniform_int_distribution<int32_t>(0, iCount - 1)(tContext.Rng);
+					if (iCount > 1 && iLane == tContext.Runtime.iLastLane)
+						iLane = (iLane + 1 + std::uniform_int_distribution<int32_t>(0, iCount - 2)(tContext.Rng)) % iCount;
+					tContext.Runtime.iLastLane = iLane;
+					if (tSpawn.iLaneGroup != 0)
+						vecGroups.push_back({ tSpawn.iLaneGroup, iLane });
+				}
+				const CTileGrid&	grid		= *tContext.Input.pGrid;
+				const float			fLaneDepth	= grid.Get_Height() * grid.Get_TileSize() / static_cast<float>(tSpawn.iLaneCount);
+				request.vPos.fY = grid.Get_Origin().fY + fLaneDepth * (static_cast<float>(iLane) + 0.5f);
+			}
+
 			// 목표가 없으면 위치로 대신. 모양을 아는 방이 판단한다 (Line은 거부, Sector는 오른쪽)
 			request.vTarget = Resolve_Target(tSpawn.tTarget, tContext).value_or(request.vPos);
 			request.vSourcePos = Resolve_Target(tSpawn.tSource, tContext).value_or(tContext.Runtime.vPos);
@@ -344,6 +395,8 @@ std::optional<COMBAT_STATE> CRepositionState::Step(BOSS_CONTEXT& tCtx)
 	const COMPILED_PATTERN &pattern = tCtx.Runtime.vecPatterns[index];
 	tCtx.Runtime.iCurrentRunId = tCtx.Runtime.iNextRunId++;
 	tCtx.Runtime.vecRecentRandom.clear();
+	tCtx.Runtime.vecLaneGroups.clear();
+	tCtx.Runtime.iLastLane = -1;
 	tCtx.Runtime.Runner.Start(&pattern, tCtx.Input.iTick);
 	tCtx.vecOutEvents.push_back(PATTERN_STARTED_EVENT{ pattern.strID });	
 	return COMBAT_STATE::Execute;

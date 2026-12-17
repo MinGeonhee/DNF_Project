@@ -699,6 +699,13 @@ namespace
 				bChanged |= Drag_Count("개수", a.iCount, fNum);
 				ImGui::SameLine();
 				bChanged |= Drag_Ms("한 칸ms", a.iStepMs, fNum);
+				bChanged |= Drag_Count("무작위 줄 수", a.iRandomLanes, fNum);
+				ImGui::SetItemTooltip("0 = 기준 깊이 그대로. N = 격자를 깊이로 N 줄로 나눠 줄마다 무작위 하나 (한 줄 안은 같은 깊이)");
+				ImGui::SameLine();
+				bChanged |= Drag_Count("반복", a.iRepeat, fNum);
+				ImGui::SameLine();
+				bChanged |= Drag_Ms("반복 간격ms", a.iRepeatMs, fNum);
+				a.iRepeat = (std::max)(a.iRepeat, 1u);
 			}
 			else if constexpr (std::is_same_v<T, Shared::DOC_SCATTER>)
 			{

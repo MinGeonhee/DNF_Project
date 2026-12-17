@@ -44,6 +44,8 @@ struct BOSS_RUNTIME                             // 보스의 몸. CBoss가 소�
 	VEC2                            vPos{};
 	VEC2							vFootSize{};
 	std::vector<VEC2>				vecRecentRandom;			// SelfRandom 으로 최근에 고른 점 (겹치지 않게). 패턴 시작마다 비움
+	std::vector<std::pair<uint32_t, int32_t>>	vecLaneGroups;	// 무작위 줄 : (iLaneGroup, 고른 줄 번호). 패턴 시작마다 비움
+	int32_t							iLastLane{ -1 };			// 바로 앞에 고른 줄 (같은 줄이 연달아 나오지 않게)
 };
 
 struct BOSS_CONTEXT                             // 상태가 볼 수 있는 전부. 매 Step마다 만들어 넘김

@@ -961,6 +961,7 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 		m_vBossPrevPos	= pTeleport->vPos;		/* 순간이동은 움직임으로 치지 않음 */
 		m_vBossVelocity	= {};
 		m_isBossShown	= true;
+		m_isBossHidden	= false;				/* 순간이동 = 다시 나타남. 이 패턴 보기에 틀 클립이 없어도 숨은 채로 남지 않게 */
 		Update_BossFacing(true);				/* 나타남 클립은 반복이 아니라 그 동안 돌아보지 않으므로 지금 정함 */
 		/* 맵(격자) 밖으로 순간이동 = 화면 밖에서 등장해 들어오는 동작 (가로지르기) : 나타남 없이 바로 움직임 클립 */
 		bool isOffMap = false;

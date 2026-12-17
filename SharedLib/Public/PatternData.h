@@ -89,6 +89,11 @@ struct SPAWN_HAZARD_ACTION
 	HAZARD_TRACK eTrack{ HAZARD_TRACK::None };   // Player = 가장 가까운 플레이어를 따라감, Boss = 보스를 따라감
 	MOVE_TARGET  tSource;                        // 연출 투사체 출발점 (보통 Self + 오프셋)
 	float        fSourceHeight{ 0.f };
+
+	// 무작위 줄 : iLaneCount > 0 이면 위치의 깊이(y)를 격자를 iLaneCount 줄로 나눈 것 중 하나의 가운데로 바꿈.
+	// 같은 iLaneGroup(> 0) 의 생성은 같은 줄 (처음 생길 때 방의 난수로 고르고, 바로 앞 줄은 피함). 패턴 문서 row 의 randomLanes 가 채움
+	uint32_t	iLaneGroup{ 0 };
+	uint8_t		iLaneCount{ 0 };
 };
 #pragma endregion
 

@@ -49,8 +49,11 @@ struct DOC_RING			{ std::string strPresetId; MOVE_TARGET tCenter; uint32_t iCoun
 struct DOC_SPIRAL		{ std::string strPresetId; MOVE_TARGET tCenter; float fStartRadius{ 0.f }; float fGap{ 0.f }; uint32_t iStepMs{ 0 }; float fStartDeg{ -90.f };
 						  float fAspect{ 1.f }; float fEndRadius{ 0.f }; };
 // eAnchor 기준 (fStartX + fStepX × i, 0) 에 iCount 개, iStepMs 간격. iAltEvery 번째마다(0, n, 2n ...) strAltPresetId
+//  iRandomLanes > 0 : 줄 하나의 깊이를 격자를 이만큼 나눈 줄 중 무작위 하나로 (한 줄 안은 같은 깊이, 바로 앞 줄과 다름)
+//  iRepeat > 1     : 그 줄을 iRepeatMs 마다 다시 (무작위 줄이면 매번 새로 고름)
 struct DOC_ROW			{ std::string strPresetId; std::string strAltPresetId; uint32_t iAltEvery{ 0 }; MOVE_ANCHOR eAnchor{ MOVE_ANCHOR::SelfTowardCenter };
-						  float fStartX{ 0.f }; float fStepX{ 0.f }; uint32_t iCount{ 0 }; uint32_t iStepMs{ 0 }; };
+						  float fStartX{ 0.f }; float fStepX{ 0.f }; uint32_t iCount{ 0 }; uint32_t iStepMs{ 0 };
+						  uint32_t iRandomLanes{ 0 }; uint32_t iRepeat{ 1 }; uint32_t iRepeatMs{ 0 }; };
 // 무작위 자리에 하나씩. 최근 자리와 지름 + fGap 떨어지게
 //  eAnchor = SelfRandom : 보스 둘레 fAreaRadius(정규화) 안 / MapRandom : 맵 전체 (fAreaRadius = 격자 끝 여백, 월드)
 //  간격 : vecGapsMs 가 있으면 그 목록대로 (개수 = 목록 길이), 없으면 iCount 개를 iStepMs 마다

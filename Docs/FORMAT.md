@@ -300,7 +300,7 @@ Data/Room/<보스>.room.json ──► Data/Map/<보스>.map.json      (맵, Map
 | `fill` | `preset`, `gap`, `bandPreset` : 맵 전체에 육각 배치, 보스 깊이 띠(그 프리셋 반폭)는 비움 |
 | `ring` | `preset`, `center`, `count`, `startDeg`, `gap` : 이웃 거리가 지름 + gap 이 되는 둘레 |
 | `spiral` | `preset`, `center`, `startRadius`(가로 반지름), `gap`, `stepMs`, `startDeg`, `aspect`(세로/가로, 기본 1), `endRadius`(가운데 비울 반지름, 0 = 마지막에 가운데 하나) : 바깥에서 안으로. 앞서 놓은 장판과 지름 + gap 이상 떨어진 곳에만 |
-| `row` | `preset`, `altPreset`, `altEvery`, `anchor`, `startX`, `stepX`, `count`, `stepMs` |
+| `row` | `preset`, `altPreset`, `altEvery`, `anchor`, `startX`, `stepX`, `count`, `stepMs`, `randomLanes`(격자를 깊이로 N 줄로 나눠 줄마다 무작위 하나, 한 줄 안은 같은 깊이, 0 = 끔), `repeat`·`repeatMs`(줄을 다시, 무작위 줄이면 매번 새로) |
 | `scatter` | `preset`, `anchor`(`SelfRandom` 보스 둘레 / `MapRandom` 맵 전체), `areaRadius`(SelfRandom 반지름 / MapRandom 격자 끝 여백), `gap`, `gapsMs [...]` 또는 `count`·`stepMs` : 무작위, 최근 자리와 지름(사각형은 긴 변) + gap 떨어짐 |
 | `repeat` | `spawn {spawn 액션 키}`, `count`, `stepMs`, `posStep`, `sourceStep`, `sourceHeights` |
 

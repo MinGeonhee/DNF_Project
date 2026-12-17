@@ -119,13 +119,16 @@
 							"clip:piu_appear2"
 						]
 					},
-					"type": "scatter",
+					"type": "row",
 					"preset": "piu_tentacle",
-					"anchor": "MapRandom",
-					"areaRadius": 60.0,
-					"gap": 20.0,
-					"count": 160,
-					"stepMs": 100
+					"anchor": "SelfTowardCenter",
+					"startX": 130.0,
+					"stepX": 250.0,
+					"count": 5,
+					"stepMs": 120,
+					"randomLanes": 5,
+					"repeat": 27,
+					"repeatMs": 600
 				}
 			]
 		},
