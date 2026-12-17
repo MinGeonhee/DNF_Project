@@ -595,6 +595,16 @@ void CPiuArena::Update_BossClip(float DT)
 
 	Update_BossMoveClip();
 
+	Update_BossFacing(false);
+}
+
+void CPiuArena::Update_BossFacing(bool isForce)
+{
+	/* 휘두르기·찌르기·시전 같은 동작(반복하지 않는 클립) 중에는 방향을 바꾸지 않음 : 동작 중간에 뒤집히면 끊겨 보임 */
+	const auto iterClip = m_umapBossClips.find(m_wstrBossClip);
+	if (!isForce && iterClip != m_umapBossClips.end() && !iterClip->second.isLoop)
+		return;
+
 	/* 바라보는 쪽 (원본 그림은 오른쪽을 봄) : 움직이는 중이면 가는 쪽, 벽에서 찌르는 패턴이면 맵 가운데, 아니면 가장 가까운 플레이어 */
 	if (std::abs(m_vBossVelocity.fX) > BOSS_MOVE_SPEED)
 	{
@@ -1014,7 +1024,9 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 		/* 순간이동은 보간하지 않고 바로 옮김. 나타나는 클립 뒤에 그 패턴의 동작 */
 		m_vBossPos		= pTeleport->vPos;
 		m_vBossPrevPos	= pTeleport->vPos;		/* 순간이동은 움직임으로 치지 않음 */
+		m_vBossVelocity	= {};
 		m_isBossShown	= true;
+		Update_BossFacing(true);				/* 나타남 클립은 반복이 아니라 그 동안 돌아보지 않으므로 지금 정함 */
 		const PATTERN_LOOK* pLook = Find_PatternLook(m_strBossPattern);
 		if (nullptr == pLook)						Play_BossClips({ CLIP_APPEAR2, CLIP_IDLE });
 		else if (!pLook->vecTeleport.empty())		Play_BossClips(pLook->vecTeleport);

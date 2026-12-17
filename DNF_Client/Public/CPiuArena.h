@@ -176,7 +176,8 @@ private:
 	/* 보스 클립 : 차례로 틀 클립들. 반복하지 않는 클립이 끝나면 다음으로, 마지막은 그대로 (없는 클립은 건너뜀) */
 	void				Play_BossClips(const vector<const wchar_t*>& vecClips);
 	void				Update_BossClip(float DT);
-	void				Update_BossMoveClip();		/* 걷기·돌진처럼 움직이는 동안의 클립 (PATTERN_LOOK::pMoveClip) */
+	void				Update_BossMoveClip();
+	void				Update_BossFacing(bool isForce);	/* 동작 클립(반복 아님) 중에는 돌아보지 않음. isForce = 순간이동 직후처럼 바로 정할 때 */		/* 걷기·돌진처럼 움직이는 동안의 클립 (PATTERN_LOOK::pMoveClip) */
 	bool				Is_BossSpriteReady() const	{ return nullptr != m_tBossBody.pSheet && !m_umapBossClips.empty(); }
 	uint32				Get_BossFrame() const;
 	Float2				Get_BossDrawPos() const;					/* 발밑 엔진 좌표 + 떠 있는 높이 (땅에 숨은 기둥이 위아래로 흔들림) */

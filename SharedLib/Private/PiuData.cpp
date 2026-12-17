@@ -126,7 +126,9 @@ namespace
 	{
 		constexpr uint32_t	HIDE_MS			= VANISH_MS + 450;	// 사라짐 + 기둥으로 솟음(piu_hover_start 0.42초). 숨지 않고 바로 기둥
 		constexpr uint32_t	CIRCLE_WARN_MS	= 5000;		// 원이 일정한 속도로 다 찰 때까지 (영상은 약 4초, 피할 시간을 조금 더 줌)
-		constexpr uint32_t	CHASE_LOCK_MS	= 4200;		// 원이 다 차기 0.8초 전에 추적을 멈춤 (원 채움 속도와 무관. 모습을 드러내는 클립은 터지는 순간에 맞춰 클라가 틀음)
+		// 원이 다 차기 1.6초 전에 추적을 멈춤. 클라는 터지기 약 1.3초 전(piu_hover_end 0.58초 + 휘두르기가 60번 그림까지 0.72초)부터
+		// 모습을 드러내므로 그보다 먼저 멈춰야 동작 중에 미끄러지거나 돌아보지 않음. 두 클립 시간을 늘리면 여기도 늘린다
+		constexpr uint32_t	CHASE_LOCK_MS	= 3400;
 		constexpr float		CHASE_SPEED		= 70.f;		// 걷기(110)보다 느리게
 
 		PATTERN_DATA p{};
@@ -318,7 +320,7 @@ std::vector<HAZARD_PRESET> Make_PiuHazardPresets()
 	burrow.eKind = HAZARD_KIND::Circle;
 	burrow.fRadius = 450.f;                 // 영상은 화면 거의 전체. 맵(1300)이 좁아 양 끝으로 피할 자리를 남김
 	burrow.iWarnMs = 5000;                  // Make_P8 CIRCLE_WARN_MS 와 같게
-	burrow.iTrackMs = 4200;                 // Make_P8 CHASE_LOCK_MS 와 같게
+	burrow.iTrackMs = 3400;                 // Make_P8 CHASE_LOCK_MS 와 같게
 	burrow.eFill = HAZARD_FILL::Steady;     // 처음부터 끝까지 일정하게 참 (두 단계로 나누면 고정 뒤 갑자기 빨라짐)
 	burrow.fDamage = 150.f;
 	burrow.strVisualId = "circle";
