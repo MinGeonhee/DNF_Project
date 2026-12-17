@@ -122,13 +122,13 @@
 					"type": "row",
 					"preset": "piu_tentacle",
 					"anchor": "SelfTowardCenter",
-					"startX": 130.0,
-					"stepX": 250.0,
-					"count": 5,
-					"stepMs": 120,
+					"startX": 100.0,
+					"stepX": 175.0,
+					"count": 7,
+					"stepMs": 240,
 					"randomLanes": 5,
-					"repeat": 27,
-					"repeatMs": 600
+					"repeat": 30,
+					"repeatMs": 500
 				}
 			]
 		},

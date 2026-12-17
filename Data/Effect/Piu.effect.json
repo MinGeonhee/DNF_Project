@@ -62,8 +62,8 @@
 			"add": "tentacleattack_d",
 			"layer": "Object",
 			"pivot": "Bottom",
-			"fps": 15.0,
-			"scale": 1.0,
+			"fps": 7.5,
+			"scale": 0.7,
 			"loop": false,
 			"flipWithBoss": true
 		}

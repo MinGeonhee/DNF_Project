@@ -107,11 +107,11 @@
 			"id": "piu_tentacle",
 			"kind": "Box",
 			"halfSize": [
-				125.0,
-				100.0
+				88.0,
+				70.0
 			],
-			"warnMs": 250,
-			"activeMs": 150,
+			"warnMs": 500,
+			"activeMs": 300,
 			"damage": 50.0,
 			"fill": "None",
 			"visual": "none",

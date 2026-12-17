@@ -334,11 +334,18 @@ namespace
 					iLane = iter->second;
 				else
 				{
+					// 최근 고른 줄(최대 3개, 줄 수 - 1 이하)은 빼고 남은 줄 중 하나 : 여러 줄이 동시에 진행돼도 같은 줄에 겹치지 않게
 					const int32_t iCount = static_cast<int32_t>(tSpawn.iLaneCount);
-					iLane = std::uniform_int_distribution<int32_t>(0, iCount - 1)(tContext.Rng);
-					if (iCount > 1 && iLane == tContext.Runtime.iLastLane)
-						iLane = (iLane + 1 + std::uniform_int_distribution<int32_t>(0, iCount - 2)(tContext.Rng)) % iCount;
-					tContext.Runtime.iLastLane = iLane;
+					std::vector<int32_t>& vecRecent = tContext.Runtime.vecRecentLanes;
+					const size_t iAvoid = (std::min)(static_cast<size_t>(3), static_cast<size_t>(iCount - 1));
+					while (vecRecent.size() > iAvoid)
+						vecRecent.erase(vecRecent.begin());
+					std::vector<int32_t> vecFree;
+					for (int32_t i = 0; i < iCount; ++i)
+						if (std::find(vecRecent.begin(), vecRecent.end(), i) == vecRecent.end())
+							vecFree.push_back(i);
+					iLane = vecFree[std::uniform_int_distribution<size_t>(0, vecFree.size() - 1)(tContext.Rng)];
+					vecRecent.push_back(iLane);
 					if (tSpawn.iLaneGroup != 0)
 						vecGroups.push_back({ tSpawn.iLaneGroup, iLane });
 				}
@@ -396,7 +403,7 @@ std::optional<COMBAT_STATE> CRepositionState::Step(BOSS_CONTEXT& tCtx)
 	tCtx.Runtime.iCurrentRunId = tCtx.Runtime.iNextRunId++;
 	tCtx.Runtime.vecRecentRandom.clear();
 	tCtx.Runtime.vecLaneGroups.clear();
-	tCtx.Runtime.iLastLane = -1;
+	tCtx.Runtime.vecRecentLanes.clear();
 	tCtx.Runtime.Runner.Start(&pattern, tCtx.Input.iTick);
 	tCtx.vecOutEvents.push_back(PATTERN_STARTED_EVENT{ pattern.strID });	
 	return COMBAT_STATE::Execute;
