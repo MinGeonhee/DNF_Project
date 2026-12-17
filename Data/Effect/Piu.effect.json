@@ -55,6 +55,17 @@
 			"loop": true,
 			"flipWithBoss": false,
 			"forwardDeg": -90.0
+		},
+		{
+			"id": "tentacle_attack",
+			"normal": "tentacleattack_n",
+			"add": "tentacleattack_d",
+			"layer": "Object",
+			"pivot": "Bottom",
+			"fps": 15.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": true
 		}
 	]
 }

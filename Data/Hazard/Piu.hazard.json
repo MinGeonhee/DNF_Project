@@ -102,6 +102,28 @@
 			"visual": "none",
 			"spawnEffect": "dashcrack",
 			"impactEffect": "bottomboom"
+		},
+		{
+			"id": "piu_tentacle_lane",
+			"kind": "Line",
+			"halfWidth": 100.0,
+			"warnMs": 1500,
+			"damage": 0.0,
+			"fill": "Sweep",
+			"visual": "box"
+		},
+		{
+			"id": "piu_tentacle",
+			"kind": "Box",
+			"halfSize": [
+				125.0,
+				100.0
+			],
+			"warnMs": 300,
+			"damage": 50.0,
+			"fill": "InsideOut",
+			"visual": "none",
+			"impactEffect": "tentacle_attack"
 		}
 	]
 }

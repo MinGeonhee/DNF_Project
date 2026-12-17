@@ -71,6 +71,121 @@
 			]
 		},
 		{
+			"id": "P2_Tentacle",
+			"tail": {
+				"ms": 0,
+				"add": [
+					"clip:piu_cast_end"
+				]
+			},
+			"actions": [
+				{
+					"t": 0,
+					"type": "log",
+					"text": "P2 밀려오는 고통"
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "wait",
+					"minMs": 500,
+					"maxMs": 2000
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish"
+						]
+					},
+					"type": "teleport",
+					"target": {
+						"anchor": "RandomSideAtPlayer",
+						"offset": [
+							150.0,
+							0.0
+						]
+					}
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_appear2"
+						]
+					},
+					"type": "spawn",
+					"preset": "piu_tentacle_lane",
+					"pos": {
+						"anchor": "Self"
+					},
+					"target": {
+						"anchor": "OppositeSide",
+						"offset": [
+							60.0,
+							0.0
+						]
+					}
+				},
+				{
+					"t": {
+						"ms": 0,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_appear2",
+							"warn:piu_tentacle_lane"
+						]
+					},
+					"type": "row",
+					"preset": "piu_tentacle",
+					"anchor": "SelfTowardCenter",
+					"startX": 130.0,
+					"stepX": 250.0,
+					"count": 5,
+					"stepMs": 120
+				},
+				{
+					"t": {
+						"ms": 900,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_appear2",
+							"warn:piu_tentacle_lane"
+						]
+					},
+					"type": "row",
+					"preset": "piu_tentacle",
+					"anchor": "SelfTowardCenter",
+					"startX": 130.0,
+					"stepX": 250.0,
+					"count": 5,
+					"stepMs": 120
+				},
+				{
+					"t": {
+						"ms": 1800,
+						"add": [
+							"clip:piu_vanish",
+							"clip:piu_appear2",
+							"warn:piu_tentacle_lane"
+						]
+					},
+					"type": "row",
+					"preset": "piu_tentacle",
+					"anchor": "SelfTowardCenter",
+					"startX": 130.0,
+					"stepX": 250.0,
+					"count": 5,
+					"stepMs": 120
+				}
+			]
+		},
+		{
 			"id": "P6_Teleport",
 			"tail": 300,
 			"actions": [

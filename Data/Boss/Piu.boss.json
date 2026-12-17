@@ -42,6 +42,11 @@
 			"weight": 1
 		},
 		{
+			"pattern": "P2_Tentacle",
+			"category": "Medium",
+			"weight": 1
+		},
+		{
 			"pattern": "P6_Teleport",
 			"category": "Medium",
 			"weight": 1
@@ -111,6 +116,21 @@
 				"end": [
 					"piu_idle"
 				]
+			},
+			{
+				"pattern": "P2_Tentacle",
+				"start": [
+					"piu_vanish"
+				],
+				"teleport": [
+					"piu_appear2",
+					"piu_cast2"
+				],
+				"end": [
+					"piu_cast_end",
+					"piu_idle"
+				],
+				"faceCenter": true
 			},
 			{
 				"pattern": "P6_Teleport",

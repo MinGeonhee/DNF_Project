@@ -102,7 +102,7 @@
 		"piu_cast2": {
 			"start": 46,
 			"end": 49,
-			"loop": false,
+			"loop": true,
 			"frameMs": 150
 		},
 		"piu_cast_end": {
