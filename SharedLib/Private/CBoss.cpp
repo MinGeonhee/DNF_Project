@@ -205,9 +205,14 @@ void CBoss::Step(const BOSS_STEP_INPUT& tInput, std::mt19937& Rng, std::vector<R
 
 	// 이번 Step 에 시작한 패턴을 기믹에 알림 (패턴 연동 장판 등)
 	for (size_t i = iEventsBefore; i < vecOutEvents.size(); ++i)
+	{
+		if (std::holds_alternative<PATTERN_ENDED_EVENT>(vecOutEvents[i]))
+			for (const std::unique_ptr<IBossGimmick>& pGimmick : m_vecGimmicks)
+				pGimmick->On_PatternEnded(context);
 		if (const PATTERN_STARTED_EVENT* pStarted = std::get_if<PATTERN_STARTED_EVENT>(&vecOutEvents[i]))
 			for (const std::unique_ptr<IBossGimmick>& pGimmick : m_vecGimmicks)
 				pGimmick->On_PatternStarted(context, pStarted->strPatternID);
+	}
 
 	// 기믹은 패턴과 별개로 돈다. 그로기·사망 중에는 결과만 받는다
 	const bool bCombat = (m_StateMachine.Get_Current() == BOSS_STATE::Combat);

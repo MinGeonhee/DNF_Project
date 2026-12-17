@@ -14,6 +14,7 @@ public:
 	virtual void Step(BOSS_CONTEXT& tCtx, bool bActive) = 0;
 	// 이번 Step 에 패턴이 시작됨 (CBoss 가 상태 Step 뒤, 기믹 Step 전에 알림)
 	virtual void On_PatternStarted(BOSS_CONTEXT& tCtx, const std::string& strPatternId) {}
+	virtual void On_PatternEnded(BOSS_CONTEXT& tCtx) {}
 };
 
 // 피우: 주기 HP 흡수 → 구슬 → 놓친 구슬 게이지 → 둔화·연타
@@ -51,17 +52,20 @@ public:
 
 	void Step(BOSS_CONTEXT& tCtx, bool bActive) override;
 	void On_PatternStarted(BOSS_CONTEXT& tCtx, const std::string& strPatternId) override;
+	void On_PatternEnded(BOSS_CONTEXT& tCtx) override;
 
 private:
 	uint32_t	Pick_IntervalTicks(BOSS_CONTEXT& tCtx) const;
 
 private:
 	void		Push_Burst(uint32_t iStartTick, BOSS_CONTEXT& tCtx);
+	bool		Roll(BOSS_CONTEXT& tCtx) const;
 
 	AMBIENT_SPAWN_DATA			m_tData;
 	std::vector<PATTERN_ENTRY>	m_vecEntries;
 	uint32_t					m_iTickMs{ 0 };
-	std::optional<uint32_t>		m_iNextTick;		// 다음 한 무더기 시작 틱 (첫 활성 Step에서 정함)
+	std::optional<uint32_t>		m_iNextTick;		// 주기 모드 : 다음 한 무더기 시작 틱 (첫 활성 Step에서 정함)
+	std::optional<uint32_t>		m_iRerollTick;		// 패턴 연동 : 같은 패턴 안에서 다시 굴릴 틱 (패턴이 끝나면 비움)
 	std::vector<std::pair<uint32_t, uint32_t>>	m_vecPending;	// (생성 틱, 무더기 안 번호)
 };
 

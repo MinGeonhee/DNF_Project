@@ -123,10 +123,22 @@ void CAmbientSpawner::On_PatternStarted(BOSS_CONTEXT& tCtx, const std::string& s
 	const auto& vecCats = m_tData.vecOnPatternCategories;
 	if (std::find(vecCats.begin(), vecCats.end(), iter->eCategory) == vecCats.end())
 		return;
+	// 긴 패턴이면 iRerollMs 마다 다시 굴림 (패턴이 끝나면 멈춤)
+	if (m_tData.iRerollMs > 0)
+		m_iRerollTick = tCtx.Input.iTick + Ms_To_Ticks(m_tData.iRerollMs, m_iTickMs);
+	if (Roll(tCtx))
+		Push_Burst(tCtx.Input.iTick + Ms_To_Ticks(m_tData.iFirstDelayMs, m_iTickMs), tCtx);
+}
+
+void CAmbientSpawner::On_PatternEnded(BOSS_CONTEXT& tCtx)
+{
+	m_iRerollTick.reset();
+}
+
+bool CAmbientSpawner::Roll(BOSS_CONTEXT& tCtx) const
+{
 	// 확률 : 방의 난수 (서버·툴이 같은 시드면 같음)
-	if (std::uniform_real_distribution<float>(0.f, 1.f)(tCtx.Rng) >= m_tData.fChance)
-		return;
-	Push_Burst(tCtx.Input.iTick + Ms_To_Ticks(m_tData.iFirstDelayMs, m_iTickMs), tCtx);
+	return std::uniform_real_distribution<float>(0.f, 1.f)(tCtx.Rng) < m_tData.fChance;
 }
 
 void CAmbientSpawner::Push_Burst(uint32_t iStartTick, BOSS_CONTEXT& tCtx)
@@ -155,8 +167,17 @@ void CAmbientSpawner::Step(BOSS_CONTEXT& tCtx, bool bActive)
 	if (bActive == false)
 	{
 		m_iNextTick.reset();
+		m_iRerollTick.reset();
 		m_vecPending.clear();
 		return;
+	}
+
+	// 패턴 연동 : 같은 패턴이 길게 이어지면 다시 굴림 (패턴 중간이라 지연 없이 바로)
+	if (m_iRerollTick.has_value() && tCtx.Input.iTick >= *m_iRerollTick)
+	{
+		m_iRerollTick = tCtx.Input.iTick + Ms_To_Ticks(m_tData.iRerollMs, m_iTickMs);
+		if (Roll(tCtx))
+			Push_Burst(tCtx.Input.iTick, tCtx);
 	}
 
 	// 주기 모드 (패턴 연동 모드는 On_PatternStarted 가 무더기를 넣음)

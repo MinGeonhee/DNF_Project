@@ -315,7 +315,7 @@ Data/Room/<보스>.room.json ──► Data/Map/<보스>.map.json      (맵, Map
 | `recoverMs` | 패턴이 끝나고 걷기 전까지 서 있는 시간 (끝 동작 클립 길이에 맞춤) |
 | `files` | `hazard` `pattern` `effect` `clip` `action` (이 파일 기준) |
 | `entries[]` | 선택 항목 : `pattern`, `category`(`Strong` `Medium` `Weak`), `weight`, `priority`, `once`, `requires [{name, param}]`, `trigger {name, param}` |
-| `ambient[]` | 패턴과 상관없이 전투 중 주기적으로 생기는 장판 : `spawn {spawn 액션 키}`, `firstDelayMs`, `intervalMs`(숫자 또는 `[최소, 최대]` 무작위), `count`, `stepMs`(숫자 또는 `[최소, 최대]` 하나씩 무작위), `sourceStep`, `sourceHeights`. 패턴이 끊겨도 취소되지 않고, 그로기·사망 중에는 쉼. `onPattern {categories [...], chance}` 가 있으면 주기 대신 그 분류의 패턴이 시작될 때 확률로 `firstDelayMs` 뒤 한 무더기 (`intervalMs` 안 씀) |
+| `ambient[]` | 패턴과 상관없이 전투 중 주기적으로 생기는 장판 : `spawn {spawn 액션 키}`, `firstDelayMs`, `intervalMs`(숫자 또는 `[최소, 최대]` 무작위), `count`, `stepMs`(숫자 또는 `[최소, 최대]` 하나씩 무작위), `sourceStep`, `sourceHeights`. 패턴이 끊겨도 취소되지 않고, 그로기·사망 중에는 쉼. `onPattern {categories [...], chance, rerollMs}` 가 있으면 주기 대신 그 분류의 패턴이 시작될 때 확률로 `firstDelayMs` 뒤 한 무더기 (`intervalMs` 안 씀) |
 | `painGimmick` | 흡수 기믹 : `firstDelayMs` `intervalMs`(숫자 또는 `[최소, 최대]` 무작위) `drainPercent` `orbPickup` `scatter [최소, 최대]` `maxGauge` `slowRatio` `debuffMs` `mashCount` |
 | `pickups[]` | 줍기 프리셋 : `id` `radius` `lifeMs` `effect`(`None` `HealPercent` `Barrier`) `value` `floatHeight` `visual`(떠 있는 동안 이펙트) `endEffect`(사라질 때 이펙트) `flight {ms, fromHeight, arc}`(몸에서 떨어질 자리까지 포물선, 이 동안 못 주움) `absorb {ms, toHeight, arc}`(못 주우면 보스에게 포물선, ms 0 = 그 자리에서 사라짐) |
 | `look` | 클라 보스 동작 (서버는 읽기만). 아래 |

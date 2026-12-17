@@ -1138,6 +1138,9 @@ namespace
 				ImGui::SameLine();
 				ImGui::SetNextItemWidth(fFont * 4.f);
 				bChanged |= ImGui::SliderFloat("확률", &a.fChance, 0.f, 1.f, "%.2f");
+				ImGui::SameLine();
+				bChanged |= Drag_Ms("다시 굴림ms", a.iRerollMs, fFont * 4.f);
+				ImGui::SetItemTooltip("같은 패턴이 이만큼 더 이어질 때마다 확률을 다시 굴림 (긴 패턴). 0 = 시작할 때 한 번만");
 			}
 			bChanged |= Drag_Ms(bOnPattern ? "패턴 시작 뒤ms" : "첫 지연ms", a.iFirstDelayMs, fFont * 4.f);
 			if (!bOnPattern)

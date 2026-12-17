@@ -43,6 +43,7 @@ struct AMBIENT_SPAWN_DATA
 	std::vector<float>		vecSourceHeights;
 	std::vector<PATTERN_CATEGORY>	vecOnPatternCategories;	// 비면 주기 모드
 	float					fChance{ 1.f };					// 패턴 연동일 때 나올 확률 (0~1)
+	uint32_t				iRerollMs{ 0 };					// > 0 이면 같은 패턴이 이만큼 더 이어질 때마다 확률을 다시 굴림 (긴 패턴)
 };
 
 // 보스 데이터 JSON 하나

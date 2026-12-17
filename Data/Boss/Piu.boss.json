@@ -90,10 +90,12 @@
 			"firstDelayMs": 2500,
 			"onPattern": {
 				"categories": [
-					"Weak",
-					"Medium"
+					"Strong",
+					"Medium",
+					"Weak"
 				],
-				"chance": 0.4
+				"chance": 0.4,
+				"rerollMs": 10000
 			},
 			"count": 5,
 			"stepMs": 500,

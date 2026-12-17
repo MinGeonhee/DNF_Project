@@ -119,6 +119,7 @@ std::optional<BOSS_FILE> Load_BossFile(const std::filesystem::path& Path, std::s
 						a.vecOnPatternCategories.push_back(*optCat);
 					}
 					a.fChance = o.value("chance", 1.f);
+					a.iRerollMs = o.value("rerollMs", 0u);
 				}
 				if (a.vecOnPatternCategories.empty())
 				{
@@ -290,6 +291,7 @@ bool Save_BossFile(const std::filesystem::path& Path, const BOSS_FILE& t, std::s
 				for (PATTERN_CATEGORY e : a.vecOnPatternCategories)
 					o["categories"].push_back(Enum_To_Name(PATTERN_CATEGORY_NAMES, e));
 				o["chance"] = a.fChance;
+				if (a.iRerollMs > 0)	o["rerollMs"] = a.iRerollMs;
 				j["onPattern"] = o;
 			}
 			else if (a.iIntervalMaxMs > a.iIntervalMinMs)	j["intervalMs"] = ORDERED_JSON::array({ a.iIntervalMinMs, a.iIntervalMaxMs });
