@@ -27,6 +27,7 @@ enum class HAZARD_TRACK : uint8_t
 enum class HAZARD_FILL : uint8_t     // 클라 그리기 전용. 판정과 무관
 {
 	None, InsideOut, OutsideIn, Sweep,
+	Steady,     // 가운데부터 일정한 속도로 끝까지. 추적 장판이어도 "안쪽 원이 차면 고정" 두 단계로 나누지 않음 (큰 원이 갑자기 빨라지지 않게)
 };
 
 inline constexpr float HIT_HEIGHT_UNLIMITED = 100000.f;   // 점프로 못 피함

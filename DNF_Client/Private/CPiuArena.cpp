@@ -109,6 +109,12 @@ namespace
 		return wstring(strId.begin(), strId.end());
 	}
 
+	/* 추적 장판의 두 단계 채움 (안쪽 원이 차면 고정, 바깥 원이 차면 충돌). HAZARD_FILL::Steady 면 일정하게 한 번에 */
+	bool Is_TwoStageFill(const Shared::COMPILED_HAZARD& tHazard)
+	{
+		return tHazard.iTrackTicks > 0 && tHazard.tData.eFill != Shared::HAZARD_FILL::Steady;
+	}
+
 	bool Is_WarningHidden(const Shared::COMPILED_HAZARD& tHazard)	/* 경고 없이 터지는 장판 (이펙트만) */
 	{
 		return tHazard.tData.strVisualId == Shared::HAZARD_VISUAL_NONE;
@@ -1532,7 +1538,7 @@ HRESULT CPiuArena::Render_FloorFx()
 		const float fInner = eShape == Shared::HAZARD_SHAPE::Ring ? tGeo.fInnerRadius : 0.f;
 
 		/* 추적 장판 (D36) : 안쪽 원(TRACK_INNER_RATIO)이 다 차면 위치 고정, 바깥 원이 다 차면 충돌. 안쪽 원 테두리를 보여 줌 */
-		if (tLook.isTracked && !tLook.isActive && !tView.isCancelled)
+		if (Is_TwoStageFill(*tView.pHazard) && !tLook.isActive && !tView.isCancelled)
 		{
 			const float fInnerRadius = tGeo.fRadius * TRACK_INNER_RATIO;
 			if (FAILED(Draw_FloorDisc(tGeo.vCenter, fInnerRadius, "Disc", Float4(1.f, 1.f, 1.f, 0.8f * tLook.fAlpha), Float4(0.9f, 0.03f, 0.f, 1.f))))
@@ -1736,10 +1742,10 @@ CPiuArena::HAZARD_LOOK CPiuArena::Get_HazardLook(const HAZARD_VIEW& tView) const
 
 	tLook.isActive = !tView.isCancelled && tView.fAge >= fWarnSec;
 
-	/* 채움 반지름. 고리는 안쪽 원에서 시작. 추적 장판은 고정까지 안쪽 원, 고정 뒤 바깥 원까지 */
+	/* 채움 반지름. 고리는 안쪽 원에서 시작. 추적 장판은 고정까지 안쪽 원, 고정 뒤 바깥 원까지 (Steady 는 두 단계 없이 일정하게) */
 	const float fStart	= tLook.tGeometry.eShape == Shared::HAZARD_SHAPE::Ring ? tLook.tGeometry.fInnerRadius : 0.f;
 	const float fEnd	= tLook.tGeometry.fRadius;
-	if (tLook.isTracked && fTrackSec < fWarnSec)
+	if (Is_TwoStageFill(tHazard) && fTrackSec < fWarnSec)
 	{
 		const float fMid = fEnd * TRACK_INNER_RATIO;
 		if (tView.fAge < fTrackSec)
