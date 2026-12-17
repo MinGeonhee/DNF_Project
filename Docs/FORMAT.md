@@ -236,7 +236,8 @@ Data/Room/<보스>.room.json ──► Data/Map/<보스>.map.json      (맵, Map
 | `damage` `hitHeight` | 대미지, 이보다 높이 뜬 플레이어는 안 맞음 (없으면 무제한) |
 | `fill` | 그리기 : `None` `InsideOut` `OutsideIn` `Sweep` `Steady` |
 | `visual` | 경고 그림. `none` = 경고 없이 터짐 (이펙트만) |
-| `spawnEffect` `impactEffect` | 생길 때·터질 때 이펙트 (10절 이펙트 표 ID) |
+| `spawnEffect` `impactEffect` | 생길 때·터질 때 이펙트 (8절 이펙트 표 ID) |
+| `projectileEffect` | 패턴 `spawn` 의 `sourceHeight` > 0 일 때 출발점에서 날아오는 투사체 그림 (8절 ID). 그림의 `forwardDeg` 를 날아가는 쪽으로 돌려 반복 재생. 없으면 계산한 마름모 |
 
 ## 8. `<보스>.effect.json` : 이펙트 표 (툴 Effect 탭)
 
@@ -255,6 +256,7 @@ Data/Room/<보스>.room.json ──► Data/Map/<보스>.map.json      (맵, Map
 | `fps` `scale` | 프레임 = 경과초 × fps. 크기 배율 |
 | `loop` | 반복 (지우는 쪽이 따로 있음). 아니면 마지막 프레임 뒤에 사라짐 |
 | `flipWithBoss` | 생길 때 보스가 왼쪽을 보면 좌우로 뒤집음 |
+| `forwardDeg` | 투사체로 쓸 때 그림이 가리키는 쪽 (도. 0 = 오른쪽, 90 = 위, -90 = 아래). 없으면 0 |
 
 서버는 이 파일을 읽지 않는다 (그리기 전용).
 

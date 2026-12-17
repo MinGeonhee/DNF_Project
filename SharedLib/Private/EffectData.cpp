@@ -48,6 +48,7 @@ std::optional<EFFECT_TABLE> Load_EffectFile(const std::filesystem::path& Path, s
 			t.fScale		= j.value("scale", 1.f);
 			t.isLoop		= j.value("loop", false);
 			t.isFlipWithBoss = j.value("flipWithBoss", false);
+			t.fForwardDeg	= j.value("forwardDeg", 0.f);
 			if (t.strNormalImg.empty() && t.strAddImg.empty())
 				throw DATA_ERROR{ "effect has no image. id: " + t.strId };
 			if (t.fFps <= 0.f)
@@ -87,6 +88,8 @@ bool Save_EffectFile(const std::filesystem::path& Path, const EFFECT_TABLE& tTab
 		j["scale"] = t.fScale;
 		j["loop"] = t.isLoop;
 		j["flipWithBoss"] = t.isFlipWithBoss;
+		if (t.fForwardDeg != 0.f)
+			j["forwardDeg"] = t.fForwardDeg;
 		tRoot["effects"].push_back(std::move(j));
 	}
 	return Write_File(Path, tRoot, "Save_EffectFile", pOutError);

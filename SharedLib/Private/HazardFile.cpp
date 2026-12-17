@@ -30,6 +30,7 @@ namespace
 		t.strVisualId		= j.value("visual", std::string());
 		t.strSpawnEffectId	= j.value("spawnEffect", std::string());
 		t.strImpactEffectId	= j.value("impactEffect", std::string());
+		t.strProjectileEffectId	= j.value("projectileEffect", std::string());
 		return t;
 	}
 
@@ -57,6 +58,7 @@ namespace
 		j["visual"] = t.strVisualId;
 		if (!t.strSpawnEffectId.empty())	j["spawnEffect"] = t.strSpawnEffectId;
 		if (!t.strImpactEffectId.empty())	j["impactEffect"] = t.strImpactEffectId;
+		if (!t.strProjectileEffectId.empty())	j["projectileEffect"] = t.strProjectileEffectId;
 		return j;
 	}
 }

@@ -34,6 +34,7 @@ namespace
 	constexpr ImU32			PREVIEW_BACKGROUND	= IM_COL32(40, 42, 48, 255);
 	constexpr ImU32			PREVIEW_GROUND		= IM_COL32(120, 120, 130, 255);
 	constexpr ImU32			PREVIEW_PIVOT		= IM_COL32(255, 80, 80, 255);
+	constexpr ImU32			PREVIEW_FORWARD		= IM_COL32(255, 220, 60, 255);
 	constexpr float			PIVOT_CROSS_SIZE	= 10.f;
 	constexpr float			MIN_ZOOM			= 0.25f;
 	constexpr float			MAX_ZOOM			= 4.f;
@@ -491,6 +492,12 @@ void CEffectTool::Draw_PropertyPanel()
 		Mark_Dirty();
 	ImGui::SetItemTooltip("생길 때 보스가 왼쪽을 보면 좌우로 뒤집는다 (찌르기 균열 등). 원본 그림은 오른쪽 기준");
 
+	ImGui::SetNextItemWidth(fWidth);
+	if (ImGui::DragFloat("앞쪽 방향(도)", &tDesc.fForwardDeg, 1.f, -180.f, 180.f, "%.0f"))
+		Mark_Dirty();
+	ImGui::SetItemTooltip("투사체(장판 projectileEffect)로 쓸 때만 : 그림이 가리키는 쪽. 0 = 오른쪽, 90 = 위, -90 = 아래.\n"
+		"클라는 이 방향이 날아가는 쪽을 보게 돌린다. 미리보기의 노란 화살표가 이 방향");
+
 	const int32 iFrameCnt = Get_PreviewFrameCount();
 	if (iFrameCnt > 0)
 		ImGui::TextDisabled("프레임 %d, 길이 %.2f초", iFrameCnt, static_cast<float>(iFrameCnt) / tDesc.fFps);
@@ -631,6 +638,15 @@ void CEffectTool::Draw_PreviewWindow()
 		if (m_bShowAdd)		fnDraw(m_tAdd, true);
 	}
 
+	// 앞쪽 방향 화살표 (투사체로 쓸 때 날아가는 쪽이 됨). 화면은 y 아래가 + 라 위(+90)는 -y
+	if (nullptr != pDesc)
+	{
+		const float	fRad	= pDesc->fForwardDeg * 3.14159265f / 180.f;
+		const ImVec2	vTip	= ImVec2(vOrigin.x + cosf(fRad) * 60.f * m_fZoom, vOrigin.y - sinf(fRad) * 60.f * m_fZoom);
+		pDrawList->AddLine(vOrigin, vTip, PREVIEW_FORWARD, 2.f);
+		pDrawList->AddCircleFilled(vTip, 4.f, PREVIEW_FORWARD);
+	}
+
 	// 바닥 점 (보스 발밑, 장판 중심)
 	pDrawList->AddLine(ImVec2(vOrigin.x - PIVOT_CROSS_SIZE, vOrigin.y), ImVec2(vOrigin.x + PIVOT_CROSS_SIZE, vOrigin.y), PREVIEW_PIVOT, 2.f);
 	pDrawList->AddLine(ImVec2(vOrigin.x, vOrigin.y - PIVOT_CROSS_SIZE), ImVec2(vOrigin.x, vOrigin.y + PIVOT_CROSS_SIZE), PREVIEW_PIVOT, 2.f);
@@ -752,6 +768,7 @@ void CEffectTool::Scan_Usage()
 		{
 			if (!tPreset.strSpawnEffectId.empty())	m_vecUsage.emplace_back(tPreset.strSpawnEffectId, strHazardName + " 장판 " + tPreset.strId + " (spawnEffect)");
 			if (!tPreset.strImpactEffectId.empty())	m_vecUsage.emplace_back(tPreset.strImpactEffectId, strHazardName + " 장판 " + tPreset.strId + " (impactEffect)");
+			if (!tPreset.strProjectileEffectId.empty())	m_vecUsage.emplace_back(tPreset.strProjectileEffectId, strHazardName + " 장판 " + tPreset.strId + " (projectileEffect)");
 		}
 	}
 }

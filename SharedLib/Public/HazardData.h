@@ -59,6 +59,7 @@ struct HAZARD_PRESET
 	std::string strVisualId;            // 예: "labyrinth_circle", "warningfloor_circle1000". HAZARD_VISUAL_NONE = 경고를 그리지 않음
 	std::string strSpawnEffectId;       // 생길 때 그 자리에 재생할 이펙트 (빈 문자열 = 없음)
 	std::string strImpactEffectId;      // 경고가 끝나는 순간(터질 때) 재생할 이펙트 (빈 문자열 = 없음)
+	std::string strProjectileEffectId;  // 출발 높이가 있는 장판(spawn sourceHeight > 0)이 날아오는 동안 반복할 이펙트. 비면 계산한 마름모
 };
 
 inline constexpr const char* HAZARD_VISUAL_NONE = "none";   // 경고 없이 터지는 장판 (이펙트만 보임)

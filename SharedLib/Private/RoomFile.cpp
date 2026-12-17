@@ -124,6 +124,7 @@ bool Validate_RoomBundle(const ROOM_BUNDLE& b, std::string* pOutError)
 	{
 		if (!Has_Effect(h.strSpawnEffectId))	return Fail("hazard spawn effect not found. preset: " + h.strId + " // effect: " + h.strSpawnEffectId);
 		if (!Has_Effect(h.strImpactEffectId))	return Fail("hazard impact effect not found. preset: " + h.strId + " // effect: " + h.strImpactEffectId);
+		if (!Has_Effect(h.strProjectileEffectId))	return Fail("hazard projectile effect not found. preset: " + h.strId + " // effect: " + h.strProjectileEffectId);
 	}
 	for (const PICKUP_PRESET& p : b.tBossFile.vecPickups)
 	{

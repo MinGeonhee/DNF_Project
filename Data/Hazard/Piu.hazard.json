@@ -10,7 +10,8 @@
 			"damage": 80.0,
 			"fill": "InsideOut",
 			"visual": "circle",
-			"impactEffect": "bottomboom"
+			"impactEffect": "bottomboom",
+			"projectileEffect": "attackprojectile"
 		},
 		{
 			"id": "piu_ring_burst",

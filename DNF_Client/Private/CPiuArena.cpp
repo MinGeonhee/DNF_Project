@@ -604,13 +604,21 @@ uint32 CPiuArena::Get_EffectFrame(const EFFECT_KIND& tKind, float fAge) const
 	return (tKind.pDesc->isLoop && tKind.iFrameCnt > 0) ? iFrame % tKind.iFrameCnt : iFrame;
 }
 
-HRESULT CPiuArena::Draw_Effect(const EFFECT_VIEW& tEffect, const Float2& vEnginePos, float fZ, float fAlpha)
+HRESULT CPiuArena::Draw_Effect(const EFFECT_VIEW& tEffect, const Float2& vEnginePos, float fZ, float fAlpha, float fRotRad)
 {
 	const EFFECT_KIND&	tKind	= *tEffect.pKind;
 	const uint32		iFrame	= Get_EffectFrame(tKind, tEffect.fAge);
 	const float			fScale	= tKind.pDesc->fScale;
-	if (FAILED(Draw_Sprite(tKind.tNormal, iFrame, vEnginePos, fZ, tEffect.isFlip, fAlpha, "Sprite", fScale)))			return E_FAIL;
-	return Draw_Sprite(tKind.tAdd, iFrame, vEnginePos, fZ - 0.01f, tEffect.isFlip, fAlpha, "Sprite", fScale);
+	if (FAILED(Draw_Sprite(tKind.tNormal, iFrame, vEnginePos, fZ, tEffect.isFlip, fAlpha, "Sprite", fScale, fRotRad)))			return E_FAIL;
+	return Draw_Sprite(tKind.tAdd, iFrame, vEnginePos, fZ - 0.01f, tEffect.isFlip, fAlpha, "Sprite", fScale, fRotRad);
+}
+
+const CPiuArena::EFFECT_KIND* CPiuArena::Find_ProjectileEffect(const HAZARD_VIEW& tView) const
+{
+	const std::string& strId = tView.pHazard->tData.strProjectileEffectId;
+	if (strId.empty()) return nullptr;
+	const auto iter = m_umapEffects.find(strId);
+	return iter != m_umapEffects.end() ? &iter->second : nullptr;
 }
 
 HRESULT CPiuArena::Ready_Background()
@@ -1530,14 +1538,14 @@ HRESULT CPiuArena::Render_FloorFx()
 	return S_OK;
 }
 
-HRESULT CPiuArena::Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass, float fScale)
+HRESULT CPiuArena::Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass, float fScale, float fRotRad)
 {
 	const SPRITE_FRAME* pFrame = tSet.pSheet ? tSet.pSheet->Get_Frame(iFrame) : nullptr;
 	if (nullptr == pFrame) return S_OK;		/* 빈 프레임 */
 
 	/* 주인(발밑) 행렬 : 좌우 반전은 x 배율 -1 (CCharacter::Move와 같은 방식, 셰이더는 NONCULL) */
 	Float4x4 matOwner{};
-	XMStoreFloat4x4(&matOwner, XMMatrixScaling(isFlip ? -fScale : fScale, fScale, 1.f) * XMMatrixTranslation(vEnginePos.x, vEnginePos.y, fZ));
+	XMStoreFloat4x4(&matOwner, XMMatrixScaling(isFlip ? -fScale : fScale, fScale, 1.f) * XMMatrixRotationZ(fRotRad) * XMMatrixTranslation(vEnginePos.x, vEnginePos.y, fZ));
 	const Float4x4 matFrame = tSet.pSheet->Get_FrameWorld(*pFrame, matOwner, tSet.vPivot);
 
 	return Draw_Fx(XMLoadFloat4x4(&matFrame), tSet.isAdditive ? "SpriteAdd" : pPass, Float4(1.f, 1.f, 1.f, fAlpha), Float4(0.f, 0.f, 0.f, 1.f),
@@ -1612,7 +1620,8 @@ HRESULT CPiuArena::Render_ObjectFx()
 		if (FAILED(Draw_Fx(World(5.f, -4.f, 4.f), "DiscAdd", Float4(1.f, 0.85f, 0.95f, 0.8f * fAlpha), Float4(0.f, 1.f, 0.f, 1.f))))				return E_FAIL;
 	}
 
-	/* 마름모 빛 (몸통은 Render_Objects의 색 도형) */
+	/* 날아오는 투사체 : 프리셋 projectileEffect 그림이 있으면 그것을 날아가는 쪽으로 돌려 반복 재생,
+	   없으면 계산한 마름모의 빛 (몸통은 Render_Objects 의 색 도형) */
 	for (const HAZARD_VIEW& tView : m_vecHazards)
 	{
 		Shared::VEC2	vFloor{};
@@ -1621,6 +1630,16 @@ HRESULT CPiuArena::Render_ObjectFx()
 		if (!Get_DiamondPose(tView, vFloor, fHeight, vDir)) continue;
 
 		const Float2 vEngine = RoomView::To_Engine(vFloor);
+		if (const EFFECT_KIND* pKind = Find_ProjectileEffect(tView))
+		{
+			/* 그림의 앞쪽(forwardDeg)을 날아가는 쪽(vDir)으로. 반복 이펙트가 아니어도 날아가는 동안은 돌려 틂 */
+			const float			fRot	= std::atan2(vDir.y, vDir.x) - XMConvertToRadians(pKind->pDesc->fForwardDeg);
+			const float			fAge	= pKind->iFrameCnt > 0 ? std::fmod(tView.fAge, static_cast<float>(pKind->iFrameCnt) / pKind->pDesc->fFps) : 0.f;
+			const EFFECT_VIEW	tFly{ pKind, vFloor, fHeight, fAge, false };
+			if (FAILED(Draw_Effect(tFly, Float2(vEngine.x, vEngine.y + fHeight), RoomView::Depth_Z(vFloor.fY) - 0.03f, 1.f, fRot)))
+				return E_FAIL;
+			continue;
+		}
 		const XMMATRIX matWorld = XMMatrixScaling(70.f, 70.f, 1.f) * XMMatrixTranslation(vEngine.x, vEngine.y + fHeight, RoomView::Depth_Z(vFloor.fY) - 0.03f);
 		if (FAILED(Draw_Fx(matWorld, "DiscAdd", Float4(1.f, 0.1f, 0.4f, 0.5f), Float4(0.f, 1.f, 0.f, 1.f))))
 			return E_FAIL;
@@ -1829,13 +1848,14 @@ void CPiuArena::Render_Debug(CShapeDrawer& tDraw)
 
 void CPiuArena::Render_Objects(CShapeDrawer& tDraw)
 {
-	/* 마름모 투사체 몸통 (P1). 분홍 결정 + 밝은 속 */
+	/* 마름모 투사체 몸통 (P1). 프리셋에 projectileEffect 그림이 없을 때만 : 분홍 결정 + 밝은 속 */
 	for (const HAZARD_VIEW& tView : m_vecHazards)
 	{
 		Shared::VEC2	vFloor{};
 		float			fHeight{ 0.f };
 		Float2			vDir{};
 		if (!Get_DiamondPose(tView, vFloor, fHeight, vDir)) continue;
+		if (nullptr != Find_ProjectileEffect(tView)) continue;		/* 그림으로 그림 (Render_ObjectFx) */
 
 		const Float2	vBase	= RoomView::To_Engine(vFloor);
 		const Float2	vPos	= Float2(vBase.x, vBase.y + fHeight);

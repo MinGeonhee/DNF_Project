@@ -43,6 +43,18 @@
 			"scale": 1.0,
 			"loop": false,
 			"flipWithBoss": true
+		},
+		{
+			"id": "attackprojectile",
+			"normal": "attackprojectile",
+			"add": "attackprojectile_d",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false,
+			"forwardDeg": -90.0
 		}
 	]
 }

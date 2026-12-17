@@ -33,6 +33,7 @@ struct EFFECT_DESC
 	float			fScale{ 1.f };
 	bool			isLoop{ false };		// true = 계속 반복 (떠 있는 구슬 등. 지우는 쪽이 따로 있음)
 	bool			isFlipWithBoss{ false };	// true = 생길 때 보스가 왼쪽을 보면 좌우 뒤집음 (찌르기 균열 등)
+	float			fForwardDeg{ 0.f };			// 투사체로 쓸 때 그림의 앞쪽 방향 (도. 0 = 오른쪽, 90 = 위, -90 = 아래). 이 방향이 날아가는 쪽을 보게 돌림
 };
 
 struct EFFECT_TABLE

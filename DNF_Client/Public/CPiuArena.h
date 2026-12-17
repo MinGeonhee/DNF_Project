@@ -207,13 +207,16 @@ private:
 	HRESULT				Draw_FloorRing(const Shared::VEC2& vCenter, float fRadius, float fAlpha);	/* 장판 원의 흰 테두리 (안쪽 채움 원, 바깥 원 모두) */
 	HRESULT				Draw_WarnSprite(const Shared::VEC2& vCenter, float fRadius, float fAlpha);
 	/* 시트 프레임 하나를 엔진 위치(발밑 = 피벗)에 그림. 더하기 그림이면 pPass 대신 SpriteAdd */
-	HRESULT				Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass, float fScale = 1.f);
-	HRESULT				Draw_Effect(const EFFECT_VIEW& tEffect, const Float2& vEnginePos, float fZ, float fAlpha);	/* 일반 그림 -> 더하기 그림 */
+	/* fRotRad : 피벗 둘레로 돌림 (화면 반시계 +) */
+	HRESULT				Draw_Sprite(const SPRITE_SET& tSet, uint32 iFrame, const Float2& vEnginePos, float fZ, bool isFlip, float fAlpha, const char* pPass, float fScale = 1.f, float fRotRad = 0.f);
+	HRESULT				Draw_Effect(const EFFECT_VIEW& tEffect, const Float2& vEnginePos, float fZ, float fAlpha, float fRotRad = 0.f);	/* 일반 그림 -> 더하기 그림 */
 	uint32				Get_EffectFrame(const EFFECT_KIND& tKind, float fAge) const;
 
 	HAZARD_LOOK			Get_HazardLook(const HAZARD_VIEW& tView) const;
 	/* 마름모 투사체 위치 (방 좌표 바닥 + 높이)와 화면 방향. 그릴 게 없으면 false */
 	bool				Get_DiamondPose(const HAZARD_VIEW& tView, Shared::VEC2& vOutFloor, float& fOutHeight, Float2& vOutDir) const;
+	/* 장판 프리셋의 projectileEffect 그림. 없으면 nullptr (계산한 마름모로 그림) */
+	const EFFECT_KIND*	Find_ProjectileEffect(const HAZARD_VIEW& tView) const;
 private:
 	CCharacter*							m_pLocalPlayer{ nullptr };
 	uint32								m_iSceneID{ 0 };

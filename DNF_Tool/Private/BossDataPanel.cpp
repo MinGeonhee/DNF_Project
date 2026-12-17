@@ -522,6 +522,9 @@ namespace
 			bChanged |= Combo_String("생길 때 이펙트", h.strSpawnEffectId, vecEffects, true, fFont * 9.f);
 			ImGui::SameLine();
 			bChanged |= Combo_String("터질 때 이펙트", h.strImpactEffectId, vecEffects, true, fFont * 9.f);
+			bChanged |= Combo_String("날아오는 동안 이펙트", h.strProjectileEffectId, vecEffects, true, fFont * 9.f);
+			ImGui::SetItemTooltip("패턴 spawn 의 출발 높이(sourceHeight)가 0보다 클 때, 출발점에서 장판까지 날아오는 투사체 그림.\n"
+				"그림의 앞쪽(Effect 탭 forwardDeg)을 날아가는 쪽으로 돌려 반복 재생한다. 비면 계산한 분홍 마름모");
 
 			ImGui::Spacing();
 			ImGui::TextDisabled("가리키는 곳: %zu 개 (패턴 액션·시간 참조·보기)", rData.Count_HazardRefs(h.strId));
