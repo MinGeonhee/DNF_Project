@@ -87,15 +87,18 @@
 					]
 				}
 			},
-			"firstDelayMs": 3000,
-			"intervalMs": [
-				4000,
-				7000
-			],
-			"count": 2,
+			"firstDelayMs": 2500,
+			"onPattern": {
+				"categories": [
+					"Weak",
+					"Medium"
+				],
+				"chance": 0.4
+			},
+			"count": 5,
 			"stepMs": 500,
 			"sourceStep": [
-				300.0,
+				75.0,
 				0.0
 			],
 			"sourceHeights": [

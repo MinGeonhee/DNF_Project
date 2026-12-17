@@ -29,6 +29,7 @@ struct PAIN_GIMMICK_DATA
 // 패턴과 상관없이 전투 중 주기적으로 장판을 만듦 (피우 마름모 투사체). 그로기·사망 중에는 쉬고, 패턴이 끊겨도 취소되지 않음
 //  주기 : 처음 iFirstDelayMs 뒤, 그다음은 [iIntervalMinMs, iIntervalMaxMs] 무작위. 한 번에 iCount 개를 iStepMs(~iStepMaxMs 무작위) 간격으로
 //  i 번째는 출발점이 vSourceStep × i 만큼 옮겨지고, 출발 높이는 vecSourceHeights 를 돌아가며 (비면 tSpawn 값)
+//  패턴 연동 : vecOnPatternCategories 가 있으면 주기 대신, 그 분류의 패턴이 시작될 때 fChance 확률로 iFirstDelayMs 뒤 한 무더기
 struct AMBIENT_SPAWN_DATA
 {
 	SPAWN_HAZARD_ACTION		tSpawn;
@@ -40,6 +41,8 @@ struct AMBIENT_SPAWN_DATA
 	uint32_t				iStepMaxMs{ 0 };		// > iStepMs 면 무더기 안 간격을 [iStepMs, iStepMaxMs] 에서 하나씩 무작위
 	VEC2					vSourceStep{};
 	std::vector<float>		vecSourceHeights;
+	std::vector<PATTERN_CATEGORY>	vecOnPatternCategories;	// 비면 주기 모드
+	float					fChance{ 1.f };					// 패턴 연동일 때 나올 확률 (0~1)
 };
 
 // 보스 데이터 JSON 하나

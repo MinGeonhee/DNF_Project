@@ -1117,11 +1117,36 @@ namespace
 			Shared::AMBIENT_SPAWN_DATA& a = f.vecAmbientSpawns[i];
 			ImGui::PushID(static_cast<int32>(1000 + i));
 			bChanged |= Edit_SpawnHazardArgs(a.tSpawn, fFont, rData.Get().vecHazards);
-			bChanged |= Drag_Ms("첫 지연ms", a.iFirstDelayMs, fFont * 4.f);
-			ImGui::SameLine();
-			bChanged |= Drag_Ms("주기 최소ms", a.iIntervalMinMs, fFont * 4.f);
-			ImGui::SameLine();
-			bChanged |= Drag_Ms("주기 최대ms", a.iIntervalMaxMs, fFont * 4.f);
+			// 언제 나오나 : 분류를 하나라도 고르면 "그 분류 패턴이 시작될 때 확률로", 아니면 주기
+			ImGui::TextUnformatted("패턴 연동");
+			for (const Shared::ENUM_NAME<Shared::PATTERN_CATEGORY>& tCat : Shared::PATTERN_CATEGORY_NAMES)
+			{
+				ImGui::SameLine();
+				auto iter = std::find(a.vecOnPatternCategories.begin(), a.vecOnPatternCategories.end(), tCat.eValue);
+				bool bOn = iter != a.vecOnPatternCategories.end();
+				if (ImGui::Checkbox(tCat.pName, &bOn))
+				{
+					if (bOn)	a.vecOnPatternCategories.push_back(tCat.eValue);
+					else		a.vecOnPatternCategories.erase(iter);
+					bChanged = true;
+				}
+			}
+			ImGui::SetItemTooltip("고르면 그 분류의 패턴이 시작될 때 확률로 한 무더기 (첫 지연 뒤). 하나도 안 고르면 주기로");
+			const bool bOnPattern = !a.vecOnPatternCategories.empty();
+			if (bOnPattern)
+			{
+				ImGui::SameLine();
+				ImGui::SetNextItemWidth(fFont * 4.f);
+				bChanged |= ImGui::SliderFloat("확률", &a.fChance, 0.f, 1.f, "%.2f");
+			}
+			bChanged |= Drag_Ms(bOnPattern ? "패턴 시작 뒤ms" : "첫 지연ms", a.iFirstDelayMs, fFont * 4.f);
+			if (!bOnPattern)
+			{
+				ImGui::SameLine();
+				bChanged |= Drag_Ms("주기 최소ms", a.iIntervalMinMs, fFont * 4.f);
+				ImGui::SameLine();
+				bChanged |= Drag_Ms("주기 최대ms", a.iIntervalMaxMs, fFont * 4.f);
+			}
 			ImGui::SameLine();
 			bChanged |= Drag_Count("한 번에", a.iCount, fFont * 3.f);
 			ImGui::SameLine();

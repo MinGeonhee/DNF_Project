@@ -12,6 +12,8 @@ public:
 
 	// bActive = 보스가 전투 중. 아니면(그로기·사망) 새로 만들지 않고 결과만 받는다
 	virtual void Step(BOSS_CONTEXT& tCtx, bool bActive) = 0;
+	// 이번 Step 에 패턴이 시작됨 (CBoss 가 상태 Step 뒤, 기믹 Step 전에 알림)
+	virtual void On_PatternStarted(BOSS_CONTEXT& tCtx, const std::string& strPatternId) {}
 };
 
 // 피우: 주기 HP 흡수 → 구슬 → 놓친 구슬 게이지 → 둔화·연타
@@ -44,15 +46,20 @@ private:
 class CAmbientSpawner final : public IBossGimmick
 {
 public:
-	CAmbientSpawner(const AMBIENT_SPAWN_DATA& tData, uint32_t iTickMs);
+	// vecEntries : 패턴 ID → 분류 (패턴 연동 모드에서 시작한 패턴의 분류를 찾음)
+	CAmbientSpawner(const AMBIENT_SPAWN_DATA& tData, uint32_t iTickMs, const std::vector<PATTERN_ENTRY>& vecEntries);
 
 	void Step(BOSS_CONTEXT& tCtx, bool bActive) override;
+	void On_PatternStarted(BOSS_CONTEXT& tCtx, const std::string& strPatternId) override;
 
 private:
 	uint32_t	Pick_IntervalTicks(BOSS_CONTEXT& tCtx) const;
 
 private:
+	void		Push_Burst(uint32_t iStartTick, BOSS_CONTEXT& tCtx);
+
 	AMBIENT_SPAWN_DATA			m_tData;
+	std::vector<PATTERN_ENTRY>	m_vecEntries;
 	uint32_t					m_iTickMs{ 0 };
 	std::optional<uint32_t>		m_iNextTick;		// 다음 한 무더기 시작 틱 (첫 활성 Step에서 정함)
 	std::vector<std::pair<uint32_t, uint32_t>>	m_vecPending;	// (생성 틱, 무더기 안 번호)

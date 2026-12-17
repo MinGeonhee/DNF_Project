@@ -107,16 +107,33 @@ std::optional<BOSS_FILE> Load_BossFile(const std::filesystem::path& Path, std::s
 				AMBIENT_SPAWN_DATA a{};
 				a.tSpawn			= Read_SpawnJson(j.at("spawn"));
 				a.iFirstDelayMs		= j.value("firstDelayMs", 0u);
-				const JSON& tInterval = j.at("intervalMs");
-				a.iIntervalMinMs	= tInterval.is_array() ? tInterval.at(0).get<uint32_t>() : tInterval.get<uint32_t>();
-				a.iIntervalMaxMs	= tInterval.is_array() ? tInterval.at(1).get<uint32_t>() : a.iIntervalMinMs;
+				// 패턴 연동 : "onPattern": { "categories": [...], "chance": 0.4 }. 없으면 주기 모드 (intervalMs 필수)
+				if (j.contains("onPattern"))
+				{
+					const JSON& o = j.at("onPattern");
+					for (const JSON& c : o.at("categories"))
+					{
+						const std::optional<PATTERN_CATEGORY> optCat = Enum_From_Name(PATTERN_CATEGORY_NAMES, c.get<std::string>());
+						if (!optCat)
+							throw DATA_ERROR{ "ambient onPattern unknown category. value: " + c.get<std::string>() };
+						a.vecOnPatternCategories.push_back(*optCat);
+					}
+					a.fChance = o.value("chance", 1.f);
+				}
+				if (a.vecOnPatternCategories.empty())
+				{
+					const JSON& tInterval = j.at("intervalMs");
+					a.iIntervalMinMs	= tInterval.is_array() ? tInterval.at(0).get<uint32_t>() : tInterval.get<uint32_t>();
+					a.iIntervalMaxMs	= tInterval.is_array() ? tInterval.at(1).get<uint32_t>() : a.iIntervalMinMs;
+				}
 				a.iCount			= j.value("count", 1u);
 				const JSON tStep	= j.value("stepMs", JSON(0u));
 				a.iStepMs			= tStep.is_array() ? tStep.at(0).get<uint32_t>() : tStep.get<uint32_t>();
 				a.iStepMaxMs		= tStep.is_array() ? tStep.at(1).get<uint32_t>() : 0u;
 				a.vSourceStep		= Get_Vec2(j, "sourceStep");
 				a.vecSourceHeights	= j.value("sourceHeights", std::vector<float>{});
-				if (a.iIntervalMinMs == 0 || a.iIntervalMaxMs < a.iIntervalMinMs || a.iCount == 0)
+				if ((a.vecOnPatternCategories.empty() && (a.iIntervalMinMs == 0 || a.iIntervalMaxMs < a.iIntervalMinMs)) || a.iCount == 0
+					|| a.fChance < 0.f || a.fChance > 1.f)
 					throw DATA_ERROR{ "ambient interval/count invalid. preset: " + a.tSpawn.strPresetId };
 				t.vecAmbientSpawns.push_back(std::move(a));
 			}
@@ -266,8 +283,17 @@ bool Save_BossFile(const std::filesystem::path& Path, const BOSS_FILE& t, std::s
 			Write_SpawnJson(tSpawn, a.tSpawn);
 			j["spawn"] = tSpawn;
 			j["firstDelayMs"] = a.iFirstDelayMs;
-			if (a.iIntervalMaxMs > a.iIntervalMinMs)	j["intervalMs"] = ORDERED_JSON::array({ a.iIntervalMinMs, a.iIntervalMaxMs });
-			else									j["intervalMs"] = a.iIntervalMinMs;
+			if (!a.vecOnPatternCategories.empty())
+			{
+				ORDERED_JSON o;
+				o["categories"] = ORDERED_JSON::array();
+				for (PATTERN_CATEGORY e : a.vecOnPatternCategories)
+					o["categories"].push_back(Enum_To_Name(PATTERN_CATEGORY_NAMES, e));
+				o["chance"] = a.fChance;
+				j["onPattern"] = o;
+			}
+			else if (a.iIntervalMaxMs > a.iIntervalMinMs)	j["intervalMs"] = ORDERED_JSON::array({ a.iIntervalMinMs, a.iIntervalMaxMs });
+			else											j["intervalMs"] = a.iIntervalMinMs;
 			j["count"] = a.iCount;
 			if (a.iStepMaxMs > a.iStepMs)	j["stepMs"] = ORDERED_JSON::array({ a.iStepMs, a.iStepMaxMs });
 			else							j["stepMs"] = a.iStepMs;

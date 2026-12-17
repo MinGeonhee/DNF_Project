@@ -167,13 +167,14 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 	}
 	for (const AMBIENT_SPAWN_DATA& tAmbient : tData.vecAmbientSpawns)
 	{
-		if (pHazards == nullptr || pHazards->Find(tAmbient.tSpawn.strPresetId) == nullptr || tAmbient.iIntervalMinMs == 0 || tAmbient.iCount == 0)
+		const bool isPeriodic = tAmbient.vecOnPatternCategories.empty();
+		if (pHazards == nullptr || pHazards->Find(tAmbient.tSpawn.strPresetId) == nullptr || (isPeriodic && tAmbient.iIntervalMinMs == 0) || tAmbient.iCount == 0)
 		{
 			if (pOutError)
 				*pOutError = "CBoss::Create Failed, ambient spawn invalid. boss id: " + tData.strId + " // preset: " + tAmbient.tSpawn.strPresetId;
 			return nullptr;
 		}
-		pBoss->m_vecGimmicks.push_back(std::make_unique<CAmbientSpawner>(tAmbient, iTickMs));
+		pBoss->m_vecGimmicks.push_back(std::make_unique<CAmbientSpawner>(tAmbient, iTickMs, tData.vecEntries));
 	}
 
 	// 상태 목록
@@ -199,7 +200,14 @@ void CBoss::Step(const BOSS_STEP_INPUT& tInput, std::mt19937& Rng, std::vector<R
 	if (m_StateMachine.Get_Current().has_value() == false)
 		m_StateMachine.Start(BOSS_STATE::Combat, context);
 
+	const size_t iEventsBefore = vecOutEvents.size();
 	m_StateMachine.Step(context);
+
+	// 이번 Step 에 시작한 패턴을 기믹에 알림 (패턴 연동 장판 등)
+	for (size_t i = iEventsBefore; i < vecOutEvents.size(); ++i)
+		if (const PATTERN_STARTED_EVENT* pStarted = std::get_if<PATTERN_STARTED_EVENT>(&vecOutEvents[i]))
+			for (const std::unique_ptr<IBossGimmick>& pGimmick : m_vecGimmicks)
+				pGimmick->On_PatternStarted(context, pStarted->strPatternID);
 
 	// 기믹은 패턴과 별개로 돈다. 그로기·사망 중에는 결과만 받는다
 	const bool bCombat = (m_StateMachine.Get_Current() == BOSS_STATE::Combat);

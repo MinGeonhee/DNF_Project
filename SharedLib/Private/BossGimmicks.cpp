@@ -106,10 +106,41 @@ VEC2 CPainGimmick::Pick_Landing(BOSS_CONTEXT& tCtx, VEC2 vPlayerPos)
 	return vPlayerPos;
 }
 
-CAmbientSpawner::CAmbientSpawner(const AMBIENT_SPAWN_DATA& tData, uint32_t iTickMs)
+CAmbientSpawner::CAmbientSpawner(const AMBIENT_SPAWN_DATA& tData, uint32_t iTickMs, const std::vector<PATTERN_ENTRY>& vecEntries)
 	: m_tData(tData)
+	, m_vecEntries(vecEntries)
 	, m_iTickMs(iTickMs)
 {
+}
+
+void CAmbientSpawner::On_PatternStarted(BOSS_CONTEXT& tCtx, const std::string& strPatternId)
+{
+	if (m_tData.vecOnPatternCategories.empty())
+		return;		// 주기 모드
+	const auto iter = std::find_if(m_vecEntries.begin(), m_vecEntries.end(), [&](const PATTERN_ENTRY& e) { return e.strPatternID == strPatternId; });
+	if (iter == m_vecEntries.end())
+		return;
+	const auto& vecCats = m_tData.vecOnPatternCategories;
+	if (std::find(vecCats.begin(), vecCats.end(), iter->eCategory) == vecCats.end())
+		return;
+	// 확률 : 방의 난수 (서버·툴이 같은 시드면 같음)
+	if (std::uniform_real_distribution<float>(0.f, 1.f)(tCtx.Rng) >= m_tData.fChance)
+		return;
+	Push_Burst(tCtx.Input.iTick + Ms_To_Ticks(m_tData.iFirstDelayMs, m_iTickMs), tCtx);
+}
+
+void CAmbientSpawner::Push_Burst(uint32_t iStartTick, BOSS_CONTEXT& tCtx)
+{
+	// 무더기 안 간격 : 최대가 있으면 하나씩 [iStepMs, iStepMaxMs] 무작위로 쌓음
+	uint32_t iOffsetMs = 0;
+	for (uint32_t i = 0; i < m_tData.iCount; ++i)
+	{
+		if (i > 0)
+			iOffsetMs += m_tData.iStepMaxMs > m_tData.iStepMs
+				? std::uniform_int_distribution<uint32_t>(m_tData.iStepMs, m_tData.iStepMaxMs)(tCtx.Rng)
+				: m_tData.iStepMs;
+		m_vecPending.push_back({ iStartTick + Ms_To_Ticks(iOffsetMs, m_iTickMs), i });
+	}
 }
 
 uint32_t CAmbientSpawner::Pick_IntervalTicks(BOSS_CONTEXT& tCtx) const
@@ -128,22 +159,17 @@ void CAmbientSpawner::Step(BOSS_CONTEXT& tCtx, bool bActive)
 		return;
 	}
 
-	if (m_iNextTick.has_value() == false)
-		m_iNextTick = tCtx.Input.iTick + Ms_To_Ticks(m_tData.iFirstDelayMs, m_iTickMs);
-
-	if (tCtx.Input.iTick >= *m_iNextTick)
+	// 주기 모드 (패턴 연동 모드는 On_PatternStarted 가 무더기를 넣음)
+	if (m_tData.vecOnPatternCategories.empty())
 	{
-		// 무더기 안 간격 : 최대가 있으면 하나씩 [iStepMs, iStepMaxMs] 무작위로 쌓음
-		uint32_t iOffsetMs = 0;
-		for (uint32_t i = 0; i < m_tData.iCount; ++i)
+		if (m_iNextTick.has_value() == false)
+			m_iNextTick = tCtx.Input.iTick + Ms_To_Ticks(m_tData.iFirstDelayMs, m_iTickMs);
+
+		if (tCtx.Input.iTick >= *m_iNextTick)
 		{
-			if (i > 0)
-				iOffsetMs += m_tData.iStepMaxMs > m_tData.iStepMs
-					? std::uniform_int_distribution<uint32_t>(m_tData.iStepMs, m_tData.iStepMaxMs)(tCtx.Rng)
-					: m_tData.iStepMs;
-			m_vecPending.push_back({ tCtx.Input.iTick + Ms_To_Ticks(iOffsetMs, m_iTickMs), i });
+			Push_Burst(tCtx.Input.iTick, tCtx);
+			m_iNextTick = tCtx.Input.iTick + Pick_IntervalTicks(tCtx);
 		}
-		m_iNextTick = tCtx.Input.iTick + Pick_IntervalTicks(tCtx);
 	}
 
 	// 이번 틱에 생길 것
