@@ -441,18 +441,20 @@ void CPiuArena::Ready_PiuVisual()
 		if (tKind.tAdd.pSheet)		tKind.iFrameCnt = (std::max)(tKind.iFrameCnt, tKind.tAdd.pSheet->Get_FrameCnt());
 
 		/* 바닥에서 솟는 그림 : 캔버스 가운데(Packer 피벗)가 아니라 모든 프레임의 그림 아래 끝을 바닥 점에 */
+		/* 일반·더하기 그림은 같은 캔버스라 둘을 합친 아래 끝 하나를 씀 (따로 맞추면 두 그림이 몇 픽셀 어긋남) */
 		if (tDesc.ePivot == Shared::EFFECT_PIVOT::Bottom)
 		{
-			for (SPRITE_SET* pSet : { &tKind.tNormal, &tKind.tAdd })
+			float fBottom = 0.f;
+			for (const SPRITE_SET* pSet : { &tKind.tNormal, &tKind.tAdd })
 			{
 				if (nullptr == pSet->pSheet) continue;
-				float fBottom = 0.f;
 				for (uint32 i = 0; i < pSet->pSheet->Get_FrameCnt(); ++i)
 					if (const SPRITE_FRAME* pFrame = pSet->pSheet->Get_Frame(i))
 						fBottom = (std::max)(fBottom, pFrame->vOffset.y + pFrame->vSize.y);
-				if (fBottom > 0.f)
-					pSet->vPivot.y = fBottom;
 			}
+			for (SPRITE_SET* pSet : { &tKind.tNormal, &tKind.tAdd })
+				if (nullptr != pSet->pSheet && fBottom > 0.f)
+					pSet->vPivot.y = fBottom;
 		}
 		/* 한쪽으로 뻗는 줄기 : 모든 프레임 그림의 왼쪽 끝 · 세로 가운데를 점에 (돌리기·늘리기 기준이 뻗기 시작하는 끝) */
 		if (tDesc.ePivot == Shared::EFFECT_PIVOT::Left)
@@ -772,8 +774,16 @@ HRESULT CPiuArena::Draw_Effect(const EFFECT_VIEW& tEffect, const Float2& vEngine
 	const float			fStretch = (tEffect.tArgs.fLength > 0.f && tKind.fSpanLength > 0.f) ? tEffect.tArgs.fLength / (tKind.fSpanLength * fScale) : 1.f;
 	const float			fA		= fAlpha * tEffect.fAlpha;
 	if (fA <= 0.f) return S_OK;
-	if (FAILED(Draw_Sprite(tKind.tNormal, iFrame, vPos, fZ, tEffect.isFlip, fA, "Sprite", fScale, fRot, fStretch)))			return E_FAIL;
-	return Draw_Sprite(tKind.tAdd, iFrame, vPos, fZ - 0.01f, tEffect.isFlip, fA, "Sprite", fScale, fRot, fStretch);
+	/* 일반·더하기 그림의 프레임 수가 다를 수 있음 (tentacle_loop : 일반 1장 + 더하기 16장). 이펙트 프레임 수는 긴 쪽이라
+	   짧은 그림에 없는 프레임을 그대로 넘기면 그 그림이 빠져 깜빡임 : 짧은 쪽은 반복이면 자기 길이로 돌고, 아니면 끝 프레임에 멈춤 */
+	auto Frame_Of = [&](const SPRITE_SET& tSet) -> uint32
+	{
+		const uint32 iCnt = tSet.pSheet ? tSet.pSheet->Get_FrameCnt() : 0;
+		if (0 == iCnt || iFrame < iCnt) return iFrame;
+		return tKind.pDesc->isLoop ? iFrame % iCnt : iCnt - 1;
+	};
+	if (FAILED(Draw_Sprite(tKind.tNormal, Frame_Of(tKind.tNormal), vPos, fZ, tEffect.isFlip, fA, "Sprite", fScale, fRot, fStretch)))			return E_FAIL;
+	return Draw_Sprite(tKind.tAdd, Frame_Of(tKind.tAdd), vPos, fZ - 0.01f, tEffect.isFlip, fA, "Sprite", fScale, fRot, fStretch);
 }
 
 const CPiuArena::EFFECT_KIND* CPiuArena::Find_ProjectileEffect(const HAZARD_VIEW& tView) const

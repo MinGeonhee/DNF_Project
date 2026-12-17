@@ -748,7 +748,13 @@ void CEffectTool::Draw_PreviewWindow()
 	auto fnDraw = [&](const PREVIEW_SHEET& tSheet, int32 iFrame, const PREVIEW_INSTANCE& tInstance, bool bAdditive)
 	{
 		TOOL_SPRITE_DRAW tDraw;
-		if (!tSheet.pSet || !tSheet.pSet->Is_Loaded() || !tSheet.pSet->Build_DrawCmd(iFrame, 0.f, 0.f, tInstance.bFlip, tDraw))
+		if (!tSheet.pSet || !tSheet.pSet->Is_Loaded())
+			return;
+		// 일반·더하기 그림의 프레임 수가 다르면 (예: 일반 1장 + 더하기 16장) 짧은 쪽은 반복이면 자기 길이로 돌고 아니면 끝 프레임에 멈춤 (클라와 같은 규칙)
+		const int32 iSheetCnt = tSheet.pSet->Get_FrameCount();
+		if (iSheetCnt > 0 && iFrame >= iSheetCnt)
+			iFrame = tInstance.pDesc->isLoop ? iFrame % iSheetCnt : iSheetCnt - 1;
+		if (!tSheet.pSet->Build_DrawCmd(iFrame, 0.f, 0.f, tInstance.bFlip, tDraw))
 			return;
 		const float fScale = tInstance.pDesc->fScale * tInstance.fScale * m_fZoom;
 		// 1x1 사각형의 네 모서리 (위쪽 정점 y = +0.5 가 v0. CToolSpriteRenderer 와 같은 규칙)
@@ -853,15 +859,16 @@ CEffectTool::PREVIEW_EFFECT& CEffectTool::Get_PreviewEffect(const Shared::EFFECT
 
 	// 피벗 기준 Bottom : 그림마다 모든 프레임 아래 끝을 바닥 점에, Left : 왼쪽 끝·세로 가운데를 점에 (클라 CPiuArena::Ready_PiuVisual 과 같은 규칙)
 	tEffect.iFrameCnt = 0;
+	const float fBottomY = (std::max)(tEffect.tNormal.fBottomY, tEffect.tAdd.fBottomY);	// 일반·더하기를 합친 아래 끝 (클라와 같음)
 	for (PREVIEW_SHEET* pSheet : { &tEffect.tNormal, &tEffect.tAdd })
 	{
 		if (nullptr == pSheet->pSet || !pSheet->pSet->Is_Loaded()) continue;
-		const bool bBottom	= tDesc.ePivot == Shared::EFFECT_PIVOT::Bottom && pSheet->fBottomY > 0.f;
+		const bool bBottom	= tDesc.ePivot == Shared::EFFECT_PIVOT::Bottom && fBottomY > 0.f;
 		const bool bLeft	= tDesc.ePivot == Shared::EFFECT_PIVOT::Left && pSheet->bHasBounds;
 		if (bLeft)
 			pSheet->pSet->Set_PivotOffset(static_cast<int32_t>(pSheet->fLeftX) - pSheet->pSet->Get_FilePivotX(), static_cast<int32_t>(pSheet->fMidY) - pSheet->pSet->Get_FilePivotY());
 		else
-			pSheet->pSet->Set_PivotOffset(0, bBottom ? static_cast<int32_t>(pSheet->fBottomY) - pSheet->pSet->Get_FilePivotY() : 0);
+			pSheet->pSet->Set_PivotOffset(0, bBottom ? static_cast<int32_t>(fBottomY) - pSheet->pSet->Get_FilePivotY() : 0);
 		tEffect.iFrameCnt = (std::max)(tEffect.iFrameCnt, pSheet->pSet->Get_FrameCount());
 	}
 	return tEffect;
