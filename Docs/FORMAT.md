@@ -1,16 +1,17 @@
-# 애니메이션 데이터 형식 (v2)
+# 애니메이션 데이터 형식
 
-엔진, 툴, 서버가 읽는 형식은 이 문서의 세 가지뿐이다. Rabi 같은 외부 툴의 출력은 패커만 읽는다.
+클라와 툴이 읽는 형식은 아래 네 가지다. 원작 NPK는 툴의 Packer 탭만 읽는다.
 
-```
-[Rabi 출력] sheet.png + sheet_layout.txt  또는  frame_*.png + trim_offsets.txt
-      │  (패커만 읽음)
-      ▼
-[AnimPacker] ──► <이름>_0.png, <이름>_1.png ...  +  <이름>.sprite.json
-                         ▲ anim.json 을 넘기면 동작별로 한 줄씩 배치
-      ▼
-[엔진/툴] sprite.json + anim.json + character.json 만 읽음
-```
+| 절 | 파일 | 내용 | 만드는 곳 | 읽고 쓰는 코드 |
+|---|---|---|---|---|
+| 1 | `<이름>.sprite.json` | IMG 하나의 시트 정보 | Packer 탭 | 쓰기 `CSpritePacker`, 읽기 클라 `CLoader`와 툴 `CAnimSpriteSet` (각자 구현) |
+| 3 | `<캐릭터>.character.json` | 아바타 레이어, 피벗 | Character 탭 | 엔진 `CCharacterFile` |
+| 4 | `<이름>.clip.json` | Clip (프레임 나열) | Animation 탭 | 엔진 `CClipFile` |
+| 5 | `<이름>.action.json` | Action (재생 속도) | Animation 탭 | 엔진 `CActionFile` |
+
+2절 anim.json은 쓰지 않는다 (4, 5절로 대체). 맵 파일(`.map.json`)은 서버도 읽으므로 `Shared/SHARED.md` 5절에 있다.
+
+파일 자리: `Data/Character/<이름>.character.json`, `Data/Clip/<이름>.clip.json`, `Data/Action/<이름>.action.json`.
 
 ## 1. `<이름>.sprite.json` — IMG 하나 (패커가 생성)
 
@@ -33,7 +34,7 @@
 |---|---|
 | `canvas` | 원작 캔버스 크기. 모든 파츠가 같은 캔버스를 쓴다 |
 | `pivot` | 캔버스 안에서 캐릭터 발밑 위치. 그릴 때 이 점이 캐릭터 위치에 온다 |
-| `sheets` | 시트 PNG 파일 이름. 번호순 (`<이름>_0.png`, `<이름>_1.png` ...) |
+| `sheets` | 시트 PNG 파일 이름. 번호순 (`<이름>_0.png`, `<이름>_1.png` ...). 클라와 툴은 첫 이름이 `_0.png`로 끝나야 읽는다. Packer의 "개별 PNG로 내보내기" 결과(`<이름>/frame_000.png`)는 읽지 못한다 |
 | `sheetSizes` | 각 시트의 픽셀 크기 `[w, h]`. `src`를 UV로 바꿀 때 쓴다 (PNG를 열지 않아도 됨). 없는 옛 파일은 다시 패킹한다 |
 | `frames[i]` | **원작 프레임 번호 i** 의 정보. 빈 프레임은 `null` |
 | `src` | 시트 안 영역 `[x, y, w, h]` |
@@ -46,7 +47,11 @@ dstX = flip ? posX - (origin.x - pivot.x) - w : posX + (origin.x - pivot.x)
 dstY = (posY - posZ) + (origin.y - pivot.y)        // y: 깊이, z: 높이
 ```
 
-## 2. `<캐릭터>.anim.json` — 동작 표 (직접 작성, 캐릭터당 1개)
+## 2. `<캐릭터>.anim.json` (쓰지 않음)
+
+> **읽는 코드가 없다.** 2026-12-12에 Clip(4절)과 Action(5절)으로 나눴다. 이유와 결정은 `Work/tool-action.md`.
+> `character.json`의 `anim` 키와 Character 탭의 [anim.json...] 칸은 남아 있지만 경로를 적어 둘 뿐이다.
+> 아래는 이벤트를 action.json에 넣을 때 참고하려고 남긴 옛 형식이다. 이벤트는 지금 어느 파일에도 저장되지 않는다.
 
 파츠(몸체, 상의, 무기 …)는 프레임 구성이 같으므로 이 표 하나를 같이 쓴다.
 
@@ -92,7 +97,7 @@ dstY = (posY - posZ) + (origin.y - pivot.y)        // y: 깊이, z: 높이
 ```
 
 - `frame` = **펼친 목록 안의 순서**(원작 프레임 번호가 아님), `length` = 지속 프레임 수. 같은 원작 프레임을 쓰는 스킬도 판정을 따로 가질 수 있다.
-- 나머지 키는 종류별 값. 런타임은 종류를 몰라도 숫자/문자열로 보관한다 (`AnimEvent::Num("w")`).
+- 나머지 키는 종류별 값. 런타임은 종류를 몰라도 숫자/문자열로 보관한다 (툴 `ANIM_EVENT`의 `mapNums`, `mapStrs`).
 
 | type | 값 | 뜻 |
 |---|---|---|
@@ -104,7 +109,7 @@ dstY = (posY - posZ) + (origin.y - pivot.y)        // y: 깊이, z: 높이
 | `superarmor` | — | 경직 무시 구간 |
 | `move` | vx, vz | 프레임마다 앞/위 이동량(px) |
 
-새 종류는 `tools/AnimEditor/EventTypes.cpp` 표에 한 줄 추가하면 편집기 트랙, 상세 편집에 바로 나온다.
+새 종류는 툴의 `CAnimEventType.cpp` 표에 한 줄 추가하면 편집기 트랙, 상세 편집에 바로 나온다.
 
 ## 3. `<캐릭터>.character.json` — 레이어 구성
 
@@ -128,10 +133,10 @@ dstY = (posY - posZ) + (origin.y - pivot.y)        // y: 깊이, z: 높이
 - 부위는 키 이름으로만 정해진다 (sprite.json 파일 이름과 상관없다). 모르는 키는 읽을 때 건너뛴다. 예전 배열 형식은 읽지 않는다.
 - `pivot` `[x, y]`: 캐릭터 피벗 (캔버스 좌표). 그릴 때 이 점이 캐릭터 위치(Pos)에 온다. 모든 레이어를 자기 sprite.json의 `pivot` 대신 이 값으로 그린다 (파츠마다 다른 피벗으로 패킹돼 있어도 맞는다). 엔진에서는 `CAvatar` 프로토타입이 이 값을 갖고, 그릴 때 레이어마다 `캐릭터 pivot + pivotOffset`을 `CSpriteSheet::Get_FrameWorld`의 `vPivot`으로 넘긴다 (시트의 `vOffset`은 sprite.json `origin` 그대로). 없으면 `[0, 0]` (스킨 등 레이어의 피벗을 받아 오지 않는다. Character 탭에서 맞춘다).
 - `pivotOffset` `[x, y]`: 그 레이어의 피벗 보정 (캔버스 픽셀, y는 아래가 +). 이 레이어만 캐릭터 피벗을 이만큼 옮긴 것으로 본다 (그림은 반대쪽으로 움직인다). 없으면 `[0, 0]`.
-- `anim`은 없으면 빈 문자열.
+- `anim`: 예전 anim.json 경로. 지금은 쓰는 곳이 없다 (2절). 없으면 빈 문자열.
 - 경로는 이 파일이 있는 폴더 기준 상대 경로, 구분자는 `/`.
 
-## 4. `<이름>.clip.json` : 클립 묶음 (툴이 저장, 직접 고쳐도 된다)
+## 4. `<이름>.clip.json` : Clip 묶음 (툴이 저장, 직접 고쳐도 된다)
 
 읽고 쓰는 곳은 엔진 `CClipFile` 한 군데다 (`Load` / `Save`). `Save`는 프레임이 1씩 느는 한 구간이면 `start`, `end`로, 아니면 `frames`로 적고 `frameMs`는 항상 적는다 (`defaultFrameMs`는 적지 않는다). 클라는 읽은 값으로 `CClip`을 만들어 ResourceManager에 올린다 (Tag = 클립 이름).
 
@@ -154,7 +159,7 @@ dstY = (posY - posZ) + (origin.y - pivot.y)        // y: 깊이, z: 높이
 | `loop` | 기본 `false` |
 | `frameMs` | 한 칸의 시간(ms). 없으면 `defaultFrameMs`, 그것도 없으면 100 |
 
-Action은 이 파일에 넣지 않는다 (Clip과 Action은 분리).
+Action은 이 파일에 넣지 않는다 (Clip과 Action은 분리). 반복 시작 칸(`loopFrom`)은 아직 없다.
 
 ## 5. `<이름>.action.json` : Action 묶음 (툴이 저장)
 
@@ -176,4 +181,7 @@ Action은 이 파일에 넣지 않는다 (Clip과 Action은 분리).
 | `speedRate` | 전체 속도 배율. 기본 1, 0보다 커야 한다 |
 | `frameMs` | 칸별 시간(ms). 없으면 Clip의 속도를 쓴다. 개수는 짝지을 Clip의 칸 수와 같아야 한다 (재생할 때 확인) |
 
-Action은 Clip을 모른다. Clip 이름과 Action 이름을 짝짓는 것은 쓰는 쪽(State, 스킬)이다.
+Action은 Clip을 모른다. Clip 이름과 Action 이름을 짝짓는 것은 쓰는 쪽(State, 스킬)이다. 지금은 클라 `PlayerClipTable`(`Get_PlayerClipPlays`)에 적혀 있다.
+
+- 툴만의 규칙: 툴은 Action 이름의 앞부분과 같은 Clip 중 이름이 가장 긴 것에 그 Action을 묶어 보여 준다 (`ik_Idle_Action` → `ik_Idle`). 그래서 Action 이름은 Clip 이름으로 시작해야 한다. 엔진은 이 규칙을 모른다.
+- 이벤트(히트박스, 캔슬 구간 등)는 아직 없다.

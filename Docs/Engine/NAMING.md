@@ -3,7 +3,7 @@
 > 이 문서는 코드를 근거로 쓴다. 코드로 확인하지 못한 내용은 `(확인 필요)` 로 표시한다.
 > 적용 범위: `DNF_Engine`, `DNF_Client`의 클래스 안에 선언된 Desc 구조체
 > 적용 커밋: `545377b` (feat : State 패턴 추가 및 Desc 네이밍 통일)
-> 마지막 검수: 2026-12-09
+> 마지막 검수: 2026-12-18 (1, 3, 6절을 헤더와 대조)
 
 ## 1. 규칙
 
@@ -18,13 +18,15 @@
 선언 형태는 `typedef struct`로 통일해서 두 이름이 모두 쓰이게 한다.
 
 ```cpp
-class CAvatar : public CPartObject
+class ENGINE_DLL CCharacter : public CGameObject
 {
-	using Super = CPartObject;
+	using Super = CGameObject;
 public:
-	typedef struct Clone_Desc : public CPartObject::CLONE_DESC
+	typedef struct Clone_Desc : public GAMEOBJECT_DESC
 	{
-		CHARACTER_AVATAR_TYPE	eAvatarType{ CHARACTER_AVATAR_TYPE::END };
+		CHARACTER_TYPE		eCharacterType{ CHARACTER_TYPE::END };
+		wstring				wstrStateMachineProtoTag{};
+		uint32				iStartState{ 0 };
 	}CLONE_DESC;
 };
 ```
@@ -40,8 +42,8 @@ public:
 | 위치 | 쓰는 형태 | 예 |
 |---|---|---|
 | 자기 클래스의 `.h` / `.cpp` 안 | 이름만 | `CLONE_DESC* pDesc = static_cast<CLONE_DESC*>(pArg);` |
-| 다른 클래스나 파일 | 클래스를 붙임 | `CAvatar::CLONE_DESC tAvatarDesc{};` |
-| 부모 Desc를 상속할 때 | 부모 클래스를 반드시 붙임 | `typedef struct Clone_Desc : public CPartObject::CLONE_DESC` |
+| 다른 클래스나 파일 | 클래스를 붙임 | `CCharacter::CLONE_DESC tCharacterDesc{};` |
+| 부모 Desc를 상속할 때 | 부모 클래스를 반드시 붙임 | `typedef struct Make_Desc : public CState::MAKE_DESC` |
 
 ## 4. 주의
 
@@ -59,9 +61,9 @@ public:
 
 | 종류 | 클래스 |
 |---|---|
-| `Proto_Desc` | `CSpriteAnimation`, `CStateMachine`, `CVIBuffer_Particle`, `CVIBuffer_Particle_Point`, `CVIBuffer_Particle_Rect`, `CCharacter` |
-| `Clone_Desc` | `CSpriteAnimation`, `CStateMachine`, `CContainerObject`, `CPartObject`, `CNavigation`, `CUIComponent`, `CUITransform`, `CUI_Animation`, `CUI_Image`, `CCharacter`, `CAvatar` |
-| `Make_Desc` | `CState`, `CLight`, `CCanvas`, `CBounding`, `CBounding_AABB`, `CBounding_OBB`, `CBounding_Sphere`, `CUIObject`, `CUI_Quad`, `CUI_Text`, `CCameraObjectBase`, `CDefaultCameraObject`, `CUICameraObject` |
+| `Proto_Desc` | `CSpriteAnimation`, `CStateMachine`, `CVIBuffer_Particle`, `CVIBuffer_Particle_Point`, `CVIBuffer_Particle_Rect`, `CCharacter`, `CAvatar`, `CSpriteSheet`(리소스라 `Initialize`가 받는다) |
+| `Clone_Desc` | `CSpriteAnimation`, `CStateMachine`, `CContainerObject`, `CPartObject`, `CNavigation`, `CUIComponent`, `CUITransform`, `CUI_Animation`, `CUI_Image`, `CCharacter` |
+| `Make_Desc` | `CState`, `CCharacterState`, `CLight`, `CCanvas`, `CBounding`, `CBounding_AABB`, `CBounding_OBB`, `CBounding_Sphere`, `CUIObject`, `CUI_Quad`, `CUI_Text`, `CCameraObjectBase`, `CDefaultCameraObject`, `CUICameraObject` |
 
 Desc 상속 관계:
 
@@ -72,9 +74,8 @@ Desc 상속 관계:
 | `CUI_Quad / CUI_Text::MAKE_DESC` | `CUIObject::MAKE_DESC` (← `CUITransform::CLONE_DESC`) |
 | `CUI_Animation / CUI_Image::CLONE_DESC` | `CUIComponent::CLONE_DESC` |
 | `CVIBuffer_Particle_Point / _Rect::PROTO_DESC` | `CVIBuffer_Particle::PROTO_DESC` |
-| `CContainerObject / CPartObject::CLONE_DESC` | 전역 `GAMEOBJECT_DESC` |
-| `CCharacter::CLONE_DESC` | `CContainerObject::CLONE_DESC` |
-| `CAvatar::CLONE_DESC` | `CPartObject::CLONE_DESC` |
+| `CContainerObject / CPartObject / CCharacter::CLONE_DESC` | 전역 `GAMEOBJECT_DESC` |
+| `CCharacterState::MAKE_DESC` | `CState::MAKE_DESC` |
 
 ## 7. 옛 이름으로 된 코드를 만났을 때
 

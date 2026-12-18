@@ -6,6 +6,7 @@
 - 현재 상태: **반영 완료 (2026-12-12).** 아래 "고칠 곳" 표대로 `CAnimSpriteSet` 한 쌍을 고쳤고 Debug, Release 빌드가 통과한다. 화면 확인은 남았다. 고치기 전의 오류는 아래 두 줄이었다.
   - `CAnimSpriteSet.cpp(206)`: `'Set_PivotOffset': 'Engine::CSpriteSheet'의 멤버가 아닙니다`
   - `CAnimSpriteSet.cpp(225)`: `'Get_FrameWorld': 함수는 2개의 인수를 사용하지 않습니다`
+- 2026-12-18 `done/`으로 옮김. 코드는 커밋 `2716eee`에 반영됨. 아래 확인 목록은 아직 사용자 확인 전이다.
 - 관련 문서: `Docs/FORMAT.md` 3절 (`pivot`, `pivotOffset`)
 
 ## 고칠 곳 (최소, 동작은 지금과 같음)

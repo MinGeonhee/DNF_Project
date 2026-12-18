@@ -3,7 +3,7 @@
 > 이 문서는 코드를 근거로 쓴다. 코드로 확인하지 못한 내용은 `(확인 필요)` 로 표시한다.
 > State 구조를 바꾸는 작업은 같은 작업 안에서 이 문서도 고친다.
 > 근거 파일: `DNF_Engine/Public/CState.h`, `CStateMachine.h`, `DNF_Engine/Private/CState.cpp`, `CStateMachine.cpp`
-> 마지막 검수: 2026-12-10
+> 마지막 검수: 2026-12-10 (6절은 2026-12-18)
 
 ## 1. 한눈에 보기
 
@@ -157,12 +157,22 @@ Process_Change_State_Request()
 
 ## 6. 쓰는 법
 
-현재 코드에는 구체 State와 머신 프로토타입 등록이 아직 없다. 아래는 지금 인터페이스 기준의 사용 순서이고, 클래스 이름과 프로토타입 키는 예시다.
+실제 코드는 Client의 플레이어 State다. 부모는 `CPlayerState`(`CCharacterState` 상속, 키 입력과 공통 수치)이고, 만들고 등록하는 곳은 `CLoader::Loading_Title`이다. State마다 쓰는 (Clip, Action) 짝은 `PlayerClipTable` 한곳에 있고, 원격 플레이어(`CRemotePlayer`)도 같은 표를 쓴다.
 
-1. 상태 키 enum을 Client에 만든다.
+| State | 하는 일 | 넘기는 Clip 순서 |
+|---|---|---|
+| `CPlayerState_Idle` | 대기. 방향키로 Walk, 좌우 키를 짧게 두 번 누르면 Run | 0 = 기본 대기, 1 이후 = 가끔 섞이는 대기 동작 |
+| `CPlayerState_Walk` | 걷기. 키를 떼면 Idle | 0 = 걷기 |
+| `CPlayerState_Run` | 달리기. 좌우 키를 떼면 Idle | 0 = 달리기 |
+| `CPlayerState_Jump` | 점프. 공중에서만 방향키로 움직인다 | 0 = 준비, 1 = 상승, 2 = 하강, 3 = 착지 |
+| `CPlayerState_Attack` | 평타. 한 타가 재생되는 동안 X를 누르면 다음 타 | 순서가 곧 타수. 반복하지 않는 Clip이어야 한다 |
+
+아래는 `CState`를 직접 상속하는 가장 작은 예시다 (클래스 이름과 프로토타입 키는 예시). 주인이 `CCharacter`면 `CState` 대신 `CCharacterState`를 상속하고 (3-1절), 4, 5번은 `CCharacter`가 대신 하므로 `CLONE_DESC`에 머신 Tag와 시작 State만 넘긴다.
+
+1. 상태 키를 정한다. 캐릭터는 엔진의 `CHARACTER_STATE`(`Engine_Enum.h`)에 추가한다.
 
 ```cpp
-enum class CHARACTER_STATE { Idle, Walk, END };
+enum class CHARACTER_STATE { Idle, Walk, Run, Jump, Attack, END };
 ```
 
 2. `CState`를 상속해 상태를 만든다. `Clone()`을 구현한다. 그 상태만 쓰는 값(타이머 등)은 멤버 변수로 둔다.

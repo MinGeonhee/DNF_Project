@@ -11,14 +11,14 @@
 |---|---|---|
 | 1 | `CToolObject` 추가 (빌드 통과) | 대기 |
 | 2 | Character 탭이 `CToolObject` 하나를 만들어 들고 있음 (화면 변화 없음) | 대기 |
-| 3 | 엔진 `CAvatar`로 그리기 교체 | 대기, 선행 조건 있음 |
+| 3 | 엔진 `CAvatar`로 그리기 교체 | 대기. 선행 조건 4개 중 3개 반영됨 (아래 표, 2026-12-18 확인) |
 | 4 | 문서 갱신 | 대기 |
 
 단계마다 멈추고 보고한다 (CLAUDE.md 5절).
 
 ## 왜 하는가
 
-- 기존 문제: 같은 일(아바타 레이어를 순서대로 겹쳐 그리기)을 Client와 Tool이 따로 구현하고 있다. Client는 `CAvatar` + `CCharacter::Render`, Tool Character 탭은 `CAnimSpriteSet` 목록 + `CCharacterTool::Render_World`. 게임 쪽 그리기가 바뀌면 Tool 화면이 조용히 달라진다.
+- 기존 문제: 같은 일(아바타 레이어를 순서대로 겹쳐 그리기)을 게임과 Tool이 따로 구현하고 있다. 게임은 엔진 `CAvatar` + `CCharacter::Render`, Tool Character 탭은 `CAnimSpriteSet` 목록 + `CCharacterTool::Render_World`. 게임 쪽 그리기가 바뀌면 Tool 화면이 조용히 달라진다.
 - 바꾸는 방법: Tool이 게임과 같은 컴포넌트를 붙여 쓴다. 그 컴포넌트를 붙일 주인으로 `CToolObject` 하나를 둔다.
 - 개선되는 것: Tool에서 보이는 것이 게임에서 보이는 것과 같다. 탭이 늘어도 객체 클래스가 늘지 않는다.
 
@@ -72,16 +72,16 @@
 
 선행 조건 (엔진, Client. 사용자가 반영하거나 별도 승인):
 
-| 항목 | 내용 |
-|---|---|
-| `CAvatar`를 엔진으로 | 지금 `DNF_Client`에 있다. `ENGINE_DLL` 붙여 엔진 `Public`으로 |
-| `CHARACTER_AVATAR_TYPE`을 엔진으로 | 지금 `ClientEnum.h`에 있고 값이 `Skin`, `Pants`뿐. `Hair`, `Coat` 추가 |
-| 그리기를 컴포넌트로 | 지금 그리는 반복문이 `CCharacter::Render`에 있다. `CAvatar`(또는 그리기 전용 컴포넌트)가 "프레임 번호 + 월드 행렬"을 받아 그리게 한다. 이게 없으면 Tool이 같은 반복문을 또 써야 한다 |
-| 레이어별 피벗 보정 | `CAvatar::LAYER`에 보정 값을 추가하고 `CSpriteSheet::Set_PivotOffset`에 넘긴다. `character.json`의 `pivotOffset`이 들어갈 자리 |
+| 항목 | 상태 | 내용 |
+|---|---|---|
+| `CAvatar`를 엔진으로 | 반영됨 | `DNF_Engine/Public/CAvatar.h` |
+| 부위 enum을 엔진으로 | 반영됨 | `Engine_Enum.h`의 `AVATAR_TYPE` (부위 10개) |
+| 그리기를 컴포넌트로 | **아직** | 지금 그리는 반복문이 `CCharacter::Render`에 있다. `CAvatar`(또는 그리기 전용 컴포넌트)가 "프레임 번호 + 월드 행렬"을 받아 그리게 한다. 이게 없으면 Tool이 같은 반복문을 또 써야 한다 |
+| 레이어별 피벗 보정 | 반영됨 | `CAvatarParts`가 보정 값을 갖고, 그릴 때 `CSpriteSheet::Get_FrameWorld`의 `vPivot`으로 넘긴다 |
 
 Tool 쪽 작업:
 
-- `character.json`의 `type`은 문자열, 엔진은 enum이다. 문자열 ↔ enum 변환 표가 한 곳 필요하다 (엔진에 두면 Client도 쓴다).
+- 부위 이름 ↔ enum 변환은 엔진 `EnumUtils::AVATAR_TYPE_String_To_Enum`, `AVATAR_TYPE_Enum_To_String`을 쓴다.
 - 시트 원형 이름: `sprite.json` 파일 이름을 그대로 키로 쓴다 (`ik_pants0000a`). 리소스 키는 전역이라 `Tool_Character_` 접두사를 붙인다.
 - Tool 화면은 백버퍼를 텍스처로 복사해 보여 준다 (TOOL.md 5절). 엔진 컴포넌트가 엔진 셰이더로 그려도 Scene 창에 나온다. 다만 지금 Character 탭은 `CToolSpriteRenderer`의 확대, 이동(`Begin(오프셋, 줌)`)을 쓰고 있어, 엔진 쪽 그리기에 같은 뷰 변환을 어떻게 줄지 정해야 한다 (미결 질문 1).
 
@@ -111,5 +111,5 @@ Tool 쪽 작업:
 ## 결정 기록
 
 - 2026-12-10: Tool 객체는 `CToolObject` 하나 + 컴포넌트 조합으로 간다. 탭별 객체를 상속으로 늘리지 않는다. 탭 고유 동작이 필요한 객체가 생기면 그때 `CToolObject`를 상속한다.
-- 2026-12-10: `CCharacter`는 Client에 둔다 (플레이 전용 필드: 직업, 렌더 그룹, 콜라이더). 엔진으로 올리는 것은 `CAvatar`와 `CHARACTER_AVATAR_TYPE`.
+- 2026-12-10: `CCharacter`는 Client에 둔다 (플레이 전용 필드: 직업, 렌더 그룹, 콜라이더). 엔진으로 올리는 것은 `CAvatar`와 `CHARACTER_AVATAR_TYPE`. → 2026-12-11 커밋 `621dd3c`에서 `CCharacter`도 엔진으로 올라가 이 결정은 지난 것이다. 3단계를 시작하기 전에 `CToolObject`가 여전히 필요한지 다시 본다 (Tool이 `CCharacter`를 직접 쓸 수 있는지 확인 필요).
 - 2026-12-10: DNF_Engine은 던파 전용 엔진으로 본다. 올리는 기준은 "Tool도 필요한가".

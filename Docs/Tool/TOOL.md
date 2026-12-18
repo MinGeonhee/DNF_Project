@@ -5,10 +5,12 @@ DNF_Tool 안의 **모든 툴**(애니메이션, 이펙트, 맵 …)이 지키는
 
 | 문서 | 내용 |
 |---|---|
-| `Docs/Tool/TOOL_USAGE.md` | **사용법** (Rabi → Packer → Animation, 탭별 조작, 지금의 한계) |
+| `Docs/Tool/TOOL_USAGE.md` | **사용법** (Packer → Character → Animation, 탭별 조작, 지금의 한계) |
 | `Docs/Tool/Anim/ANIM_TOOL.md` | 애니메이션 툴 사양 (AnimCore 경계, 이벤트, 데이터, 좌표). 11절 = 현재 상태, 남은 작업 |
-| `Docs/Tool/Packer/PACKER_TOOL.md` | Packer 툴 사양 (Rabi 출력 → sprite.json). 6절 = 남은 작업 |
-| `Docs/Tool/Effect/`, `Docs/Tool/Map/` | 툴 작업을 시작할 때 같은 형식으로 만든다 |
+| `Docs/Tool/Packer/PACKER_TOOL.md` | Packer 툴 사양 (원작 NPK → sprite.json). 6절 = 남은 작업 |
+| `Docs/Tool/Simulation/SIMULATION_TOOL.md` | Simulation 툴 사양. 3절 = 현재 상태, 남은 작업 |
+| `Docs/Work/tool-map.md` | Map 툴 (사양 문서는 아직 없다. 작업이 끝나면 `Docs/Tool/Map/`에 만든다) |
+| `Docs/Tool/Effect/` | 툴 작업을 시작할 때 같은 형식으로 만든다 |
 
 ## 1. 기본 방침
 
@@ -35,7 +37,8 @@ DNF_Tool 안의 **모든 툴**(애니메이션, 이펙트, 맵 …)이 지키는
 │   CToolSpriteRenderer  2D 그리기 (그리기 명령 하나 → 엔진 셰이더, 사각형 버퍼). 지금은 Anim 툴 소유, 두 번째 툴이 쓰면 셸 소유로
 │   CEditHistory    Undo/Redo (툴 종류와 무관)
 ├ 02. Object      엔진 기반 툴 오브젝트 (CGameObject 상속)
-├ 1x. <툴>        툴별 코드 (예: 10. Anim, 11. Effect, 12. Map, 13. Packer). 번호 하나 = 툴 하나
+├ 1x. <툴>        툴별 코드 (예: 10. Anim, 11. Effect, 12. Map, 14. Simulation, 15. Character). 번호 하나 = 툴 하나.
+│                 지금 13. Packer는 10. Anim 아래에 있다. 14. Npk는 툴이 아니라 가져온 NPK 해석 코드
 │   00. Core        엔진을 모르는 코어 (나중에 엔진으로 옮김. 예: AnimCore)
 │   01. Tool        툴 UI, 문서 (툴 전용. 예: CAnimTool, CAnimDocument)
 └ 98. pch
@@ -90,7 +93,7 @@ ImGui는 즉시 모드다. 화면 요소를 객체로 들고 있지 않는다.
 
 - 방식: 엔진이 백버퍼에 그린 뒤 **백버퍼를 텍스처로 복사**해 Scene 창에 `ImGui::Image`로 보여 준다 (이전 프로젝트 방식).
 - 창은 **고정 크기**이고 해상도는 상수 하나로 정의한다 (기본 2560×1440, 16:9). 게임 해상도 = 백버퍼 = 창 클라이언트 크기.
-- 예외: 실행 중 `1` = 창 QHD(2560×1440), `2` = 창 FHD 모드(FHD의 90%, 1728×972, 16:9. FHD 모니터에서 제목 표시줄·작업 표시줄까지 들어가게. 들어가면 작업 영역 가운데, 아니면 왼쪽 위에 둔다) (`CToolShell::Handle_WindowSizeKeys`, 글자 입력 중·Ctrl/Alt/Shift와 함께면 무시). **창 크기만 바꾸고 백버퍼는 QHD 그대로**다. DXGI가 화면을 창 크기로 줄여 보여 주고, ImGui는 `DisplaySize`를 백버퍼 크기로 고정하고 마우스 좌표를 WndProc에서 같은 비율로 키운다. 줄어든 만큼 UI 배율(백버퍼 ÷ 창, FHD 모드 = 1.48)을 스타일·폰트에 곱해 **글씨는 QHD와 같은 크기로 보인다** (`CToolShell::Apply_UiScale`: 보관해 둔 원본 스타일에 DPI × 창 배율을 곱해 다시 적용, 다음 프레임 시작에 바꾼다). 대신 한 화면에 들어가는 양이 줄고, 고정 폭으로 그린 표 열 제목이 잘릴 수 있다. 엔진 Resize가 없어서 택한 방식이라 FHD에서는 글자가 조금 흐려진다. 메뉴바 오른쪽에 지금 창 크기를 표시한다. (1/2 키 전환·FHD 클릭 위치·입력 중 무시·FHD 모드 창이 화면에 들어감: 사용자 확인 2026-12-12)
+- 예외: 실행 중 `1` = 창 QHD(2560×1440), `2` = 창 FHD 모드(FHD의 90%, 1728×972, 16:9. FHD 모니터에서 제목 표시줄, 작업 표시줄까지 들어가게. 들어가면 작업 영역 가운데, 아니면 왼쪽 위에 둔다) (`CToolShell::Handle_WindowSizeKeys`, 글자 입력 중, Ctrl/Alt/Shift와 함께면 무시). **창 크기만 바꾸고 백버퍼는 QHD 그대로**다. DXGI가 화면을 창 크기로 줄여 보여 주고, ImGui는 `DisplaySize`를 백버퍼 크기로 고정하고 마우스 좌표를 WndProc에서 같은 비율로 키운다. 줄어든 만큼 UI 배율(백버퍼 ÷ 창, FHD 모드 = 1.48)을 스타일, 폰트에 곱해 **글씨는 QHD와 같은 크기로 보인다** (`CToolShell::Apply_UiScale`: 보관해 둔 원본 스타일에 DPI × 창 배율을 곱해 다시 적용, 다음 프레임 시작에 바꾼다). 대신 한 화면에 들어가는 양이 줄고, 고정 폭으로 그린 표 열 제목이 잘릴 수 있다. 엔진 Resize가 없어서 택한 방식이라 FHD에서는 글자가 조금 흐려진다. 메뉴바 오른쪽에 지금 창 크기를 표시한다. (1/2 키 전환, FHD 클릭 위치, 입력 중 무시, FHD 모드 창이 화면에 들어감: 사용자 확인 2026-12-12)
 - DPI 인식은 코드로 켠다 (`ImGui_ImplWin32_EnableDpiAwareness`, 창 생성 전). 폰트는 DPI 배율을 곱한다.
 - Scene 창은 종횡비를 유지하고 남는 영역은 검정으로 둔다. 마우스 좌표는 ImGui 좌표 기준으로 계산해 백버퍼 픽셀로 바꾼다 (`CToolViewport::Get_MouseInGame`).
 - Scene 위에 디버그 도형을 그릴 때는 반대 방향 `CToolViewport::Game_To_Screen`(백버퍼 픽셀 → ImGui 화면 좌표)을 쓰고, 같은 창 이름으로 `ImGui::Begin`을 다시 불러 그 창의 그리기 목록에 그린다 (이미지 영역으로 클립). 월드 ↔ 게임 픽셀 변환은 툴마다 한 곳에 둔다 (예: Simulation의 `SIMULATION_VIEW`).

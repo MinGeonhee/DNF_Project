@@ -59,7 +59,8 @@
 ## 4. 객체와 컴포넌트
 
 관련 문서:
-- `Docs/Engine/STATE.md` : State 패턴 (`CState`, `CStateMachine`) 구조와 쓰는 법
+- `Docs/Engine/STATE.md` : State 패턴 (`CState`, `CStateMachine`, `CCharacterState`) 구조와 쓰는 법
+- `Docs/FORMAT.md` : 아래 파일 읽기 클래스가 다루는 json 형식
 - `Docs/Engine/NAMING.md` : 클래스 안 Desc 구조체 네이밍 규칙 (`Proto_Desc` / `Clone_Desc` / `Make_Desc`)
 
 ### 기반
@@ -78,8 +79,10 @@
 | 카메라, 조명 | `CCameraComponent`, `CCameraObjectBase`, `CDefaultCameraObject`, `CUICameraObject`, `CLight` | |
 | 이동 | `CNavigation`, `CCell` | |
 | UI | `CUIObject`, `CUILayer`, `CUIComponent`, `CUI_Image`, `CUI_Quad`, `CUI_Text`, `CUI_Animation`, `CCanvas`, `CScreenFadeUI` | |
-| 2D 스프라이트 | `CSpriteAnimation` (AnimCore 로 교체 예정) | |
-| 상태 | `CStateMachine`, `CState` | 상태 머신. 자세한 내용은 `STATE.md` |
+| 2D 스프라이트 | `CSpriteSheet`, `CClip`, `CAction` (리소스), `CSpriteAnimation` (컴포넌트) | 시트 = 프레임 번호 → 그릴 영역, Clip = 프레임 나열, Action = 재생 속도. 재생기는 지금 그릴 프레임 번호만 알려 주고 그리지 않는다 |
+| 캐릭터 | `CCharacter` (객체), `CAvatar`, `CMovement` (컴포넌트), `CAvatarParts` | 캐릭터가 아바타의 파츠를 깊이 순서로 그린다. `CMovement`는 바닥 위 속도와 높이, 중력. 자세한 내용은 `STATE.md` 3-1절 |
+| 파일 읽기, 쓰기 | `CCharacterFile`, `CClipFile`, `CActionFile` | json 형식을 아는 곳은 여기뿐이다. 값만 돌려주고 리소스 등록은 부른 쪽이 한다 |
+| 상태 | `CStateMachine`, `CState`, `CCharacterState` | 상태 머신. 자세한 내용은 `STATE.md` |
 | 유틸 | `CFile`, `CFileFunction`, `CJsonFunction`, `CFloder`, `CCalulator`, `DebugDraw`, `EnumUtils` | |
 | 디버그 UI | `CImGuiFuntion`, `CImGuiWindow`, `Button`, `Slider_Float`, `EnumRadioButton`, `*InfoWindow` | |
 
@@ -98,7 +101,9 @@
 
 ## 7. 알려진 문제와 개선 후보
 
-- 빌드: 모든 `.cpp` 가 `Engine_Define.h`(json, DirectXTK, Fx11, STL 전부)를 include, PCH, `/MP` 없음.
-- `CGameManager.h` 를 40개 파일이 include → 매니저 헤더 수정 시 재컴파일 범위가 큼.
+- 빌드: `Engine_Define.h`(json, DirectXTK, Fx11, STL 전부)를 PCH로 쓴다 (`/MP` 켜짐). 이 헤더를 고치면 엔진 전체를 다시 빌드한다.
+- C++ 표준: Debug는 C++20, **Release는 아직 C++17**이다 (`DNF_Engine.vcxproj`). 규약(CLAUDE.md 9절)은 C++20.
+- 인코딩: 소스 다수가 아직 UTF-8이 아니다 (예: `CState.h`, `CStateMachine.h`, `CSpriteAnimation.h`). 고치기 전에 CLAUDE.md 7절을 따른다.
+- `CGameManager.h` 를 40여 개 파일이 include → 매니저 헤더 수정 시 재컴파일 범위가 큼.
 - `CGraphicDevice`, `CRenderTarget` 비공개 → 툴이 엔진 렌더 경로를 쓰려면 파사드 추가 필요.
 - `Initialize_Engine` 이 모든 매니저를 한꺼번에 생성 → 툴처럼 일부만 필요한 경우 선택 불가.
