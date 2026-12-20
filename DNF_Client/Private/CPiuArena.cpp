@@ -1092,6 +1092,7 @@ void CPiuArena::On_Event(const Shared::ROOM_EVENT& tEvent)
 		m_fDebuffLeft	= pDebuff->iDurationMs / 1000.f;
 		m_iMashTotal	= pDebuff->iMashCount;
 		m_iMashLeft		= pDebuff->iMashCount;
+		m_iMashLastDir	= 0;
 		CPlayerState::Set_SpeedRatio(pDebuff->fSlowRatio);
 	}
 	else if (const auto* pTether = std::get_if<Shared::TETHER_STATE_EVENT>(&tEvent.data))
@@ -1451,9 +1452,17 @@ void CPiuArena::Update_Debuff(float DT)
 
 	if (m_fDebuffLeft <= 0.f) return;
 
-	/* X 연타로 풀기 (원작 기획서 : 제한 시간 안에 X를 연타) */
-	if (m_iMashLeft > 0 && m_pGameManager->InputManager_GetButtonDown(KEY_TYPE::X))
-		--m_iMashLeft;
+	/* 좌우 연타로 풀기 : ← → 를 번갈아 누를 때마다 한 번 (같은 쪽을 거듭 누르면 세지 않음) */
+	if (m_iMashLeft > 0)
+	{
+		for (const auto& [eKey, iDir] : { std::pair{ KEY_TYPE::LEFT, int8_t{ -1 } }, std::pair{ KEY_TYPE::RIGHT, int8_t{ 1 } } })
+		{
+			if (!m_pGameManager->InputManager_GetButtonDown(eKey) || iDir == m_iMashLastDir) continue;
+			m_iMashLastDir = iDir;
+			--m_iMashLeft;
+			break;
+		}
+	}
 
 	m_fDebuffLeft -= DT;
 	if (m_fDebuffLeft <= 0.f || (m_iMashTotal > 0 && m_iMashLeft == 0))

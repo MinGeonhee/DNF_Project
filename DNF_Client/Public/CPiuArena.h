@@ -299,6 +299,7 @@ private:
 	float								m_fDebuffLeft{ 0.f };
 	uint32_t							m_iMashLeft{ 0 };
 	uint32_t							m_iMashTotal{ 0 };
+	int8_t								m_iMashLastDir{ 0 };		/* 연타 : 마지막으로 센 쪽 (-1 왼쪽, 1 오른쪽, 0 아직 없음). 번갈아야 셈 */
 	array<float, 2>						m_arrDrainFlash{};			/* 슬롯마다 HP를 빼앗긴 표시 시간 */
 	Shared::TETHER_STATE_EVENT			m_tTether{};				/* 줄기 끊기 기믹 마지막 상태 (서버) */
 	uint8_t								m_iLineFxMask{ 0 };			/* 지금 켜 둔 보스 줄기 이펙트 */
