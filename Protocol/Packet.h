@@ -7,7 +7,7 @@
 
 namespace Proto
 {
-	constexpr uint16_t SERVER_PORT = 7777;
+	constexpr uint16_t SERVER_PORT = 16425;
 
 	enum class PKT : uint16_t
 	{

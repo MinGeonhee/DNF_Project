@@ -407,14 +407,38 @@ namespace
 		Add_PacketLog("SEND", tEvent);
 	}
 
+	/* 이 PC의 내부 IP. 인터넷으로 나갈 때 쓰는 랜카드의 주소를 고름 (가상 랜카드 주소가 섞이지 않게) */
+	/* UDP connect는 나갈 길만 정하고 패킷은 보내지 않음 */
+	std::string Find_LocalIP()
+	{
+		const SOCKET hSocket = socket(AF_INET, SOCK_DGRAM, 0);
+		if (hSocket == INVALID_SOCKET) return "확인 실패";
+
+		sockaddr_in tAddr{};
+		tAddr.sin_family = AF_INET;
+		tAddr.sin_port = htons(53);
+		inet_pton(AF_INET, "8.8.8.8", &tAddr.sin_addr);
+
+		int iSize = sizeof(tAddr);
+		char szIP[INET_ADDRSTRLEN]{};
+		const bool isFound = connect(hSocket, reinterpret_cast<sockaddr*>(&tAddr), sizeof(tAddr)) == 0
+			&& getsockname(hSocket, reinterpret_cast<sockaddr*>(&tAddr), &iSize) == 0
+			&& inet_ntop(AF_INET, &tAddr.sin_addr, szIP, sizeof(szIP)) != nullptr;
+		closesocket(hSocket);
+
+		return isFound ? szIP : "확인 실패";
+	}
+
+	std::string	g_strLocalIP;	/* 서버를 열 때 한 번만 찾음 */
+
 	/* 화면 전체를 문자열 하나로 만들어 한 번에 출력 (깜빡임 방지) */
 	void Render()
 	{
 		std::string strOut = "\x1b[H";
 		auto Line = [&](const std::string& strLine) { strOut += strLine + "\x1b[K\n"; };
 
-		Line(Format("=== DNF_Server   포트 %u   접속 %zu명   RECV %llu   SEND %llu   (ESC 종료) ===",
-			g_pServer->Get_PortNum(), g_pServer->Get_ClientKeys().size(), g_iRecvCount, g_iSendCount));
+		Line(Format("=== DNF_Server   내부 IP %s   포트 %u   접속 %zu명   RECV %llu   SEND %llu   (ESC 종료) ===",
+			g_strLocalIP.c_str(), g_pServer->Get_PortNum(), g_pServer->Get_ClientKeys().size(), g_iRecvCount, g_iSendCount));
 
 		Line("");
 		Line("[접속 기록]");
@@ -480,6 +504,8 @@ int main()
 		printf("WSAStartup 실패\n");
 		return 1;
 	}
+
+	g_strLocalIP = Find_LocalIP();
 
 	Net::CServer::Init_Data tData{};
 	tData.iPortNum = Proto::SERVER_PORT;

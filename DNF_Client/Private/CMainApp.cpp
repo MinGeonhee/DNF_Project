@@ -1,7 +1,6 @@
 ﻿#include "pch.h"
 #include "CMainApp.h"
 #include "CGameManager.h"
-#include "Packet.h"
 #include "CLoading.h"
 #include "CTitle_Scene.h"
 #include "CShader.h"
@@ -60,9 +59,6 @@ HRESULT CMainApp::Initialize()
 	tCameraDesc.tOffsetFromTarget						= Float3(0.f, 0.f, -20.f);
 	if (FAILED(m_pGameManager->CameraManager_MakeDefaultCamera(&tCameraDesc)))
 		return E_FAIL;
-
-	/* server off = keep running offline (values are sent once a connection exists) */
-	m_pGameManager->Net_Connect(Net::DEFAULT_SERVER_IP, Proto::SERVER_PORT);
 
 	if (FAILED(Ready_Shader()))
 		return E_FAIL;
