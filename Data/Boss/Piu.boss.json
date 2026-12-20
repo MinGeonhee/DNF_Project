@@ -65,8 +65,8 @@
 	"painGimmick": {
 		"firstDelayMs": 6000,
 		"intervalMs": [
-			3000,
-			4000
+			4000,
+			5000
 		],
 		"drainPercent": 10.0,
 		"orbPickup": "blood_orb",
@@ -99,7 +99,7 @@
 					"Medium",
 					"Weak"
 				],
-				"chance": 0.4,
+				"chance": 0.3,
 				"rerollMs": 10000
 			},
 			"count": 5,
