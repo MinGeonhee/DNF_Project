@@ -433,6 +433,7 @@ Resource/Avatar/
 # 원작 그림 (Packer로 뽑음. 커밋하지 않음)
 Resource/Effect/
 Resource/Map/
+Resource/Monster/
 Rabi_Resource/
 imperialknight_*.txt
 

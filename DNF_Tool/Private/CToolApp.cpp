@@ -8,6 +8,7 @@
 #include "CCharacterTool.h"
 #include "CSimulationTool.h"
 #include "CMapTool.h"
+#include "CEffectTool.h"
 
 USING(Tool)
 USING(Engine)
@@ -56,7 +57,7 @@ HRESULT CToolApp::Initialize()
 	if (FAILED(m_pToolShell->Register_Tool<CAnimTool>()))				return E_FAIL;
 	if (FAILED(m_pToolShell->Register_Tool<CPackTool>()))				return E_FAIL;
 	if (FAILED(m_pToolShell->Register_Tool<CCharacterTool>()))			return E_FAIL;
-	if (FAILED(m_pToolShell->Register_Tool<CEmptyTool>("Effect")))		return E_FAIL;
+	if (FAILED(m_pToolShell->Register_Tool<CEffectTool>()))			return E_FAIL;
 	if (FAILED(m_pToolShell->Register_Tool<CMapTool>()))				return E_FAIL;
 	if (FAILED(m_pToolShell->Register_Tool<CSimulationTool>()))		return E_FAIL;
 

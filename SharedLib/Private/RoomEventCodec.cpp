@@ -94,6 +94,10 @@ namespace
 		void operator()(const PLAYER_DRAINED_EVENT& e) const      { w.U8(e.iSlot); w.F32(e.fHpPercent); }
 		void operator()(const GIMMICK_GAUGE_EVENT& e) const       { w.Str(e.strGimmickId); w.U32(e.iValue); w.U32(e.iMax); }
 		void operator()(const PLAYER_DEBUFF_EVENT& e) const       { w.U8(e.iSlotMask); w.F32(e.fSlowRatio); w.U32(e.iDurationMs); w.U32(e.iMashCount); }
+		void operator()(const TETHER_STATE_EVENT& e) const {
+			w.U8(e.isActive ? 1 : 0); w.Vec2(e.vOrigin); w.U8(e.iLineMask); w.U8(e.iAnchor); w.U8(e.iTetherMask); w.U8(e.iShieldMask);
+		}
+		void operator()(const TETHER_JUDGED_EVENT& e) const       { w.U8(e.iCutMask); w.U8(e.iKilledMask); }
 	};
 
 	void Write_Event(WRITER& w, const ROOM_EVENT& tEvent)
@@ -154,6 +158,16 @@ namespace
 			e.iSlotMask = r.U8(); e.fSlowRatio = r.F32(); e.iDurationMs = r.U32(); e.iMashCount = r.U32();
 			tOut.data = e;
 		} break;
+		case 15: {
+			TETHER_STATE_EVENT e{};
+			e.isActive = r.U8() != 0; e.vOrigin = r.Vec2(); e.iLineMask = r.U8(); e.iAnchor = r.U8(); e.iTetherMask = r.U8(); e.iShieldMask = r.U8();
+			tOut.data = e;
+		} break;
+		case 16: {
+			TETHER_JUDGED_EVENT e{};
+			e.iCutMask = r.U8(); e.iKilledMask = r.U8();
+			tOut.data = e;
+		} break;
 		default:
 			return false;
 		}
@@ -161,7 +175,7 @@ namespace
 	}
 }
 
-static_assert(std::variant_size_v<ROOM_EVENT_DATA> == 15, "RoomEventCodec: 이벤트 종류가 바뀌었다. Read_Event의 case를 맞출 것");
+static_assert(std::variant_size_v<ROOM_EVENT_DATA> == 17, "RoomEventCodec: 이벤트 종류가 바뀌었다. Read_Event의 case를 맞출 것");
 
 void Encode_RoomEvents(const std::vector<ROOM_EVENT>& vecEvents, size_t iMaxBytes, std::vector<std::vector<uint8_t>>& vecOutChunks)
 {

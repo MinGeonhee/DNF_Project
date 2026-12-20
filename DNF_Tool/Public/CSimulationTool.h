@@ -4,6 +4,7 @@
 #include "CSimulationState.h"
 #include "CBossSimState.h"
 #include "BossSimPanel.h"	// HAZARD_DRAW_UI
+#include "CBossDataState.h"
 
 NS_BEGIN(Tool)
 FD CToolViewport;
@@ -50,6 +51,9 @@ public:
 	virtual void			Update_World(float fTimeDelta) override;
 	virtual void			Draw_Windows() override;
 	virtual void			Build_DefaultLayout(ImGuiID iDockspaceID) override;
+	// 저장하는 것은 보스 데이터 창의 파일 묶음뿐 (나머지 창은 검사용 편집본)
+	virtual bool			Has_Unsaved() const override { return m_tBossData.Is_Loaded() && m_tBossData.Is_Dirty(); }
+	virtual HRESULT			Save() override { return m_tBossData.Save() ? S_OK : E_FAIL; }
 
 private:
 	// 격자 전체가 화면에 들어오게 보기를 맞춘다. 격자가 없으면 배율 1, 원점 (0, 0)
@@ -81,6 +85,7 @@ private:
 								int32 iFrame, const Shared::HAZARD_GEOMETRY& tGeometry, float fAlpha) const;
 	// 6단계 줍기 물체: 바닥 수명 원(가운데부터 차오름) + 떠 있는 구슬. 생성 직후 0.3초는 슬롯 위치에서 튀어나오는 포물선
 	void					Draw_ToolPickups(ImDrawList* pDrawList) const;
+	void					Draw_Tether(ImDrawList* pDrawList) const;		// 줄기 끊기 (보스 줄기·X·플레이어 줄기)
 	// 5단계 추적 장판: 안쪽 원(추적 진행 = 경과 / 추적 틱)과 연출 투사체(마름모, SharedLib Get_ProjectilePose)
 	void					Draw_HazardTrack(ImDrawList* pDrawList, const TOOL_HAZARD& tHazard, uint32 iElapsed, float fAlpha) const;
 	// 진행 채움: 진행도 fProgress(0~1)만큼 모양 안을 반투명으로 채운다. 점 변환은 외곽선과 같다
@@ -100,6 +105,7 @@ private:
 	CToolViewport*			m_pViewport{ nullptr };			// 셸 소유, 빌려 씀
 	CSimulationState		m_tState;
 	CBossSimState			m_tBossState;					// 보스 로직 검사 (충돌 검사와 책임이 달라 따로)
+	CBossDataState			m_tBossData;					// 보스 데이터 파일 묶음 편집 (보스 데이터 창. 적용하면 m_tBossState 로)
 	SIMULATION_VIEW			m_tView;
 	int32					m_iDragButton{ -1 };			// Scene에서 누르기 시작한 마우스 버튼 (없으면 -1)
 

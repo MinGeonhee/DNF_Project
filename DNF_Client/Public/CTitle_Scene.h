@@ -23,6 +23,7 @@ public:
 private:
 	CTestWorld*				m_pTestWorld;
 	CGameObject*			m_pPlayer{ nullptr };	/* 소유는 GameObjectManager. 카메라 대상으로 넘기려고 기억만 해 둠 */
+	CGameObject*			m_pArena{ nullptr };	/* 소유는 GameObjectManager. 카메라 대상 (보스방이 카메라 자리를 정함) */
 public:
 	static CTitle_Scene*	Create(const CreateScene_Desc& tCreateSceneDesc, ComPtr<Device> pDevice, ComPtr<DeviceContext> pContext);
 	virtual void			Free() override;

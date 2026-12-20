@@ -109,6 +109,23 @@ struct PLAYER_DEBUFF_EVENT      // 둔화 + 연타 해제 (피우: 게이지가 
 	uint32_t        iMashCount{ 0 };            // 이만큼 연타하면 해제
 };
 
+// 줄기 끊기 기믹 상태 (피우 가혹한 고통). 바뀔 때마다 전부 보낸다. 줄기 각도·X 자리·고정점은 클라가 보스 파일 tetherTrial 로 계산
+struct TETHER_STATE_EVENT
+{
+	bool            isActive{ false };
+	VEC2            vOrigin{};                  // 보스 줄기 원점 (화면 평면 = 방 x, 방 y − 높이)
+	uint8_t         iLineMask{ 0 };             // 남은 보스 줄기 (비트 = tetherTrial.lines 번호)
+	uint8_t         iAnchor{ 0xFF };            // 이번 회차 플레이어 줄기 고정점 번호 (0xFF = 아직 없음)
+	uint8_t         iTetherMask{ 0 };           // 줄기가 이어진 플레이어 (슬롯 비트)
+	uint8_t         iShieldMask{ 0 };           // 쉴드가 있는 플레이어 (슬롯 비트)
+};
+
+struct TETHER_JUDGED_EVENT      // 판정 순간 (전멸기). 즉사 반영은 그 플레이어의 클라가 한다
+{
+	uint8_t         iCutMask{ 0 };              // 이번에 끊긴 보스 줄기
+	uint8_t         iKilledMask{ 0 };           // 쉴드가 없어 즉사한 플레이어
+};
+
 #pragma region ROOM EVENT DATA
 using ROOM_EVENT_DATA
 = std::variant<
@@ -116,7 +133,8 @@ using ROOM_EVENT_DATA
 	PATTERN_ENDED_EVENT, BOSS_STATE_CHANGED_EVENT, BOSS_TELEPORTED_EVENT,
 	HAZARD_SPAWNED_EVENT, HAZARD_CANCELLED_EVENT,
 	PICKUP_SPAWNED_EVENT, PICKUP_TAKEN_EVENT, PICKUP_EXPIRED_EVENT,
-	PLAYER_DRAINED_EVENT, GIMMICK_GAUGE_EVENT, PLAYER_DEBUFF_EVENT
+	PLAYER_DRAINED_EVENT, GIMMICK_GAUGE_EVENT, PLAYER_DEBUFF_EVENT,
+	TETHER_STATE_EVENT, TETHER_JUDGED_EVENT
 >;
 
 #pragma endregion

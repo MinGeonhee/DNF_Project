@@ -3,7 +3,8 @@
 /* Boss room effects (Client::CPiuArena). One quad (CVIBuffer_Rect) draws either a sprite frame or a computed disc.  */
 /*  - Sprite    : sprite.json frame (hazard warning image) times a color. Color alpha fades it out                   */
 /*  - Disc      : a disc filling the quad (squash Y in the world matrix = floor ellipse). Soft edge, bright rim     */
-/*  - *Add      : additive (glows : burst, orb glow, diamond glow)                                                 */
+/*  - *Add      : additive (glows : burst, orb glow, diamond glow, "_d" effect images)                             */
+/*  - *Solid    : writes depth (boss body, orb body) so standing things sort with characters                       */
 /* Floor layers and glows test depth but do not write it : hidden by characters in front, never hide each other.   */
 /* Keep this file ASCII without BOM : fxc rejects the UTF-8 BOM (X3000 Illegal character).                         */
 
@@ -62,6 +63,14 @@ float4 PS_SPRITE(VS_OUT In) : SV_Target
     return Color;
 }
 
+/* additive (One, One) for "_d" / "add" images : black background adds nothing. Output premultiplied by color alpha */
+float4 PS_SPRITE_ADD(VS_OUT In) : SV_Target
+{
+    float2 vUV = lerp(g_vFxUVRect.xy, g_vFxUVRect.zw, In.vTexcoord);
+    float4 Color = g_Texture.Sample(LinearClampSampler, vUV) * g_vFxColor;
+    return float4(Color.rgb * Color.a, 0.f);
+}
+
 /* quad center = 0, quad edges = radius 1 */
 float4 Disc_Color(float2 vTexcoord)
 {
@@ -105,6 +114,29 @@ technique11 DefaultTechnique
     {
         SetRasterizerState(RS_NONCULL);
         SetDepthStencilState(DSS_TestOnly, 0);
+        SetBlendState(BS_AlphaBlend, float4(0.f, 0.f, 0.f, 0.f), 0xffffffff);
+
+        SetVertexShader(CompileShader(vs_5_0, VS_MAIN()));
+        SetGeometryShader(NULL);
+        SetPixelShader(CompileShader(ps_5_0, PS_SPRITE()));
+    }
+
+    pass SpriteAdd
+    {
+        SetRasterizerState(RS_NONCULL);
+        SetDepthStencilState(DSS_TestOnly, 0);
+        SetBlendState(BS_AddBlend, float4(0.f, 0.f, 0.f, 0.f), 0xffffffff);
+
+        SetVertexShader(CompileShader(vs_5_0, VS_MAIN()));
+        SetGeometryShader(NULL);
+        SetPixelShader(CompileShader(ps_5_0, PS_SPRITE_ADD()));
+    }
+
+    /* standing sprite (boss body) : writes depth so it sorts with characters */
+    pass SpriteSolid
+    {
+        SetRasterizerState(RS_NONCULL);
+        SetDepthStencilState(DSS_Default, 0);
         SetBlendState(BS_AlphaBlend, float4(0.f, 0.f, 0.f, 0.f), 0xffffffff);
 
         SetVertexShader(CompileShader(vs_5_0, VS_MAIN()));

@@ -30,7 +30,15 @@ struct PICKUP_PRESET
 
 	// 그리기
 	float           fFloatHeight{ 0.f };    // 공중에 떠 있는 높이
-	std::string     strVisualId;
+	std::string     strVisualId;            // 떠 있는 동안 반복할 이펙트 (이펙트 표 ID)
+	std::string     strEndEffectId;         // 주웠거나 흡수돼 사라질 때 이펙트 (이펙트 표 ID)
+	// 날아가는 연출 (클라만 씀) : 생길 때 몸에서 떨어질 자리로, 못 주우면 그 자리에서 보스로. 둘 다 포물선
+	uint32_t        iSpawnFlightMs{ 500 };  // 이 동안은 못 주움
+	float           fSpawnFromHeight{ 60.f };
+	float           fSpawnArc{ 120.f };     // 포물선 꼭대기에서 더해지는 높이
+	uint32_t        iAbsorbFlightMs{ 0 };   // 0 = 그 자리에서 사라짐
+	float           fAbsorbToHeight{ 80.f };// 보스 몸통 높이
+	float           fAbsorbArc{ 150.f };
 };
 
 struct COMPILED_PICKUP

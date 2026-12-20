@@ -135,6 +135,7 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 	// 수치
 	tRuntime.iRepositionMinTicks = Ms_To_Ticks(tData.iRepositionMinMs, iTickMs);
 	tRuntime.iRepositionMaxTicks = Ms_To_Ticks(tData.iRepositionMaxMs, iTickMs);
+	tRuntime.iRecoverTicks = Ms_To_Ticks(tData.iRecoverMs, iTickMs);
 	tRuntime.fHp = tData.fMaxHp;
 	tRuntime.fMaxHp = tData.fMaxHp;
 	tRuntime.vPos = vSpawnPos;
@@ -164,6 +165,37 @@ std::unique_ptr<CBoss> CBoss::Create(const BOSS_DATA& tData, const CConditionReg
 		}
 		pBoss->m_vecGimmicks.push_back(std::make_unique<CPainGimmick>(gimmick, iTickMs));
 	}
+	for (const AMBIENT_SPAWN_DATA& tAmbient : tData.vecAmbientSpawns)
+	{
+		const bool isPeriodic = tAmbient.vecOnPatternCategories.empty();
+		if (pHazards == nullptr || pHazards->Find(tAmbient.tSpawn.strPresetId) == nullptr || (isPeriodic && tAmbient.iIntervalMinMs == 0) || tAmbient.iCount == 0)
+		{
+			if (pOutError)
+				*pOutError = "CBoss::Create Failed, ambient spawn invalid. boss id: " + tData.strId + " // preset: " + tAmbient.tSpawn.strPresetId;
+			return nullptr;
+		}
+		pBoss->m_vecGimmicks.push_back(std::make_unique<CAmbientSpawner>(tAmbient, iTickMs, tData.vecEntries));
+	}
+	if (tData.optTetherTrial.has_value())
+	{
+		const TETHER_TRIAL_DATA& tTether = *tData.optTetherTrial;
+		if (pPickups == nullptr || pPickups->Find(tTether.strPillarPickup) == nullptr || pPickups->Find(tTether.strShieldPickup) == nullptr)
+		{
+			if (pOutError)
+				*pOutError = "CBoss::Create Failed, tether trial pickup not found. boss id: " + tData.strId
+				+ " // pillar: " + tTether.strPillarPickup + " // shield: " + tTether.strShieldPickup;
+			return nullptr;
+		}
+		if (tTether.vecPillars.empty() || tTether.vecPillars.size() > CTetherTrialGimmick::MAX_PILLARS
+			|| tTether.vecLines.empty() || tTether.vecLines.size() > TETHER_MAX_LINES || tTether.vecAnchors.empty()
+			|| tTether.iCycles == 0 || tTether.iJudgeMs >= tTether.iCycleMs || tTether.strSignal.empty())
+		{
+			if (pOutError)
+				*pOutError = "CBoss::Create Failed, tether trial data was invalid. boss id: " + tData.strId;
+			return nullptr;
+		}
+		pBoss->m_vecGimmicks.push_back(std::make_unique<CTetherTrialGimmick>(tTether, iTickMs));
+	}
 
 	// 상태 목록
 	std::unique_ptr<CCombatState> pCombat = std::make_unique<CCombatState>();
@@ -188,12 +220,40 @@ void CBoss::Step(const BOSS_STEP_INPUT& tInput, std::mt19937& Rng, std::vector<R
 	if (m_StateMachine.Get_Current().has_value() == false)
 		m_StateMachine.Start(BOSS_STATE::Combat, context);
 
+	const size_t iEventsBefore = vecOutEvents.size();
+	m_tRuntime.vecSignals.clear();
 	m_StateMachine.Step(context);
+
+	// 이번 Step 에 시작한 패턴을 기믹에 알림 (패턴 연동 장판 등)
+	for (size_t i = iEventsBefore; i < vecOutEvents.size(); ++i)
+	{
+		if (std::holds_alternative<PATTERN_ENDED_EVENT>(vecOutEvents[i]))
+			for (const std::unique_ptr<IBossGimmick>& pGimmick : m_vecGimmicks)
+				pGimmick->On_PatternEnded(context);
+		if (const PATTERN_STARTED_EVENT* pStarted = std::get_if<PATTERN_STARTED_EVENT>(&vecOutEvents[i]))
+			for (const std::unique_ptr<IBossGimmick>& pGimmick : m_vecGimmicks)
+				pGimmick->On_PatternStarted(context, pStarted->strPatternID);
+	}
+	// 시간표가 보낸 신호 (패턴 시작 알림 뒤라 같은 틱에 시작한 패턴의 신호도 기믹이 시작된 패턴을 알고 받는다)
+	for (const std::string& strSignal : m_tRuntime.vecSignals)
+		for (const std::unique_ptr<IBossGimmick>& pGimmick : m_vecGimmicks)
+			pGimmick->On_PatternSignal(context, strSignal);
 
 	// 기믹은 패턴과 별개로 돈다. 그로기·사망 중에는 결과만 받는다
 	const bool bCombat = (m_StateMachine.Get_Current() == BOSS_STATE::Combat);
 	for (const std::unique_ptr<IBossGimmick>& pGimmick : m_vecGimmicks)
 		pGimmick->Step(context, bCombat);
+
+	// 기믹이 그로기를 요청 (줄기를 다 끊음). 바깥 요청이라 다음 Step 맨 앞에서 바뀜. 사망이 먼저면 무시
+	if (m_tRuntime.iGroggyRequestTicks > 0)
+	{
+		if (m_StateMachine.Get_Current() == BOSS_STATE::Combat && m_tRuntime.fHp > 0.f)
+		{
+			m_tRuntime.iGroggyTicks = m_tRuntime.iGroggyRequestTicks;
+			m_StateMachine.Request_Change(BOSS_STATE::Groggy);
+		}
+		m_tRuntime.iGroggyRequestTicks = 0;
+	}
 
 	m_tRuntime.Mover.Step(m_tRuntime.vPos, m_tRuntime.vFootSize, m_tRuntime.fTickSec, tInput);
 }

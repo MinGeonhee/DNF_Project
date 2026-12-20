@@ -1,0 +1,235 @@
+{
+	"version": 1,
+	"imageDir": "../../Resource/Monster/Piu/Effect/",
+	"effects": [
+		{
+			"id": "bottomboom",
+			"normal": "bottomboom_n",
+			"add": "bottomboom_d",
+			"layer": "Object",
+			"pivot": "Bottom",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": false
+		},
+		{
+			"id": "bloodball_loop",
+			"normal": "bloodball_loop_n",
+			"add": "bloodball_loop_d",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false
+		},
+		{
+			"id": "bloodball_end",
+			"normal": "bloodball_end",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": false
+		},
+		{
+			"id": "dashcrack",
+			"normal": "dashcrack",
+			"layer": "Floor",
+			"pivot": "Sheet",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": true
+		},
+		{
+			"id": "attackprojectile",
+			"normal": "attackprojectile",
+			"add": "attackprojectile_d",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false,
+			"forwardDeg": -90.0
+		},
+		{
+			"id": "tentacle_attack",
+			"normal": "tentacleattack_n",
+			"add": "tentacleattack_d",
+			"layer": "Object",
+			"pivot": "Bottom",
+			"fps": 7.5,
+			"scale": 0.7,
+			"loop": false,
+			"flipWithBoss": true
+		},
+		{
+			"id": "boss_tentacle_start",
+			"normal": "tentacle_start_n",
+			"add": "tentacle_start_d",
+			"layer": "Object",
+			"pivot": "Left",
+			"fps": 10.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": false,
+			"next": "boss_tentacle_loop",
+			"stopEffect": "boss_tentacle_end"
+		},
+		{
+			"id": "boss_tentacle_loop",
+			"normal": "tentacle_loop_n",
+			"add": "tentacle_loop_d",
+			"layer": "Object",
+			"pivot": "Left",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false,
+			"stopEffect": "boss_tentacle_end"
+		},
+		{
+			"id": "boss_tentacle_end",
+			"normal": "tentacle_end_n",
+			"add": "tentacle_end_d",
+			"layer": "Object",
+			"pivot": "Left",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": false
+		},
+		{
+			"id": "tentacle_crack",
+			"normal": "tentacle_crack_n",
+			"add": "tentacle_crack_d",
+			"layer": "Floor",
+			"pivot": "Sheet",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false
+		},
+		{
+			"id": "tentacle_aura",
+			"normal": "tentacle_aura_n",
+			"add": "tentacle_aura_d",
+			"layer": "Object",
+			"pivot": "Bottom",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false
+		},
+		{
+			"id": "tentacle",
+			"normal": "tentacle_n",
+			"add": "tentacle_d",
+			"layer": "Object",
+			"pivot": "Bottom",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": false,
+			"hold": true,
+			"stop": "Reverse"
+		},
+		{
+			"id": "shield",
+			"normal": "shield",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false
+		},
+		{
+			"id": "groggy_bottom",
+			"normal": "groggy_bottom_n",
+			"add": "groggy_bottom_d",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 15.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false
+		},
+		{
+			"id": "groggy_aura",
+			"normal": "groggy_aura_n",
+			"add": "groggy_aura_d",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 15.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false
+		},
+		{
+			"id": "groggy",
+			"normal": "groggy_front",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 15.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false
+		},
+		{
+			"id": "pillar",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": false,
+			"parts": [
+				{
+					"effect": "tentacle_crack"
+				},
+				{
+					"effect": "tentacle"
+				},
+				{
+					"effect": "tentacle_aura"
+				}
+			]
+		},
+		{
+			"id": "tether",
+			"normal": "tentacle_loop_n",
+			"add": "tentacle_loop_d",
+			"layer": "Object",
+			"pivot": "Left",
+			"fps": 20.0,
+			"scale": 1.0,
+			"loop": true,
+			"flipWithBoss": false
+		},
+		{
+			"id": "groggy_set",
+			"layer": "Object",
+			"pivot": "Sheet",
+			"fps": 15.0,
+			"scale": 1.0,
+			"loop": false,
+			"flipWithBoss": false,
+			"parts": [
+				{
+					"effect": "groggy_bottom"
+				},
+				{
+					"effect": "groggy_aura"
+				},
+				{
+					"effect": "groggy"
+				}
+			]
+		}
+	]
+}

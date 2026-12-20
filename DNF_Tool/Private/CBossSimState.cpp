@@ -270,9 +270,20 @@ std::string Tool::Describe_TimelineAction(const Shared::ACTION_DATA& tData)
 			return "MoveTo " + Describe_Target(tMoveTo.tTarget) + szText;
 		},
 		[](const Shared::STOP_MOVE_ACTION&) -> std::string { return "StopMove"; },
+		[](const Shared::FILL_HAZARD_ACTION& tFill) -> std::string {
+			char szText[96]{};
+			sprintf_s(szText, " gap%.0f band%.0f", tFill.fSpacing, tFill.fGapHalfDepth);
+			return "FillHazard " + tFill.strPresetId + szText;
+		},
+		[](const Shared::WAIT_RANDOM_ACTION& tWait) -> std::string {
+			char szText[64]{};
+			sprintf_s(szText, "WaitRandom %u~%ums", tWait.iMinMs, tWait.iMaxMs);
+			return szText;
+		},
 		[](const Shared::SPAWN_HAZARD_ACTION& tSpawn) -> std::string {
 			return "SpawnHazard " + tSpawn.strPresetId + " " + Describe_Target(tSpawn.tPos) + " → " + Describe_Target(tSpawn.tTarget);
 		},
+		[](const Shared::SIGNAL_ACTION& tSignal) -> std::string { return "Signal " + tSignal.strSignal; },
 	}, tData);
 }
 
@@ -317,6 +328,15 @@ namespace
 					tEvent.iDurationMs, tEvent.iMashCount);
 				return szText;
 			},
+			[](const Shared::TETHER_STATE_EVENT& tEvent) -> std::string {
+				char szText[128]{};
+				sprintf_s(szText, "Tether %s lines %u anchor %u tether %u shield %u", tEvent.isActive ? "on" : "off", static_cast<uint32>(tEvent.iLineMask),
+					static_cast<uint32>(tEvent.iAnchor), static_cast<uint32>(tEvent.iTetherMask), static_cast<uint32>(tEvent.iShieldMask));
+				return szText;
+			},
+			[](const Shared::TETHER_JUDGED_EVENT& tEvent) -> std::string {
+				return "TetherJudged cut " + std::to_string(tEvent.iCutMask) + " killed " + std::to_string(tEvent.iKilledMask);
+			},
 		}, tData);
 	}
 }
@@ -335,8 +355,39 @@ void CBossSimState::Initialize(const Shared::CTileGrid* pGrid)
 	Compile_Timeline();
 
 	// 표를 만들고 방을 만든다 (방이 표를 빌려 쓴다)
+	m_vecPickupPresets = Make_DefaultPickupPresets();
 	Restore_DefaultHazardPresets();
 	Rebuild_HazardTable();
+}
+
+void CBossSimState::Apply_BossData(const std::vector<Shared::HAZARD_PRESET>& vecHazards, const std::vector<Shared::PICKUP_PRESET>& vecPickups,
+								   const Shared::BOSS_DATA& tBoss)
+{
+	m_vecHazardPresets = vecHazards;
+	m_vecPickupPresets = vecPickups;
+	m_iHazardPreset = 0;
+	m_vecDataPatterns = tBoss.vecPatterns;
+
+	m_vecEditEntries = tBoss.vecEntries;
+	m_bEditDirty = true;
+
+	m_bPainGimmick = tBoss.optPainGimmick.has_value();
+	if (m_bPainGimmick)
+		m_tPainGimmick = *tBoss.optPainGimmick;
+	m_vecAmbientSpawns = tBoss.vecAmbientSpawns;
+	m_optTetherTrial = tBoss.optTetherTrial;
+
+	m_tBossDesc.fMaxHp = tBoss.fMaxHp;
+	m_tBossDesc.iRepositionMinMs = tBoss.iRepositionMinMs;
+	m_tBossDesc.iRepositionMaxMs = tBoss.iRepositionMaxMs;
+	m_tBossDesc.fWalkSpeed = tBoss.fWalkSpeed;
+	m_tBossDesc.fApproachDist = tBoss.fApproachDist;
+	m_tBossDesc.vFootSize = tBoss.vFootSize;
+	m_tBossDesc.iRecoverMs = tBoss.iRecoverMs;
+
+	// 표(장판·줍기) → 방 순서 (방이 표를 빌려 쓴다), 그다음 선택기
+	Rebuild_HazardTable();
+	Rebuild_Selector();
 }
 
 void CBossSimState::Modify_EditEntries(const std::function<void(std::vector<Shared::PATTERN_ENTRY>&)>& fnModify)
@@ -573,6 +624,7 @@ bool CBossSimState::Create_Room()
 	m_arrSlotStatus.fill(TOOL_SLOT_STATUS{});
 	m_iPainGauge = 0;
 	m_iPainGaugeMax = 0;
+	m_tTether = {};
 	// 방이 보스를 들고 있으므로 방을 바꾸면 보스 관련 기록도 버린다
 	m_pBossForHp = nullptr;
 	m_strBossError.clear();
@@ -750,6 +802,17 @@ void CBossSimState::Drain_RoomEvents()
 			m_iPainGauge = pGauge->iValue;
 			m_iPainGaugeMax = pGauge->iMax;
 		}
+		else if (const Shared::TETHER_STATE_EVENT* pTether = std::get_if<Shared::TETHER_STATE_EVENT>(&tEvent.data))
+		{
+			m_tTether = *pTether;
+		}
+		else if (const Shared::TETHER_JUDGED_EVENT* pJudged = std::get_if<Shared::TETHER_JUDGED_EVENT>(&tEvent.data))
+		{
+			// 쉴드 없는 슬롯 즉사 (반영은 그 슬롯의 클라 역할)
+			for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+				if (0 != (pJudged->iKilledMask & (1u << iSlot)))
+					m_arrSlotStatus[iSlot].fHpPercent = 0.f;
+		}
 		else if (const Shared::PLAYER_DEBUFF_EVENT* pDebuff = std::get_if<Shared::PLAYER_DEBUFF_EVENT>(&tEvent.data))
 		{
 			const uint32 iTickMs = (std::max)(m_pRoom->Get_TickMs(), 1u);
@@ -803,6 +866,13 @@ const char* Tool::Get_MoveAnchorName(Shared::MOVE_ANCHOR eAnchor)
 	case Shared::MOVE_ANCHOR::MapRight:			return "MapRight";
 	case Shared::MOVE_ANCHOR::MapRandomSide:	return "MapRandomSide";
 	case Shared::MOVE_ANCHOR::Self:				return "Self";
+	case Shared::MOVE_ANCHOR::SelfRandom:		return "SelfRandom";
+	case Shared::MOVE_ANCHOR::SelfTowardCenter:	return "SelfTowardCenter";
+	case Shared::MOVE_ANCHOR::OppositeSide:		return "OppositeSide";
+	case Shared::MOVE_ANCHOR::RandomSideAtPlayer:	return "RandomSideAtPlayer";
+	case Shared::MOVE_ANCHOR::NearestPlayerRandomSide:	return "NearestPlayerRandomSide";
+	case Shared::MOVE_ANCHOR::SelfAtPlayerDepth:	return "SelfAtPlayerDepth";
+	case Shared::MOVE_ANCHOR::MapRandom:			return "MapRandom";
 	default:									return "?";
 	}
 }
@@ -841,6 +911,7 @@ bool CBossSimState::Build_BossData(Shared::BOSS_DATA& tOut)
 	tOut.fWalkSpeed = m_tBossDesc.fWalkSpeed;
 	tOut.fApproachDist = m_tBossDesc.fApproachDist;
 	tOut.vFootSize = m_tBossDesc.vFootSize;
+	tOut.iRecoverMs = m_tBossDesc.iRecoverMs;
 
 	if (m_bSinglePatternMode)
 	{
@@ -866,14 +937,23 @@ bool CBossSimState::Build_BossData(Shared::BOSS_DATA& tOut)
 		tOut.vecEntries = m_vecBuiltEntries;
 	}
 
-	// 시간표: 2단계에서 변환한 것 + 나머지 항목 ID는 [임시]
+	// 시간표: 2단계에서 변환한 것 + 보스 데이터 파일 패턴(같은 ID 는 변환한 것이 우선) + 나머지 항목 ID는 [임시]
 	m_vecPlaceholderIDs.clear();
 	if (m_optCompiledSource.has_value())
 		tOut.vecPatterns.push_back(*m_optCompiledSource);
+	for (const Shared::PATTERN_DATA& tPattern : m_vecDataPatterns)
+	{
+		if (m_optCompiledSource.has_value() && m_optCompiledSource->strID == tPattern.strID)
+			continue;
+		tOut.vecPatterns.push_back(tPattern);
+	}
 
 	// 6단계: 피우 기믹 (구슬 프리셋이 줍기 표에 없으면 CBoss::Create가 실패한다)
 	if (m_bPainGimmick)
 		tOut.optPainGimmick = m_tPainGimmick;
+	// 보스 데이터 파일의 기믹 부품 (주기 장판, 줄기 끊기). 프리셋이 표에 없으면 CBoss::Create 가 실패한다
+	tOut.vecAmbientSpawns = m_vecAmbientSpawns;
+	tOut.optTetherTrial = m_optTetherTrial;
 
 	for (const Shared::PATTERN_ENTRY& tEntry : tOut.vecEntries)
 	{
@@ -1026,7 +1106,7 @@ void CBossSimState::Build_HazardTableOnly()
 	// 줍기 표도 같은 틱 길이로 (편집 UI 없음. 장판 표를 다시 만들 때 함께)
 	m_optPickupTable.reset();
 	m_strPickupTableError.clear();
-	m_optPickupTable = Shared::CPickupTable::Create(Make_DefaultPickupPresets(), m_iRoomTickMs, &m_strPickupTableError);
+	m_optPickupTable = Shared::CPickupTable::Create(m_vecPickupPresets, m_iRoomTickMs, &m_strPickupTableError);
 	if (m_optHazardTable.has_value())
 		m_bHazardPresetsDirty = false;
 

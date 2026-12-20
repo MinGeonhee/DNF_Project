@@ -94,6 +94,9 @@
     <ClInclude Include="..\Public\PlayerClipTable.h">
       <Filter>01. Utility\04. State</Filter>
     </ClInclude>
+    <ClInclude Include="..\Public\PiuVisual.h">
+      <Filter>01. Utility\05. Room</Filter>
+    </ClInclude>
     <ClInclude Include="..\Public\RoomView.h">
       <Filter>01. Utility\05. Room</Filter>
     </ClInclude>

@@ -2,6 +2,7 @@
 #include "CSimulationTool.h"
 #include "CToolViewport.h"
 #include "BossSimPanel.h"
+#include "BossDataPanel.h"
 #include "CAnimSpriteSet.h"
 #include "imgui_impl_dx11.h"	// 그리기 콜백의 ImGui_ImplDX11_RenderState
 
@@ -18,6 +19,7 @@ namespace
 	constexpr const char*	WINDOW_TIMELINE	= "보스 타임라인##Simulation";
 	constexpr const char*	WINDOW_ROOM		= "방 이벤트##Simulation";
 	constexpr const char*	WINDOW_HAZARD	= "장판##Simulation";
+	constexpr const char*	WINDOW_BOSS_DATA	= "보스 데이터##Simulation";
 
 	// 장판 텍스처 폴더 (실행 위치 Default 기준. 원작 리소스라 커밋하지 않는다)
 	constexpr const wchar_t*	HAZARD_RESOURCE_DIR = L"../../Resource/Effect/Hazard/";
@@ -299,6 +301,7 @@ void CSimulationTool::Draw_Windows()
 	Draw_BossTimelineWindow(WINDOW_TIMELINE, m_tBossState);
 	Draw_RoomEventWindow(WINDOW_ROOM, m_tBossState);
 	Draw_HazardWindow(WINDOW_HAZARD, m_tBossState, m_tHazardUI);
+	Draw_BossDataWindow(WINDOW_BOSS_DATA, m_tBossData, m_tBossState);
 	Reload_HazardVisuals();		// 창에서 누른 "다시 읽기"는 다음 프레임 그리기부터 반영
 }
 
@@ -607,6 +610,7 @@ void CSimulationTool::Draw_BossRoom(ImDrawList* pDrawList) const
 	}
 
 	Draw_ToolPickups(pDrawList);
+	Draw_Tether(pDrawList);
 
 	const Shared::CBoss* pBoss = m_tBossState.Get_Boss();
 	if (!pBoss)
@@ -866,6 +870,7 @@ void CSimulationTool::Build_DefaultLayout(ImGuiID iDockspaceID)
 	ImGui::DockBuilderDockWindow(WINDOW_TIMELINE, iBottomID);
 	ImGui::DockBuilderDockWindow(WINDOW_ROOM, iBottomID);
 	ImGui::DockBuilderDockWindow(WINDOW_HAZARD, iBottomID);
+	ImGui::DockBuilderDockWindow(WINDOW_BOSS_DATA, iBottomID);
 	ImGui::DockBuilderDockWindow(WINDOW_PANEL, iRightID);
 }
 
@@ -1287,6 +1292,45 @@ void CSimulationTool::Draw_ToolPickups(ImDrawList* pDrawList) const
 		pDrawList->AddEllipseFilled(vFloorScreen, ImVec2(5.f, 2.f), COLOR_PROJECTILE_SHADOW);
 		pDrawList->AddCircleFilled(vOrb, 5.f, COLOR_PICKUP_ORB);
 		pDrawList->AddCircle(vOrb, 5.f, IM_COL32(255, 200, 210, 220), 0, 1.f);
+	}
+}
+
+void CSimulationTool::Draw_Tether(ImDrawList* pDrawList) const
+{
+	// 줄기 끊기 : 보스 줄기(원점에서 각도대로), X 원(판정 반지름), 플레이어 줄기(고정점 → 슬롯 위치). 화면 평면 = 월드 (높이 0)
+	const Shared::TETHER_STATE_EVENT&				tState	= m_tBossState.Get_TetherState();
+	const std::optional<Shared::TETHER_TRIAL_DATA>&	optData	= m_tBossState.Get_TetherTrial();
+	if (!tState.isActive || !optData)
+		return;
+	const Shared::TETHER_TRIAL_DATA& tData = *optData;
+	const ImVec2 vOrigin = World_To_Screen(tState.vOrigin);
+	const float fPixelScale = World_To_Screen(Shared::VEC2{ tState.vOrigin.fX + 1.f, tState.vOrigin.fY }).x - vOrigin.x;
+
+	const bool hasAnchor = tState.iAnchor < tData.vecAnchors.size();
+	for (size_t i = 0; i < tData.vecLines.size(); ++i)
+	{
+		if (0 == (tState.iLineMask & (1u << i)))
+			continue;
+		const Shared::VEC2 vMark = Shared::Get_TetherMark(tData, tState.vOrigin, i);
+		const ImVec2 vM = World_To_Screen(vMark);
+		pDrawList->AddLine(vOrigin, vM, IM_COL32(190, 20, 80, 230), 3.f);
+		bool isTouched = false;
+		for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS && hasAnchor; ++iSlot)
+			isTouched |= (0 != (tState.iTetherMask & (1u << iSlot)))
+				&& Shared::Is_TetherTouchingMark(tData.vecAnchors[tState.iAnchor], m_tBossState.Get_PlayerPos(iSlot), vMark, tData.fMarkRadius);
+		pDrawList->AddCircle(vM, tData.fMarkRadius * fPixelScale, isTouched ? IM_COL32(255, 255, 255, 255) : IM_COL32(255, 120, 200, 220), 0, isTouched ? 3.f : 1.5f);
+	}
+	if (!hasAnchor)
+		return;
+	const ImVec2 vAnchor = World_To_Screen(tData.vecAnchors[tState.iAnchor]);
+	for (uint8 iSlot = 0; iSlot < Shared::MAX_PLAYERS; ++iSlot)
+	{
+		const uint8 iBit = static_cast<uint8>(1u << iSlot);
+		if (0 == (tState.iTetherMask & iBit))
+			continue;
+		pDrawList->AddLine(vAnchor, World_To_Screen(m_tBossState.Get_PlayerPos(iSlot)), IM_COL32(255, 140, 30, 230), 2.f);
+		if (0 != (tState.iShieldMask & iBit))
+			pDrawList->AddCircle(World_To_Screen(m_tBossState.Get_PlayerPos(iSlot)), 12.f, IM_COL32(255, 210, 60, 255), 0, 2.f);
 	}
 }
 

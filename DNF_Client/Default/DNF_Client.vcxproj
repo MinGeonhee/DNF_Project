@@ -94,6 +94,7 @@
     <ClInclude Include="..\Public\pch.h" />
     <ClInclude Include="..\Public\PlayerClipTable.h" />
     <ClInclude Include="..\Public\RoomView.h" />
+    <ClInclude Include="..\Public\PiuVisual.h" />
     <ClInclude Include="..\Public\CRemotePlayer.h" />
     <ClInclude Include="..\Public\CPiuArena.h" />
   </ItemGroup>

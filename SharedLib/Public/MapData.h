@@ -35,4 +35,13 @@ std::string					Serialize_Map(const MAP_DATA& tMap);	// 파일로 쓸 수 없는
 
 // Read_TextFile + Parse_Map
 std::optional<MAP_DATA>		Load_Map(const std::filesystem::path& Path, std::string* pOutError = nullptr);
+
+// ID로 스폰 위치 찾기. 같은 ID가 여럿이면 첫 번째. 없으면 nullopt
+inline std::optional<VEC2>	Find_Spawn(const MAP_DATA& tMap, std::string_view strId)
+{
+	for (const SPAWN_POINT& tSpawn : tMap.vecSpawns)
+		if (tSpawn.strId == strId)
+			return tSpawn.vPos;
+	return std::nullopt;
+}
 NS_END

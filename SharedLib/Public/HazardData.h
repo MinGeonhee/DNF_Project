@@ -27,6 +27,7 @@ enum class HAZARD_TRACK : uint8_t
 enum class HAZARD_FILL : uint8_t     // 클라 그리기 전용. 판정과 무관
 {
 	None, InsideOut, OutsideIn, Sweep,
+	Steady,     // 가운데부터 일정한 속도로 끝까지. 추적 장판이어도 "안쪽 원이 차면 고정" 두 단계로 나누지 않음 (큰 원이 갑자기 빨라지지 않게)
 };
 
 inline constexpr float HIT_HEIGHT_UNLIMITED = 100000.f;   // 점프로 못 피함
@@ -53,10 +54,15 @@ struct HAZARD_PRESET
 	float       fDamage{ 0.f };
 	float       fHitHeight{ HIT_HEIGHT_UNLIMITED };   // 플레이어 높이가 이보다 크면 안 맞음 (jumpwarning 계열)
 
-	// 그리기
+	// 그리기 (판정과 무관. 서버는 쓰지 않는다)
 	HAZARD_FILL eFill{ HAZARD_FILL::InsideOut };
-	std::string strVisualId;            // 예: "labyrinth_circle", "warningfloor_circle1000"
+	std::string strVisualId;            // 예: "labyrinth_circle", "warningfloor_circle1000". HAZARD_VISUAL_NONE = 경고를 그리지 않음
+	std::string strSpawnEffectId;       // 생길 때 그 자리에 재생할 이펙트 (빈 문자열 = 없음)
+	std::string strImpactEffectId;      // 경고가 끝나는 순간(터질 때) 재생할 이펙트 (빈 문자열 = 없음)
+	std::string strProjectileEffectId;  // 출발 높이가 있는 장판(spawn sourceHeight > 0)이 날아오는 동안 반복할 이펙트. 비면 계산한 마름모
 };
+
+inline constexpr const char* HAZARD_VISUAL_NONE = "none";   // 경고 없이 터지는 장판 (이펙트만 보임)
 
 struct COMPILED_HAZARD
 {

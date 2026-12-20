@@ -1,0 +1,121 @@
+{
+	"version": 1,
+	"presets": [
+		{
+			"id": "piu_diamond_circle",
+			"kind": "Circle",
+			"radius": 135.0,
+			"warnMs": 2000,
+			"trackMs": 1000,
+			"damage": 80.0,
+			"fill": "InsideOut",
+			"visual": "circle",
+			"impactEffect": "bottomboom",
+			"projectileEffect": "attackprojectile"
+		},
+		{
+			"id": "piu_ring_burst",
+			"kind": "Circle",
+			"radius": 90.0,
+			"warnMs": 1000,
+			"damage": 60.0,
+			"fill": "InsideOut",
+			"visual": "circle"
+		},
+		{
+			"id": "piu_grab_circle",
+			"kind": "Circle",
+			"radius": 90.0,
+			"warnMs": 1500,
+			"trackMs": 900,
+			"damage": 100.0,
+			"fill": "InsideOut",
+			"visual": "circle"
+		},
+		{
+			"id": "piu_spike",
+			"kind": "Circle",
+			"radius": 90.0,
+			"warnMs": 700,
+			"damage": 50.0,
+			"fill": "InsideOut",
+			"visual": "circle",
+			"impactEffect": "bottomboom"
+		},
+		{
+			"id": "piu_burrow_circle",
+			"kind": "Circle",
+			"radius": 450.0,
+			"warnMs": 5000,
+			"trackMs": 5000,
+			"damage": 150.0,
+			"fill": "Steady",
+			"visual": "circle",
+			"impactEffect": "bottomboom"
+		},
+		{
+			"id": "piu_spiral_circle",
+			"kind": "Circle",
+			"radius": 90.0,
+			"warnMs": 1000,
+			"damage": 60.0,
+			"fill": "InsideOut",
+			"visual": "circle"
+		},
+		{
+			"id": "piu_dash_lane",
+			"kind": "Line",
+			"halfWidth": 250.0,
+			"warnMs": 2000,
+			"activeMs": 650,
+			"damage": 90.0,
+			"fill": "InsideOut",
+			"visual": "box"
+		},
+		{
+			"id": "piu_dash_fill",
+			"kind": "Circle",
+			"radius": 120.0,
+			"warnMs": 900,
+			"damage": 70.0,
+			"fill": "InsideOut",
+			"visual": "circle",
+			"impactEffect": "bottomboom"
+		},
+		{
+			"id": "piu_stab_pillar",
+			"kind": "Circle",
+			"radius": 85.0,
+			"warnMs": 450,
+			"damage": 80.0,
+			"fill": "InsideOut",
+			"visual": "none",
+			"impactEffect": "bottomboom"
+		},
+		{
+			"id": "piu_stab_pillar_crack",
+			"kind": "Circle",
+			"radius": 85.0,
+			"warnMs": 450,
+			"damage": 80.0,
+			"fill": "InsideOut",
+			"visual": "none",
+			"spawnEffect": "dashcrack",
+			"impactEffect": "bottomboom"
+		},
+		{
+			"id": "piu_tentacle",
+			"kind": "Box",
+			"halfSize": [
+				88.0,
+				70.0
+			],
+			"warnMs": 500,
+			"activeMs": 300,
+			"damage": 50.0,
+			"fill": "None",
+			"visual": "none",
+			"spawnEffect": "tentacle_attack"
+		}
+	]
+}

@@ -140,12 +140,10 @@ namespace
 		return bChanged;
 	}
 
-	void Draw_EntrySection(CBossSimState& rState)
+	// 항목 표 (보스 검사 창·보스 데이터 창 공용). 표 안에서 고치고 지운다. 바뀌면 true
+	bool Edit_EntryTable(std::vector<Shared::PATTERN_ENTRY>& vecEntries)
 	{
-		ImGui::SeparatorText("항목");
-		ImGui::TextDisabled("조건 이름: HpBelow, HpAbove (값 = HP 비율), Near, Far (값 = 거리) [임시]");
-
-		const std::vector<Shared::PATTERN_ENTRY>& vecEntries = rState.Get_EditEntries();
+		bool bChanged = false;
 		std::optional<size_t> optDelete;
 
 		constexpr ImGuiTableFlags eFlags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
@@ -165,22 +163,32 @@ namespace
 			{
 				ImGui::TableNextRow();
 				ImGui::PushID(static_cast<int32>(i));
-
-				// 사본을 편집하고, 바뀌었을 때만 상태의 메서드로 넘긴다
-				Shared::PATTERN_ENTRY tRow = vecEntries[i];
 				bool bDelete = false;
-				if (Edit_EntryRow(tRow, bDelete))
-					rState.Modify_EditEntries([i, &tRow](std::vector<Shared::PATTERN_ENTRY>& vecEdit) { vecEdit[i] = tRow; });
+				bChanged |= Edit_EntryRow(vecEntries[i], bDelete);
 				if (bDelete)
 					optDelete = i;
-
 				ImGui::PopID();
 			}
 			ImGui::EndTable();
 		}
 
 		if (optDelete.has_value())
-			rState.Modify_EditEntries([iIndex = *optDelete](std::vector<Shared::PATTERN_ENTRY>& vecEdit) { vecEdit.erase(vecEdit.begin() + iIndex); });
+		{
+			vecEntries.erase(vecEntries.begin() + static_cast<ptrdiff_t>(*optDelete));
+			bChanged = true;
+		}
+		return bChanged;
+	}
+
+	void Draw_EntrySection(CBossSimState& rState)
+	{
+		ImGui::SeparatorText("항목");
+		ImGui::TextDisabled("조건 이름: HpBelow, HpAbove (값 = HP 비율), Near, Far (값 = 거리) [임시]");
+
+		// 사본을 편집하고, 바뀌었을 때만 상태의 메서드로 넘긴다
+		std::vector<Shared::PATTERN_ENTRY> vecCopy = rState.Get_EditEntries();
+		if (Edit_EntryTable(vecCopy))
+			rState.Modify_EditEntries([&vecCopy](std::vector<Shared::PATTERN_ENTRY>& vecEdit) { vecEdit = std::move(vecCopy); });
 
 		if (ImGui::Button("항목 추가"))
 		{
@@ -351,7 +359,7 @@ namespace
 	constexpr ImU32			COLOR_TL_CURSOR		= IM_COL32(230, 80, 70, 255);	// 지금 경과 틱
 
 	// 액션 종류 이름 (ACTION_DATA의 variant 순서)
-	constexpr const char*	ACTION_TYPE_NAMES[]	= { "로그", "순간이동", "추적", "지점 이동", "이동 정지", "장판 생성" };
+	constexpr const char*	ACTION_TYPE_NAMES[]	= { "로그", "순간이동", "추적", "지점 이동", "이동 정지", "장판 생성", "난수 대기", "장판 채우기", "기믹 신호" };
 	static_assert(std::size(ACTION_TYPE_NAMES) == std::variant_size_v<Shared::ACTION_DATA>, "액션 종류 이름 수가 ACTION_DATA와 다르다");
 
 	// 종류를 바꾸면 그 종류의 기본값으로 바꾼다 (속도 0은 변환에서 거부되므로 쓸 수 있는 값으로)
@@ -372,6 +380,9 @@ namespace
 			tSpawn.tSource = Shared::MOVE_TARGET{ Shared::MOVE_ANCHOR::Self, {} };
 			return tSpawn;
 		}
+		case 6:		return Shared::WAIT_RANDOM_ACTION{ 500, 2000 };
+		case 7:		return Shared::FILL_HAZARD_ACTION{ "circle", 200.f, 100.f };
+		case 8:		return Shared::SIGNAL_ACTION{ "tether" };
 		default:	return Shared::LOG_ACTION{ "새 액션" };
 		}
 	}
@@ -426,7 +437,12 @@ namespace
 			if constexpr (std::is_same_v<T, Shared::LOG_ACTION>)
 				return Input_String("##Log", tAction.strText, fFont * 14.f);
 			else if constexpr (std::is_same_v<T, Shared::TELEPORT_ACTION>)
-				return Edit_MoveTarget(tAction.tTarget, fFont);
+			{
+				bool bChanged = Edit_MoveTarget(tAction.tTarget, fFont);
+				ImGui::SameLine();
+				bChanged |= ImGui::Checkbox("격자 무시##Teleport", &tAction.isIgnoreGrid);
+				return bChanged;
+			}
 			else if constexpr (std::is_same_v<T, Shared::CHASE_ACTION>)
 			{
 				bool bChanged = Edit_Speed("속도##Chase", tAction.fSpeed, fFont);
@@ -443,6 +459,8 @@ namespace
 				bChanged |= Edit_Speed("속도##MoveTo", tAction.fSpeed, fFont);
 				ImGui::SameLine();
 				bChanged |= Edit_DurationMs(tAction.iDurationMs, fFont);
+				ImGui::SameLine();
+				bChanged |= ImGui::Checkbox("격자 무시##MoveTo", &tAction.isIgnoreGrid);
 				return bChanged;
 			}
 			else if constexpr (std::is_same_v<T, Shared::STOP_MOVE_ACTION>)
@@ -499,6 +517,41 @@ namespace
 				bChanged |= Edit_Speed("높이##Source", tAction.fSourceHeight, fFont);
 				return bChanged;
 			}
+			else if constexpr (std::is_same_v<T, Shared::FILL_HAZARD_ACTION>)
+			{
+				bool bChanged = false;
+				ImGui::SetNextItemWidth(fFont * 6.f);
+				if (ImGui::BeginCombo("##FillPreset", tAction.strPresetId.c_str()))
+				{
+					for (const Shared::HAZARD_PRESET& tPreset : vecPresets)
+					{
+						if (ImGui::Selectable(tPreset.strId.c_str(), tPreset.strId == tAction.strPresetId))
+						{
+							tAction.strPresetId = tPreset.strId;
+							bChanged = true;
+						}
+					}
+					ImGui::EndCombo();
+				}
+				ImGui::SameLine();
+				bChanged |= Edit_Speed("간격##Fill", tAction.fSpacing, fFont);
+				ImGui::SameLine();
+				bChanged |= Edit_Speed("띠 절반##Fill", tAction.fGapHalfDepth, fFont);
+				return bChanged;
+			}
+			else if constexpr (std::is_same_v<T, Shared::WAIT_RANDOM_ACTION>)
+			{
+				bool bChanged = Edit_DurationMs(tAction.iMinMs, fFont);
+				ImGui::SameLine();
+				ImGui::TextUnformatted("~");
+				ImGui::SameLine();
+				ImGui::PushID("Max");
+				bChanged |= Edit_DurationMs(tAction.iMaxMs, fFont);
+				ImGui::PopID();
+				return bChanged;
+			}
+			else if constexpr (std::is_same_v<T, Shared::SIGNAL_ACTION>)
+				return Input_String("신호##Signal", tAction.strSignal, fFont * 8.f);
 			else
 				static_assert(sizeof(T) == 0, "처리하지 않은 액션 종류");
 		}, tData);
@@ -922,6 +975,15 @@ namespace
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(fFont * 8.f);
 		bDescChanged |= ImGui::DragFloat2("발밑 크기", &tDesc.vFootSize.fX, 1.f, 0.f, 0.f, "%.0f");
+		ImGui::SameLine();
+		int32 iRecover = static_cast<int32>(tDesc.iRecoverMs);
+		ImGui::SetNextItemWidth(fFont * 4.f);
+		if (ImGui::DragInt("끝 동작 대기(ms)", &iRecover, 10.f, 0, 600000))
+		{
+			tDesc.iRecoverMs = static_cast<uint32>((std::max)(iRecover, 0));
+			bDescChanged = true;
+		}
+		ImGui::SetItemTooltip("패턴이 끝나고 걷기 전까지 서 있는 시간 (보스 파일 recoverMs)");
 		if (bDescChanged)
 			rState.Set_BossDesc(tDesc);
 
@@ -1479,4 +1541,24 @@ void Tool::Draw_HazardWindow(const char* pWindowName, CBossSimState& rState, HAZ
 		Draw_HazardDrawSection(rState, tUI);
 	}
 	ImGui::End();
+}
+
+bool Tool::Edit_PatternEntryTable(std::vector<Shared::PATTERN_ENTRY>& vecEntries)
+{
+	return Edit_EntryTable(vecEntries);
+}
+
+bool Tool::Edit_MoveTargetField(Shared::MOVE_TARGET& tTarget, float fFont)
+{
+	return Edit_MoveTarget(tTarget, fFont);
+}
+
+bool Tool::Edit_SpawnHazardArgs(Shared::SPAWN_HAZARD_ACTION& tSpawn, float fFont, const std::vector<Shared::HAZARD_PRESET>& vecPresets)
+{
+	// 시간표 창의 장판 생성 칸을 그대로 쓴다 (같은 위젯, 같은 기본값)
+	Shared::ACTION_DATA tData = tSpawn;
+	if (!Edit_ActionArgs(tData, fFont, vecPresets))
+		return false;
+	tSpawn = std::get<Shared::SPAWN_HAZARD_ACTION>(tData);
+	return true;
 }

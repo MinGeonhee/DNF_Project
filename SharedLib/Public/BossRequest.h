@@ -39,6 +39,13 @@ struct PICKUP_SPAWN_REQUEST
 	uint32_t    iTag{ 0 };                   // 만든 기믹이 자기 것을 알아보는 표시. 결과 알림에 그대로 돌아온다
 };
 
-using BOSS_REQUEST = std::variant<HAZARD_SPAWN_REQUEST, HAZARD_CANCEL_REQUEST, PICKUP_SPAWN_REQUEST>;
+// 보스(기믹)가 만든 줍기 물체 중 표시가 [iTagMin, iTagMax] 인 것을 치움 (회차가 끝난 기둥 등). PICKUP_EXPIRED 로 알리고 보스 알림은 없음
+struct PICKUP_CANCEL_REQUEST
+{
+	uint32_t    iTagMin{ 0 };
+	uint32_t    iTagMax{ 0 };
+};
+
+using BOSS_REQUEST = std::variant<HAZARD_SPAWN_REQUEST, HAZARD_CANCEL_REQUEST, PICKUP_SPAWN_REQUEST, PICKUP_CANCEL_REQUEST>;
 
 NS_END

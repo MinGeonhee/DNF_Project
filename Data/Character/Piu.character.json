@@ -1,0 +1,21 @@
+{
+	"version": 1,
+	"name": "Piu",
+	"anim": "",
+	"pivot": [
+		548,
+		648
+	],
+	"avatar": {
+		"Skin": [
+			{
+				"sprite": "../../Resource/Monster/Piu/cursedpius.sprite.json",
+				"z": 0,
+				"pivotOffset": [
+					0,
+					0
+				]
+			}
+		]
+	}
+}
