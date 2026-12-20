@@ -169,7 +169,7 @@
 				"markDist": 260.0
 			}
 		],
-		"markRadius": 40.0,
+		"markRadius": 70.0,
 		"anchors": [
 			[
 				-150.0,
@@ -210,7 +210,7 @@
 		},
 		{
 			"id": "piu_pillar",
-			"radius": 40.0,
+			"radius": 55.0,
 			"lifeMs": 0,
 			"effect": "None",
 			"value": 0.0,
