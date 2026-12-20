@@ -193,10 +193,18 @@
 					"effect": "tentacle_crack"
 				},
 				{
-					"effect": "tentacle"
+					"effect": "tentacle",
+					"offset": [
+						0.0,
+						-22.0
+					]
 				},
 				{
-					"effect": "tentacle_aura"
+					"effect": "tentacle_aura",
+					"offset": [
+						0.0,
+						-22.0
+					]
 				}
 			]
 		},
