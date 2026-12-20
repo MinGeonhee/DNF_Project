@@ -140,7 +140,7 @@
 		},
 		{
 			"id": "shield",
-			"normal": "shield",
+			"add": "shield",
 			"layer": "Object",
 			"pivot": "Sheet",
 			"fps": 20.0,
